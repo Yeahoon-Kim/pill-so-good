@@ -1,0 +1,11 @@
+data/
+outputs/
+*.parquet
+*.csv
+*.pkl
+*.pt
+*.bin
+*.safetensors
+__pycache__/
+.ipynb_checkpoints/
+.venv/
