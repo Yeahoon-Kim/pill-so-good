@@ -1,0 +1,13 @@
+[project]
+name = "supplement-prescription-assistant"
+version = "0.1.0"
+description = "Assistant that checks new prescriptions against the user's supplements (LangChain Personal Agent hackathon entry)."
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

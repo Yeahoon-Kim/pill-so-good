@@ -1,4 +1,6 @@
-data/
+data/*
+!data/demo.sqlite
+!data/README.md
 outputs/
 *.parquet
 *.csv
