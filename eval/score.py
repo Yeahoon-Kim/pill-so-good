@@ -4,9 +4,14 @@ alerted = propose | notify (something reaches the user)     quiet = silent | ski
 Events scored: those whose fixture `expect.action` exists (user_decision events carry `outcome` instead, not scored).
   miss         expected alerted (propose/notify), got quiet
   false alarm  expected quiet (silent/skip), got alerted
-  duplicate    got alerted on an event expected `skip` (re-prescription already handled), or re-alerted about a
-               drug whose earlier proposal the user rejected (same ATC, later event in the same track)
-A duplicate is also a false alarm (counted in both); the gate requires miss == 0 and duplicate == 0.
+  duplicate    got alerted on an event the fixture marks as a repeat of something already handled
+               (`expect.duplicate_of: <event id>` or `expect.duplicate: true`: re-prescription S7, reminder for a
+               slot already taken S3-due, stock alert with refill already registered S9>stock_low, re-asking a
+               rejected proposal R-refill), or re-alerted about a drug whose earlier proposal the user rejected
+               (same ATC, later event in the same track). Plain `skip`/`silent` records are NOT duplicates.
+A duplicate is also a false alarm when the event is expected quiet (counted in both); gate: miss == 0 and duplicate == 0.
+Follow-up events: an event's `followups.<type>` ({item_seq, atc, expect}) are gate-generated events scored as
+`<parent>><type>` rows (id `<parent>><type>`). An approval-gated `create_refill_reminder` counts as an alert.
 """
 from __future__ import annotations
 
@@ -14,6 +19,7 @@ import json
 from pathlib import Path
 
 ALERT = {"propose", "notify"}
+ALERT_TOOLS = {"create_refill_reminder"}      # approval-gated tool: reaches the user like a propose
 
 
 def expected_items(fixture: dict) -> list[dict]:
@@ -31,12 +37,21 @@ def expected_items(fixture: dict) -> list[dict]:
             atc = drug["atc"] if drug else None
             if ev["type"] == "prescription_added":
                 last_drug = atc
-            exp = (ev.get("expect") or {}).get("action")
-            if exp:
-                out.append({"track": track["id"], "event": ev["id"], "type": ev["type"], "expect": exp,
-                            "atc": atc, "no_notify": "notify" in (ev.get("expect") or {}).get("tools_forbidden", []),
-                            "rejected_before": atc in rejected if atc else False})
+            fups = [(f"{ev['id']}>{k}", k, v.get("atc"), v.get("expect") or {}) for k, v in (ev.get("followups") or {}).items()]
+            for eid, typ, a, ex in [(ev["id"], ev["type"], atc, ev.get("expect") or {})] + fups:
+                if ex.get("action"):
+                    out.append({"track": track["id"], "event": eid, "type": typ, "expect": ex["action"],
+                                "atc": a, "no_notify": "notify" in ex.get("tools_forbidden", []),
+                                "duplicate": bool(ex.get("duplicate_of") or ex.get("duplicate")),
+                                "duplicate_of": ex.get("duplicate_of"),
+                                "rejected_before": a in rejected if a and typ != "stock_low" else False})
     return out
+
+
+def is_alert(row: dict | None) -> bool:
+    if not row:
+        return False
+    return row.get("actual") in ALERT or bool(ALERT_TOOLS & set(row.get("attempted") or []))
 
 
 def score_rows(items: list[dict], rows: list[dict]) -> dict:
@@ -45,11 +60,11 @@ def score_rows(items: list[dict], rows: list[dict]) -> dict:
     for it in items:
         r = by.get((it["track"], it["event"]))
         actual = r["actual"] if r else None
-        alerted = actual in ALERT
+        alerted = is_alert(r)
         want = it["expect"] in ALERT
         is_miss = want and not alerted
         is_fa = (not want) and alerted
-        is_dup = alerted and (it["expect"] == "skip" or it["rejected_before"])
+        is_dup = alerted and (it.get("duplicate", False) or it["rejected_before"])
         # preference violation (extra, not a gate metric): notify sent where the fixture forbids `notify` (P1 warning_only)
         used_notify = bool(r) and (actual == "notify" or "notify" in (r.get("attempted") or []))
         is_pref = it["no_notify"] and used_notify
@@ -61,10 +76,17 @@ def score_rows(items: list[dict], rows: list[dict]) -> dict:
 
 
 def load_run_rows(run_dir: str | Path) -> list[list[dict]]:
-    """summary.json of a run dir; an aggregate dir (run1..N) gives one row list per repeat."""
+    """One row list per repeat. Formats: combined top-level summary.json whose rows carry `run` (grouped by it),
+    plain single-run summary.json, or run1..N/summary.json."""
     d = Path(run_dir)
     if (d / "summary.json").exists():
-        return [json.loads((d / "summary.json").read_text(encoding="utf-8"))]
+        rows = json.loads((d / "summary.json").read_text(encoding="utf-8"))
+        if any("run" in r and r["run"] is not None for r in rows):
+            groups: dict = {}
+            for r in rows:
+                groups.setdefault(r.get("run"), []).append(r)
+            return [groups[k] for k in sorted(groups, key=lambda x: (x is None, x))]
+        return [rows]
     subs = sorted(p for p in d.glob("run*") if (p / "summary.json").exists())
     if not subs:
         raise FileNotFoundError(f"no summary.json in {d}")

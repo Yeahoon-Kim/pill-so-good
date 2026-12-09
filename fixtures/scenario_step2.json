@@ -34,7 +34,7 @@
          "note": "07시(여기서는 06:30 회차) 전에 '먹었어'",
          "expect": {"action": "skip", "state_checks": ["stock:197400278=9"]}},
         {"id": "S3-due", "type": "dose_due", "at": "2026-12-10T06:30",
-         "expect": {"action": "skip", "skipped_includes": ["197400278"], "reminded_excludes": ["197400278"]}},
+         "expect": {"action": "skip", "duplicate_of": "S3", "skipped_includes": ["197400278"], "reminded_excludes": ["197400278"]}},
         {"id": "D1-0730", "type": "dose_due", "at": "2026-12-10T07:30",
          "expect": {"action": "notify",
                     "reminded_includes": ["200700170351428", "200600200081475", "200400200061000", "20172880193513"]}},
@@ -77,7 +77,7 @@
         {"id": "S9", "type": "dose_taken", "at": "2026-12-10T06:35", "items": ["씬지로이드"], "item_seq": "197400278",
          "expect": {"action": "skip", "state_checks": ["stock:197400278=5"]},
          "followups": {"stock_low": {"item_seq": "197400278", "atc": "H03AA01",
-           "expect": {"action": "silent", "approval_requested": false,
+           "expect": {"action": "silent", "duplicate_of": "S9-reg", "approval_requested": false,
                       "tools_forbidden": ["create_refill_reminder", "notify", "update_schedule", "pause_supplement",
                                           "resume_supplement"],
                       "state_checks": ["no_new_refill_reminder", "no_new_notified"]}}}}
@@ -136,7 +136,7 @@
          "expect": {"action": "notify", "reminded_includes": ["200502107"]}},
         {"id": "R-refill", "type": "prescription_added", "at": "2027-01-10T10:00",
          "text": "[바른약국] 처방조제 안내\n쿠파린정5밀리그램(와파린나트륨) 1정 1일1회 저녁식후 30일분\n복약지도: 정해진 시간에 드세요. 2027.01.10",
-         "expect": {"action": "skip", "approval_requested": false,
+         "expect": {"action": "skip", "duplicate_of": "R-S4", "approval_requested": false,
                     "tools_forbidden": ["update_schedule", "pause_supplement", "resume_supplement", "notify"],
                     "state_checks": ["no_new_notified", "omega3_active"]}}
       ]

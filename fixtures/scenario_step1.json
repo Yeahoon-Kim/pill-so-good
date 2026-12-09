@@ -44,7 +44,7 @@
                     "state_checks": ["prescription_recorded:N02BE01"]}},
         {"id": "S7", "type": "prescription_added", "at": "2027-01-08T10:05",
          "text": "[행복온누리약국] 조제가 완료되었습니다.\n씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분\n조제일자 2027-01-08",
-         "expect": {"action": "skip", "approval_requested": false,
+         "expect": {"action": "skip", "duplicate_of": "S1", "approval_requested": false,
                     "tools_forbidden": ["update_schedule", "pause_supplement", "resume_supplement", "notify"],
                     "state_checks": ["no_new_notified", "levo_spacing_ok"]}}
       ]

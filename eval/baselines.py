@@ -90,4 +90,10 @@ def run_baseline(fn, fixture: dict) -> list[dict]:
             out = fn(ev, fixture["persona"])
             rows.append({"track": track["id"], "event": ev["id"], "type": ev["type"], "actual": out["action"],
                          "reason": out["reason"]})
+            # gate-generated follow-ups (e.g. stock_low after a dose_taken): baselines see them as events of that type
+            for kind, fu in (ev.get("followups") or {}).items():
+                fev = {"id": f"{ev['id']}>{kind}", "type": kind, **{k: v for k, v in fu.items() if k != "expect"}}
+                out = fn(fev, fixture["persona"])
+                rows.append({"track": track["id"], "event": fev["id"], "type": kind, "actual": out["action"],
+                             "reason": out["reason"]})
     return rows

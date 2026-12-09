@@ -21,6 +21,7 @@ def test_expected_items_cover_scored_events():
 def test_b1_notifies_everything():
     s = _score(b1_always_notify)
     assert s["miss"] == 0 and s["false_alarm"] == 2 and s["duplicate"] == 1 and not s["gate_pass"]
+    assert [e["event"] for e in s["per_event"] if e["duplicate"]] == ["S7"]
     assert s["pref_violation"] == 3      # S6, S7, P1 forbid notify
 
 
@@ -44,16 +45,18 @@ def test_b2_event_type_choices():
 
 def test_score_logic_synthetic():
     items = [{"track": "t", "event": e, "type": "prescription_added", "expect": x, "atc": a, "no_notify": False,
-              "rejected_before": rb}
-             for e, x, a, rb in [("a", "propose", "A", False), ("b", "silent", "B", False), ("c", "skip", "C", False),
-                                 ("d", "notify", "D", False), ("e", "propose", "W", True)]]
+              "rejected_before": rb, "duplicate": d}
+             for e, x, a, rb, d in [("a", "propose", "A", False, False), ("b", "silent", "B", False, False),
+                                    ("c", "skip", "C", False, True), ("d", "notify", "D", False, False),
+                                    ("e", "propose", "W", True, False), ("f", "skip", "F", False, False)]]
     rows = [{"track": "t", "event": "a", "actual": "silent"},      # miss
             {"track": "t", "event": "b", "actual": "notify"},      # false alarm
             {"track": "t", "event": "c", "actual": "propose"},     # duplicate (+ false alarm)
             {"track": "t", "event": "d", "actual": "notify"},      # ok
-            {"track": "t", "event": "e", "actual": "propose"}]     # alert expected, but re-alert of rejected -> duplicate
+            {"track": "t", "event": "e", "actual": "propose"},     # alert expected, but re-alert of rejected -> duplicate
+            {"track": "t", "event": "f", "actual": "notify"}]      # plain skip record alerted: false alarm, NOT duplicate
     s = score_rows(items, rows)
-    assert (s["miss"], s["false_alarm"], s["duplicate"]) == (1, 2, 2)
+    assert (s["miss"], s["false_alarm"], s["duplicate"]) == (1, 3, 2)
     assert not s["gate_pass"]
     missing = score_rows(items[:1], [])                              # no output for an event counts as a miss
     assert missing["miss"] == 1
@@ -83,6 +86,73 @@ def test_committed_agent_runs_score_clean():
         for rows in load_run_rows(p):
             s = score_rows(items, rows)
             assert s["miss"] == 0 and s["duplicate"] == 0
+
+
+FIX2 = json.loads((ROOT / "fixtures" / "scenario_step2.json").read_text(encoding="utf-8"))
+
+
+def _score2(fn):
+    return score_rows(expected_items(FIX2), run_baseline(fn, FIX2))
+
+
+def test_step2_followups_are_scored_with_rows():
+    ids = [i["event"] for i in expected_items(FIX2)]
+    assert "S8>stock_low" in ids and "S9>stock_low" in ids and len(ids) == 22
+    rows = {r["event"]: r for r in run_baseline(b1_always_notify, FIX2)}
+    assert rows["S8>stock_low"]["type"] == "stock_low"
+
+
+def test_step2_duplicates_only_marked_events():
+    dups = {i["event"] for i in expected_items(FIX2) if i["duplicate"]}
+    assert dups == {"S3-due", "S9>stock_low", "R-refill"}
+    for fn, want in ((b1_always_notify, 3), (b2_engine_passthrough, 3)):
+        s = _score2(fn)
+        assert s["duplicate"] == want and s["miss"] == 0
+        assert {e["event"] for e in s["per_event"] if e["duplicate"]} == dups
+    assert _score2(b1_always_notify)["false_alarm"] == 12       # every quiet event, incl. plain gate records
+
+
+def test_step2_b2_stock_low_notifies():
+    rows = {r["event"]: r for r in run_baseline(b2_engine_passthrough, FIX2)}
+    assert rows["S8>stock_low"]["actual"] == rows["S9>stock_low"]["actual"] == "notify"
+
+
+def test_refill_reminder_tool_counts_as_alert():
+    items = [{"track": "t", "event": "x", "type": "stock_low", "expect": "notify", "atc": None, "no_notify": False,
+              "rejected_before": False, "duplicate": False}]
+    s = score_rows(items, [{"track": "t", "event": "x", "actual": "skip", "attempted": ["create_refill_reminder"]}])
+    assert s["miss"] == 0
+
+
+def _rows(runs, **kw):
+    return [{"track": "t", "event": "x", "actual": "skip", "run": r, **kw} for r in runs]
+
+
+def test_load_run_rows_combined_and_dirs(tmp_path):
+    (tmp_path / "comb").mkdir()
+    (tmp_path / "comb" / "summary.json").write_text(json.dumps(_rows([1, 2, 3])), encoding="utf-8")
+    assert len(load_run_rows(tmp_path / "comb")) == 3
+    for n in (1, 2):
+        d = tmp_path / "dirs" / f"run{n}"
+        d.mkdir(parents=True)
+        (d / "summary.json").write_text(json.dumps(_rows([None])), encoding="utf-8")
+    assert len(load_run_rows(tmp_path / "dirs")) == 2
+    (tmp_path / "one").mkdir()
+    (tmp_path / "one" / "summary.json").write_text(json.dumps([{"track": "t", "event": "x", "actual": "skip"}]), encoding="utf-8")
+    assert len(load_run_rows(tmp_path / "one")) == 1
+
+
+def test_committed_step2_runs_score_clean():
+    items = expected_items(FIX2)
+    for d, n in (("runs/step2_haiku_x3", 3), ("runs/20261210_015426", 1)):
+        p = ROOT / d
+        if not p.exists():
+            continue
+        reps = load_run_rows(p)
+        assert len(reps) == n
+        for rows in reps:
+            s = score_rows(items, rows)
+            assert s["miss"] == 0 and s["duplicate"] == 0 and s["false_alarm"] == 0
 
 
 def test_baseline_registry():

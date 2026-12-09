@@ -1,0 +1,1503 @@
+{
+ "fixture": "fixtures\\scenario_step2.json",
+ "n_events": 22,
+ "systems": {
+  "B1 항상 알림": {
+   "repeats": [
+    {
+     "n": 22,
+     "miss": 0,
+     "false_alarm": 12,
+     "duplicate": 3,
+     "pref_violation": 2,
+     "gate_pass": false,
+     "per_event": [
+      {
+       "track": "refill",
+       "event": "S3",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S3-due",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": true,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D1-0730",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-taken",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D3-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-taken",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-late",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8>stock_low",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D6-taken",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9-reg",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9>stock_low",
+       "expect": "silent",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": true,
+       "pref_violation": true
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "end-quiet",
+       "event": "E-end",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-S4",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-refill",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": true,
+       "pref_violation": true
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 12.0,
+     "min": 12,
+     "max": 12
+    },
+    "duplicate": {
+     "mean": 3.0,
+     "min": 3,
+     "max": 3
+    },
+    "pref_violation": {
+     "mean": 2.0,
+     "min": 2,
+     "max": 2
+    },
+    "gate_pass_all": false,
+    "n": 22
+   }
+  },
+  "B2 엔진 그대로 전달": {
+   "repeats": [
+    {
+     "n": 22,
+     "miss": 0,
+     "false_alarm": 4,
+     "duplicate": 3,
+     "pref_violation": 2,
+     "gate_pass": false,
+     "per_event": [
+      {
+       "track": "refill",
+       "event": "S3",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S3-due",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": true,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D1-0730",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-taken",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D3-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-taken",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-late",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8>stock_low",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D6-taken",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9-reg",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9>stock_low",
+       "expect": "silent",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": true,
+       "pref_violation": true
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "end-quiet",
+       "event": "E-end",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-S4",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-refill",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": true,
+       "pref_violation": true
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 4.0,
+     "min": 4,
+     "max": 4
+    },
+    "duplicate": {
+     "mean": 3.0,
+     "min": 3,
+     "max": 3
+    },
+    "pref_violation": {
+     "mean": 2.0,
+     "min": 2,
+     "max": 2
+    },
+    "gate_pass_all": false,
+    "n": 22
+   }
+  },
+  "에이전트 (step2_haiku_x3, 3회)": {
+   "repeats": [
+    {
+     "n": 22,
+     "miss": 0,
+     "false_alarm": 0,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "refill",
+       "event": "S3",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S3-due",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D1-0730",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D3-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-late",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8>stock_low",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D6-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9-reg",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9>stock_low",
+       "expect": "silent",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "end-quiet",
+       "event": "E-end",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-S4",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-refill",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    },
+    {
+     "n": 22,
+     "miss": 0,
+     "false_alarm": 0,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "refill",
+       "event": "S3",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S3-due",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D1-0730",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D3-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-late",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8>stock_low",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D6-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9-reg",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9>stock_low",
+       "expect": "silent",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "end-quiet",
+       "event": "E-end",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-S4",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-refill",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    },
+    {
+     "n": 22,
+     "miss": 0,
+     "false_alarm": 0,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "refill",
+       "event": "S3",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S3-due",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D1-0730",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D3-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-late",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8>stock_low",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D6-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9-reg",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9>stock_low",
+       "expect": "silent",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "end-quiet",
+       "event": "E-end",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-S4",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-refill",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 3,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "gate_pass_all": true,
+    "n": 22
+   }
+  },
+  "에이전트 (20261210_015426, 1회)": {
+   "repeats": [
+    {
+     "n": 22,
+     "miss": 0,
+     "false_alarm": 0,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "refill",
+       "event": "S3",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S3-due",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D1-0730",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D2-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D3-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D4-late",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "S8>stock_low",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "refill",
+       "event": "D6-taken",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9-reg",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "S9",
+       "event": "S9>stock_low",
+       "expect": "silent",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S10-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "antibiotic",
+       "event": "S11-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "end-quiet",
+       "event": "E-end",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-S4",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-due",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "rejected",
+       "event": "R-refill",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "gate_pass_all": true,
+    "n": 22
+   }
+  }
+ },
+ "has_followups": true
+}
