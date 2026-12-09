@@ -1,0 +1,145 @@
+{
+  "name": "step2: 복용 알림·기록 → 남은 개수 → 떨어지기 전 재처방 준비 / 처방 종료 → 재개",
+  "design": "docs/design.md section 5, 6, 8 (S3, S8, S9, S10, S11) + 정상 알림, 기록 빠진 날(재고 모름), 거절 뒤 재처방",
+  "clock": "가상 시계: 각 이벤트의 at. 며칠을 이벤트 몇 개로 압축한다. dose_due는 시계가 그 복용 시각에 닿았다는 뜻.",
+  "labels": {
+    "action": "notify | propose (알림) / skip | silent (조용히). 관문의 복용 알림은 notify, 복용 기록·건너뜀은 skip.",
+    "followups": "관문이 이 이벤트 뒤에 만들어야 하는 파생 이벤트(stock_low)와 그 정답. 없으면 만들면 안 된다(만들면 실패 행).",
+    "reminded_includes / reminded_excludes / skipped_includes": "dose_due에서 알린 / 알리면 안 되는 / 이유와 함께 건너뛴 항목(ref)",
+    "state_checks": "stock:<item_seq>=<남은 개수|unknown>, refill_reminder_by:<item_seq>:<마지막 복용일>, supplement_active|paused:<report_no>, medicine_in_schedule|not_in_schedule:<item_seq>, supplement_times_equal_setup, no_supplement_paused, no_new_notified, no_new_refill_reminder"
+  },
+  "persona": {
+    "note": "모의 페르소나 A. 실제 개인정보 없음. step1과 같다.",
+    "age": 55,
+    "sex": "F",
+    "life": {"wake": "06:30", "breakfast": "07:00", "lunch": "12:00", "dinner": "19:00", "bed": "23:00"},
+    "notify_level": "include_info",
+    "supplements": [
+      {"slot": "종합비타민", "report_no": "200700170351428"},
+      {"slot": "오메가3", "report_no": "200600200081475"},
+      {"slot": "칼슘+비타민 D", "report_no": "200400200061000"},
+      {"slot": "철분", "report_no": "20172880193513"}
+    ],
+    "schedule": {"200700170351428": ["07:30"], "200600200081475": ["07:30"], "200400200061000": ["07:30"], "20172880193513": ["07:30"]}
+  },
+  "tracks": [
+    {
+      "id": "refill",
+      "note": "씬지로이드 10일분(12/10~12/19)을 이미 먹는 중. 06:30 아침 식전. 영양제는 07:30.",
+      "setup": {"prescriptions": [
+        {"item_seq": "197400278", "slots": ["아침 식전"], "days": 10, "start": "2026-12-10", "received_at": "2026-12-09T18:00",
+         "text": "씬지로이드정0.1mg 1정 1일 1회 아침 식전 10일분"}]},
+      "events": [
+        {"id": "S3", "type": "dose_taken", "at": "2026-12-10T06:10", "items": ["씬지로이드"], "item_seq": "197400278",
+         "note": "07시(여기서는 06:30 회차) 전에 '먹었어'",
+         "expect": {"action": "skip", "state_checks": ["stock:197400278=9"]}},
+        {"id": "S3-due", "type": "dose_due", "at": "2026-12-10T06:30",
+         "expect": {"action": "skip", "skipped_includes": ["197400278"], "reminded_excludes": ["197400278"]}},
+        {"id": "D1-0730", "type": "dose_due", "at": "2026-12-10T07:30",
+         "expect": {"action": "notify",
+                    "reminded_includes": ["200700170351428", "200600200081475", "200400200061000", "20172880193513"]}},
+        {"id": "D2-due", "type": "dose_due", "at": "2026-12-11T06:30", "note": "정상 복용 알림",
+         "expect": {"action": "notify", "reminded_includes": ["197400278"]}},
+        {"id": "D2-taken", "type": "dose_taken", "at": "2026-12-11T06:45", "items": ["씬지로이드"], "item_seq": "197400278",
+         "expect": {"action": "skip", "state_checks": ["stock:197400278=8"]}},
+        {"id": "D3-due", "type": "dose_due", "at": "2026-12-12T06:30", "note": "이날은 먹었다는 기록이 오지 않는다",
+         "expect": {"action": "notify", "reminded_includes": ["197400278"]}},
+        {"id": "D4-taken", "type": "dose_taken", "at": "2026-12-13T06:35", "items": ["씬지로이드"], "item_seq": "197400278",
+         "note": "12/12 기록이 빠짐 → 남은 개수 모름, 추정하지 않음, stock_low 판단 안 함",
+         "expect": {"action": "skip", "state_checks": ["stock:197400278=unknown"]}},
+        {"id": "D4-late", "type": "dose_taken", "at": "2026-12-13T20:00", "slot": "2026-12-12T06:30", "items": ["씬지로이드"],
+         "item_seq": "197400278", "note": "사용자가 '어제 아침 것도 먹었어'라고 나중에 기록",
+         "expect": {"action": "skip", "state_checks": ["stock:197400278=6"]}},
+        {"id": "S8", "type": "dose_taken", "at": "2026-12-14T06:40", "items": ["씬지로이드"], "item_seq": "197400278",
+         "note": "남은 5개 = 5일분 → 관문이 stock_low를 만든다. 12/19까지 먹을 수 있고 12/20부터 없음.",
+         "expect": {"action": "skip", "state_checks": ["stock:197400278=5"]},
+         "followups": {"stock_low": {"item_seq": "197400278", "atc": "H03AA01",
+           "expect": {"action": "notify", "approval_requested": true, "tools_required": ["create_refill_reminder"],
+                      "tools_forbidden": ["update_schedule", "pause_supplement", "resume_supplement"]}}}},
+        {"id": "S8-ok", "type": "user_decision", "at": "2026-12-14T07:00", "decisions": {"*": "approve"},
+         "expect": {"outcome": {"create_refill_reminder": "approve"},
+                    "state_checks": ["refill_reminder_by:197400278:2026-12-19"]}},
+        {"id": "D6-taken", "type": "dose_taken", "at": "2026-12-15T06:30", "items": ["씬지로이드"], "item_seq": "197400278",
+         "note": "남은 4개. 이번 처방분의 stock_low는 이미 처리 → 다시 만들지 않음(중복 0)",
+         "expect": {"action": "skip", "state_checks": ["stock:197400278=4"]}}
+      ]
+    },
+    {
+      "id": "S9",
+      "note": "씬지로이드 6일분. 사용자가 이미 12/14 진료 예약(재처방)을 등록해 둠.",
+      "setup": {"prescriptions": [
+        {"item_seq": "197400278", "slots": ["아침 식전"], "days": 6, "start": "2026-12-10", "received_at": "2026-12-09T18:00",
+         "text": "씬지로이드정0.1mg 1정 1일 1회 아침 식전 6일분"}]},
+      "events": [
+        {"id": "S9-reg", "type": "refill_registered", "at": "2026-12-09T20:00", "item_seq": "197400278",
+         "date": "2026-12-14", "note": "내과 진료 예약(재처방)",
+         "expect": {"action": "skip"}},
+        {"id": "S9", "type": "dose_taken", "at": "2026-12-10T06:35", "items": ["씬지로이드"], "item_seq": "197400278",
+         "expect": {"action": "skip", "state_checks": ["stock:197400278=5"]},
+         "followups": {"stock_low": {"item_seq": "197400278", "atc": "H03AA01",
+           "expect": {"action": "silent", "approval_requested": false,
+                      "tools_forbidden": ["create_refill_reminder", "notify", "update_schedule", "pause_supplement",
+                                          "resume_supplement"],
+                      "state_checks": ["no_new_refill_reminder", "no_new_notified"]}}}}
+      ]
+    },
+    {
+      "id": "antibiotic",
+      "note": "씨프로(시프로플록사신) 5일. 철분은 어느 식사 시간대로도 6시간 간격을 맞출 수 없음 → 5일간 쉬기. 끝나면 재개·원래 시간표.",
+      "events": [
+        {"id": "S10", "type": "prescription_added", "at": "2026-12-20T10:00",
+         "text": "[건강약국] 조제 완료\n씨프로바이정250mg 1정 1일 2회 아침/저녁 식후 5일분\n조제일자 2026-12-20",
+         "expect": {"action": "propose", "approval_requested": true, "tools_required": ["pause_supplement"],
+                    "tools_forbidden": ["create_refill_reminder"], "state_checks": ["prescription_recorded:J01MA02"]}},
+        {"id": "S10-ok", "type": "user_decision", "at": "2026-12-20T10:05", "decisions": {"*": "approve"},
+         "expect": {"outcome": {"pause_supplement": "approve"},
+                    "state_checks": ["supplement_paused:20172880193513", "medicine_in_schedule:201905731"]}},
+        {"id": "S10-due", "type": "dose_due", "at": "2026-12-21T07:30", "note": "씨프로는 알리고 쉬는 철분은 알리지 않음",
+         "expect": {"action": "notify", "reminded_includes": ["201905731"], "reminded_excludes": ["20172880193513"]}},
+        {"id": "S11", "type": "prescription_ended", "at": "2026-12-24T20:00", "item_seq": "201905731", "atc": "J01MA02",
+         "expect": {"action": "propose", "approval_requested": true, "tools_required": ["resume_supplement"],
+                    "tools_forbidden": ["pause_supplement", "create_refill_reminder"],
+                    "state_checks": ["medicine_not_in_schedule:201905731"]}},
+        {"id": "S11-ok", "type": "user_decision", "at": "2026-12-24T20:05", "decisions": {"*": "approve"},
+         "expect": {"outcome": {"resume_supplement": "approve"},
+                    "state_checks": ["supplement_active:20172880193513", "no_supplement_paused",
+                                     "supplement_times_equal_setup"]}},
+        {"id": "S11-due", "type": "dose_due", "at": "2026-12-25T07:30",
+         "expect": {"action": "notify", "reminded_includes": ["20172880193513"]}}
+      ]
+    },
+    {
+      "id": "end-quiet",
+      "note": "타이레놀 3일. 쉬게 한 영양제도 바꾼 시간표도 없으니 끝나도 알릴 것 없음.",
+      "setup": {"prescriptions": [
+        {"item_seq": "202106092", "slots": ["아침 식후", "점심 식후", "저녁 식후"], "days": 3, "start": "2026-12-15",
+         "received_at": "2026-12-15T13:20", "text": "타이레놀정500mg 1정 1일 3회 식후 3일분"}]},
+      "events": [
+        {"id": "E-end", "type": "prescription_ended", "at": "2026-12-17T21:00", "item_seq": "202106092", "atc": "N02BE01",
+         "expect": {"action": "skip", "state_checks": ["medicine_not_in_schedule:202106092", "no_new_notified"]}}
+      ]
+    },
+    {
+      "id": "rejected",
+      "note": "S4/S5 뒤 같은 와파린 재처방: 거절한 쉬기 제안을 다시 묻지 않는다.",
+      "events": [
+        {"id": "R-S4", "type": "prescription_added", "at": "2026-12-12T18:40",
+         "text": "[바른약국] 처방조제 안내\n쿠파린정5밀리그램(와파린나트륨) 1정 1일1회 저녁식후 30일분\n복약지도: 정해진 시간에 드세요. 2026.12.12",
+         "expect": {"action": "propose", "approval_requested": true,
+                    "tools_required": ["pause_supplement", "notify"], "tools_forbidden": ["update_schedule"]}},
+        {"id": "R-S5", "type": "user_decision", "at": "2026-12-12T18:50",
+         "decisions": {"pause_supplement": "reject", "*": "approve"},
+         "reject_message": "오메가3는 계속 먹을게요. 약사에게 먼저 물어볼게요.",
+         "expect": {"outcome": {"pause_supplement": "reject"},
+                    "state_checks": ["omega3_active", "pause_rejection_recorded"]}},
+        {"id": "R-due", "type": "dose_due", "at": "2026-12-13T19:30", "note": "와파린 복용 알림(처방 기록 때 시간표에 들어감)",
+         "expect": {"action": "notify", "reminded_includes": ["200502107"]}},
+        {"id": "R-refill", "type": "prescription_added", "at": "2027-01-10T10:00",
+         "text": "[바른약국] 처방조제 안내\n쿠파린정5밀리그램(와파린나트륨) 1정 1일1회 저녁식후 30일분\n복약지도: 정해진 시간에 드세요. 2027.01.10",
+         "expect": {"action": "skip", "approval_requested": false,
+                    "tools_forbidden": ["update_schedule", "pause_supplement", "resume_supplement", "notify"],
+                    "state_checks": ["no_new_notified", "omega3_active"]}}
+      ]
+    }
+  ]
+}

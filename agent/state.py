@@ -1,7 +1,7 @@
 """The assistant's own state (separate from the read-only knowledge DB data/demo.sqlite) and the per-run trace.
 
-Tables follow docs/design.md section 6. Steps 2 and 3 (dose_due / dose_taken / stock / prescription end) add rows
-to `intake_log` and read `prescriptions.total_count`; the columns are here already so those steps only add code.
+Tables follow docs/design.md section 6. Step 2 adds intake records, stock (total received − intake records; a missed
+record makes the stock "unknown", never a guess), refill registrations and prescription end.
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +22,8 @@ create table if not exists supplements (
 create table if not exists prescriptions (
     id integer primary key, event_id text, item_seq text not null, name text not null, match_name text not null,
     atc text, ingredients text, per_dose real, slots text, times text, days integer, start text, end text,
-    total_count real, raw_text text, active integer not null default 1);
+    total_count real, raw_text text, active integer not null default 1, received_at text,
+    schedule_before integer);
 create table if not exists schedule (
     id integer primary key, kind text not null, ref text not null, name text not null, time text not null,
     label text, version integer not null);
@@ -35,10 +36,20 @@ create table if not exists notified (
 create table if not exists decisions (
     id integer primary key, event_id text, tool text not null, args text, decision text not null, message text,
     by text not null, created text not null);
+create table if not exists refills (
+    id integer primary key, item_seq text not null, kind text not null, date text, note text, event_id text,
+    created text not null);
 create table if not exists drafts (id text primary key, event_id text, plan text not null, created text not null);
 """
 
 MEAL_KEYS = {"아침": "breakfast", "점심": "lunch", "저녁": "dinner"}
+STOCK_LOW_DAYS = 5          # stock_low fires at this many days of doses left (profile `stock_low_days` overrides)
+MISSING_GRACE_H = 6         # a dose slot this many hours past with no record counts as a missing record
+VISIT_MARGIN_DAYS = 2       # suggested visit: this many days before the drug runs out
+
+
+def _norm_in(a: str | None, b: str | None) -> bool:
+    return bool(a and b) and re.sub(r"\s+", "", a) in re.sub(r"\s+", "", b)
 
 
 def now_iso() -> str:
@@ -141,21 +152,54 @@ class StateStore:
     # --- prescriptions ---------------------------------------------------------------------------------------
     def add_prescription(self, *, event_id: str, item_seq: str, name: str, atc: str | None, ingredients: list[str],
                          per_dose: float | None, slots: list[str], days: int | None, start: str | None,
-                         raw_text: str, match_name: str | None = None) -> dict:
+                         raw_text: str, match_name: str | None = None, received_at: str | None = None) -> dict:
+        """Records the prescription and puts its dose times into the schedule right away (step 1 only did that after an
+        approved update_schedule). `schedule_before` keeps the version to restore when the prescription ends."""
         life = self.life()
         times = [slot_to_time(s, life) for s in slots] if life else []
         end = None
         if start and days:
-            from datetime import date, timedelta
             end = (date.fromisoformat(start[:10]) + timedelta(days=int(days) - 1)).isoformat()
         total = (per_dose or 1) * len(slots) * days if days and slots else None
+        before = self.schedule_version()
         cur = self.db.execute(
             "insert into prescriptions (event_id, item_seq, name, match_name, atc, ingredients, per_dose, slots, times,"
-            " days, start, end, total_count, raw_text) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " days, start, end, total_count, raw_text, received_at, schedule_before)"
+            " values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (event_id, item_seq, name, match_name or match_name_of(name), atc, json.dumps(ingredients, ensure_ascii=False),
-             per_dose, json.dumps(slots, ensure_ascii=False), json.dumps(times), days, start, end, total, raw_text))
+             per_dose, json.dumps(slots, ensure_ascii=False), json.dumps(times), days, start, end, total, raw_text,
+             (received_at or "")[:16] or None, before))
         self.db.commit()
+        current = self.schedule()
+        have = {(e["kind"], e["ref"], e["time"]) for e in current}
+        new = [{"kind": "medicine", "ref": item_seq, "name": name, "time": t, "label": "처방 (고정)"}
+               for t in times if ("medicine", item_seq, t) not in have]
+        if new:
+            self.set_schedule(current + new)
         return self.prescription(cur.lastrowid)
+
+    def end_prescription(self, pid: int) -> dict:
+        """Mark ended and take its dose times out of the schedule (unless another active fill of the same drug)."""
+        rx = self.prescription(pid)
+        self.db.execute("update prescriptions set active = 0 where id = ?", (pid,))
+        self.db.commit()
+        if not any(r["item_seq"] == rx["item_seq"] for r in self.prescriptions()):
+            current = self.schedule()
+            kept = [e for e in current if not (e["kind"] == "medicine" and e["ref"] == rx["item_seq"])]
+            if len(kept) != len(current):
+                self.set_schedule(kept)
+        return self.prescription(pid)
+
+    def find_prescription(self, name: str, active_only: bool = True) -> dict | None:
+        """Latest prescription whose brand stem, name, item_seq or ATC matches `name` (e.g. '씬지로이드')."""
+        key = re.sub(r"\s+", "", name or "")
+        if not key:
+            return None
+        for rx in reversed(self.prescriptions(active_only)):
+            if key in (rx["item_seq"], rx["atc"]) or _norm_in(rx["match_name"], key) or _norm_in(key, rx["match_name"]) \
+                    or key in re.sub(r"\s+", "", rx["name"]):
+                return rx
+        return None
 
     def prescription(self, pid: int) -> dict:
         r = dict(self.db.execute("select * from prescriptions where id = ?", (pid,)).fetchone())
@@ -175,6 +219,10 @@ class StateStore:
         v = self.schedule_version()
         return [dict(r) for r in self.db.execute("select kind, ref, name, time, label from schedule where version = ?"
                                                   " order by time, kind, name", (v,))]
+
+    def schedule_at(self, version: int) -> list[dict]:
+        return [dict(r) for r in self.db.execute("select kind, ref, name, time, label from schedule where version = ?"
+                                                  " order by time, kind, name", (version,))]
 
     def set_schedule(self, entries: list[dict]) -> int:
         """entries: {kind: 'supplement'|'medicine', ref, name, time, label}. Writes a new version (history stays)."""
@@ -229,16 +277,107 @@ class StateStore:
     def decisions(self) -> list[dict]:
         return [dict(r) for r in self.db.execute("select * from decisions order by id")]
 
-    # --- intake (step 2 stub) --------------------------------------------------------------------------------
+    # --- intake and stock (step 2) ----------------------------------------------------------------------------
     def log_intake(self, kind: str, ref: str, taken_at: str, slot_time: str | None = None,
                    event_id: str | None = None) -> None:
         self.db.execute("insert into intake_log (kind, ref, taken_at, slot_time, event_id) values (?,?,?,?,?)",
                         (kind, ref, taken_at, slot_time, event_id))
         self.db.commit()
 
+    def intake_for(self, ref: str, slot_time: str) -> dict | None:
+        row = self.db.execute("select * from intake_log where ref = ? and slot_time = ?", (ref, slot_time)).fetchone()
+        return dict(row) if row else None
+
+    def intakes(self, ref: str | None = None) -> list[dict]:
+        q, args = "select * from intake_log", ()
+        if ref:
+            q, args = q + " where ref = ?", (ref,)
+        return [dict(r) for r in self.db.execute(q + " order by id", args)]
+
+    def stock(self, item_seq: str, now: str) -> dict | None:
+        """Remaining count of an active drug = total received (all active fills) − intake records.
+
+        Any past dose slot (older than MISSING_GRACE_H) with no record makes the count "unknown": we do not guess
+        whether the dose was taken. `remaining_max` is what the records alone allow (an upper bound).
+        """
+        rxs = [rx for rx in self.prescriptions() if rx["item_seq"] == item_seq]
+        if not rxs:
+            return None
+        now = now[:16]
+        cutoff = (datetime.fromisoformat(now) - timedelta(hours=MISSING_GRACE_H)).isoformat(timespec="minutes")
+        per_dose = float(rxs[-1]["per_dose"] or 1)
+        times = sorted(rxs[-1]["times"])
+        total = sum(float(rx["total_count"] or 0) for rx in rxs)
+        records = self.intakes(item_seq)
+        taken_slots = {r["slot_time"] for r in records}
+        due = set()
+        for rx in rxs:
+            if not rx["start"]:
+                continue
+            day, last = date.fromisoformat(rx["start"][:10]), date.fromisoformat((rx["end"] or now)[:10])
+            while day <= last:
+                for t in rx["times"]:
+                    slot = f"{day.isoformat()}T{t}"
+                    if (not rx["received_at"] or slot >= rx["received_at"]) and slot <= cutoff:
+                        due.add(slot)
+                day += timedelta(days=1)
+        missing = sorted(due - taken_slots)
+        remaining_max = total - len(records) * per_dose
+        out = {"item_seq": item_seq, "name": rxs[-1]["name"], "atc": rxs[-1]["atc"], "total_received": total,
+               "intake_records": len(records), "per_dose": per_dose, "times": times, "missing_records": missing,
+               "remaining_max": remaining_max, "threshold_days": self.stock_threshold()}
+        if missing:
+            return {**out, "status": "unknown", "remaining": None, "days_left": None, "last_dose_on": None,
+                    "runs_out_on": None, "visit_by": None,
+                    "note": f"복용 기록이 없는 회차 {len(missing)}개({', '.join(missing[:3])}): 남은 개수를 추정하지 않음(모름)"}
+        doses = int(remaining_max // per_dose)
+        last_dose, runs_out, day = None, None, date.fromisoformat(now[:10])
+        while runs_out is None:
+            for t in times:
+                slot = f"{day.isoformat()}T{t}"
+                if slot <= now or slot in taken_slots:
+                    continue
+                if doses > 0:
+                    doses, last_dose = doses - 1, day
+                else:
+                    runs_out = day
+                    break
+            day += timedelta(days=1)
+        visit_by = max(runs_out - timedelta(days=VISIT_MARGIN_DAYS), date.fromisoformat(now[:10]))
+        return {**out, "status": "known", "remaining": remaining_max,
+                "days_left": round(remaining_max / (per_dose * max(len(times), 1)), 2),
+                "last_dose_on": last_dose.isoformat() if last_dose else None, "runs_out_on": runs_out.isoformat(),
+                "visit_by": visit_by.isoformat()}
+
+    def stock_threshold(self) -> float:
+        return float(self.profile().get("stock_low_days", STOCK_LOW_DAYS))
+
+    # --- refills ---------------------------------------------------------------------------------------------
+    def add_refill(self, item_seq: str, kind: str, date_: str | None, note: str, event_id: str | None) -> int:
+        """kind: appointment (user registered a visit/refill) | reminder (the assistant's approved refill reminder)."""
+        cur = self.db.execute("insert into refills (item_seq, kind, date, note, event_id, created) values (?,?,?,?,?,?)",
+                              (item_seq, kind, date_, note, event_id, now_iso()))
+        self.db.commit()
+        return cur.lastrowid
+
+    def refills(self, item_seq: str | None = None) -> list[dict]:
+        q, args = "select * from refills", ()
+        if item_seq:
+            q, args = q + " where item_seq = ?", (item_seq,)
+        return [dict(r) for r in self.db.execute(q + " order by id", args)]
+
+    def mark_key(self, key: str, atc: str, kind: str, status: str, event_id: str | None, detail: Any = None) -> None:
+        self.db.execute("insert or replace into notified values (?,?,?,?,?,?,?,?)",
+                        (key, atc or "", "-", kind, status, event_id, json.dumps(detail, ensure_ascii=False), now_iso()))
+        self.db.commit()
+
+    def has_key(self, key: str) -> bool:
+        return self.db.execute("select 1 from notified where key = ?", (key,)).fetchone() is not None
+
     def snapshot(self) -> dict:
         return {"profile": self.profile(), "supplements": self.supplements(), "prescriptions": self.prescriptions(),
-                "schedule": self.schedule(), "notified": self.notified_rows(), "decisions": self.decisions()}
+                "schedule": self.schedule(), "notified": self.notified_rows(), "decisions": self.decisions(),
+                "intake": self.intakes(), "refills": self.refills()}
 
 
 class Trace:

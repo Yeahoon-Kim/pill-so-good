@@ -61,6 +61,10 @@ class RuleBasedChatModel(BaseChatModel):
                     results[m.name] = m.content
         if "conclude" in results:
             return AIMessage(content="처리 끝.")
+        if "(stock_low)" in event_text:
+            return self._stock_low(results)
+        if "(prescription_ended)" in event_text:
+            return self._ended(results)
         if "find_drug" not in results:
             rx = parse_prescription(event_text.split("처방 문자:", 1)[-1])
             return AIMessage(content="", tool_calls=[self._call("get_state"), self._call("find_drug", name=rx["drug"])])
@@ -93,10 +97,17 @@ class RuleBasedChatModel(BaseChatModel):
                                         for c in draft["changes"])
                 calls.append(self._call("update_schedule", draft_id=draft["draft_id"], summary=change_text))
                 lines.append("시간표 수정안: " + change_text)
+            paused = set()
             for g in consult:
-                for product in g["products"]:
-                    calls.append(self._call("pause_supplement", supplement=product,
+                for sid in g["supplement_ids"]:
+                    paused.add(sid)
+                    calls.append(self._call("pause_supplement", supplement_id=sid,
                                             reason=f"{drug['name']}와 {g['ingredient']}: 상담 전까지 함께 먹지 않기를 권함"))
+            for c in draft.get("cannot_fix", []):
+                if c["supplement_id"] not in paused and "쉬기" in c["suggestion"]:
+                    paused.add(c["supplement_id"])
+                    calls.append(self._call("pause_supplement", supplement_id=c["supplement_id"],
+                                            reason=f"{c['text']}: 처방 끝({c['prescription_end']})까지 쉬기"))
             questions = [f"{g['ingredient']} 제품을 {drug['name']}와 함께 먹어도 되나요? ({', '.join(g['sources'])})"
                          for g in consult]
             questions += [f"{g['ingredient']}의 간격 {g['spacing_hours']}시간이 맞나요? ({', '.join(g['sources'])})"
@@ -111,3 +122,43 @@ class RuleBasedChatModel(BaseChatModel):
         done = [n for n in ("update_schedule", "pause_supplement", "notify") if n in results]
         action = "propose" if {"update_schedule", "pause_supplement"} & set(done) else "notify" if done else "silent"
         return AIMessage(content="", tool_calls=[self._call("conclude", action=action, reason=f"{drug['name']}: {', '.join(done) or '변경 필요 없음'}")])
+
+
+    # --- step 2 --------------------------------------------------------------------------------------------------
+    def _stock_low(self, results: dict) -> AIMessage:
+        if "stock_status" not in results:
+            return AIMessage(content="", tool_calls=[self._call("get_state"), self._call("stock_status")])
+        st = results["stock_status"]
+        if st.get("refills_registered"):
+            r = st["refills_registered"][0]
+            return AIMessage(content="", tool_calls=[self._call(
+                "conclude", action="silent", reason=f"{st['name']}: 재처방이 이미 등록됨({r['kind']} {r['date']}). 알림 없음")])
+        if "create_refill_reminder" not in results:
+            note = (f"{st['name']} 남은 {st['remaining']:g}개, {st['last_dose_on']}까지 먹을 수 있고 {st['runs_out_on']}부터 없어요. "
+                    f"{st['visit_by']}까지 병원·약국에 가세요. 가져갈 것: 약 봉투(처방 내역), 남은 약. "
+                    "물어볼 것: 같은 용량으로 계속 먹는지, 다음 처방 일수.")
+            return AIMessage(content="", tool_calls=[self._call("create_refill_reminder", date=st["visit_by"], note=note)])
+        return AIMessage(content="", tool_calls=[self._call("conclude", action="notify",
+                                                            reason=f"{st['name']}: 재처방 준비 알림 {st['visit_by']}")])
+
+    def _ended(self, results: dict) -> AIMessage:
+        if "draft_restore" not in results:
+            return AIMessage(content="", tool_calls=[self._call("get_state"), self._call("draft_restore")])
+        plan = results["draft_restore"]
+        writes = {"resume_supplement", "update_schedule", "notify"}
+        if not writes & results.keys():
+            calls = [self._call("resume_supplement", supplement_id=p["id"]) for p in plan["paused_by_this_prescription"]]
+            if plan["changes"]:
+                calls.append(self._call("update_schedule", draft_id=plan["draft_id"], summary="처방 전 시간표로 되돌림: " +
+                                        "; ".join(f"{c['name']} {','.join(c['from']) or '-'} → {','.join(c['to'])}"
+                                                  for c in plan["changes"])))
+            level = (results.get("get_state") or {}).get("profile", {}).get("notify_level", "include_info")
+            if level == "include_info" and calls:
+                names = ", ".join(p["name"] for p in plan["paused_by_this_prescription"])
+                calls.append(self._call("notify", level="info",
+                                        message=f"{plan['ended']['name']} 처방이 끝났어요. {names} 다시 드셔도 돼요(재개 제안)."))
+            if calls:
+                return AIMessage(content="", tool_calls=calls)
+        done = [n for n in ("resume_supplement", "update_schedule", "notify") if n in results]
+        return AIMessage(content="", tool_calls=[self._call(
+            "conclude", action="propose" if done else "silent", reason=f"처방 종료: {', '.join(done) or '할 일 없음'}")])

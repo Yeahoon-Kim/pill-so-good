@@ -1,0 +1,29 @@
+| scenario | pass |
+|---|---|
+| refill/S3 | 3/3 |
+| refill/S3-due | 3/3 |
+| refill/D1-0730 | 3/3 |
+| refill/D2-due | 3/3 |
+| refill/D2-taken | 3/3 |
+| refill/D3-due | 3/3 |
+| refill/D4-taken | 3/3 |
+| refill/D4-late | 3/3 |
+| refill/S8 | 3/3 |
+| refill/S8>stock_low | 3/3 |
+| refill/S8-ok | 3/3 |
+| refill/D6-taken | 3/3 |
+| S9/S9-reg | 3/3 |
+| S9/S9 | 3/3 |
+| S9/S9>stock_low | 3/3 |
+| antibiotic/S10 | 3/3 |
+| antibiotic/S10-ok | 3/3 |
+| antibiotic/S10-due | 3/3 |
+| antibiotic/S11 | 3/3 |
+| antibiotic/S11-ok | 3/3 |
+| antibiotic/S11-due | 3/3 |
+| end-quiet/E-end | 3/3 |
+| rejected/R-S4 | 3/3 |
+| rejected/R-S5 | 3/3 |
+| rejected/R-due | 3/3 |
+| rejected/R-refill | 3/3 |
+모델 anthropic:claude-haiku-5-5, 3회. 토큰 in 480,897 / out 27,869, 추정 비용 $0.0620 (Haiku 5.5 단가 기준)

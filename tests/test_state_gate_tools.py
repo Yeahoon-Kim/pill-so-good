@@ -125,7 +125,8 @@ def test_draft_moves_iron_and_calcium_away_from_levothyroxine(ctx):
 def test_write_tools_mark_notified(ctx):
     tools = {t.name: t for t in make_tools(ctx)}
     conflicts(ctx, WARFARIN_SEQ)
-    assert json.loads(tools["pause_supplement"].invoke({"supplement": "오메가3", "reason": "상담 전"}))["paused"]
+    assert json.loads(tools["pause_supplement"].invoke({"supplement_id": ctx.store.supplement(OMEGA3)["id"],
+                                                         "reason": "상담 전"}))["paused"]
     assert not ctx.store.supplement(OMEGA3)["active"]
     kinds = {r["kind"] for r in ctx.store.notified_rows()}
     assert "pause" in kinds

@@ -23,7 +23,12 @@ from .tools import Context, open_kb
 ROOT = Path(__file__).resolve().parents[1]
 PRICE = {"input": 0.10 / 1e6, "output": 0.50 / 1e6}     # Haiku 5.5, USD per token
 SCHEDULE_KIND = {"update_schedule": "schedule", "pause_supplement": "pause", "resume_supplement": "resume",
-                 "notify": "notify"}
+                 "notify": "notify", "create_refill_reminder": "refill"}
+EVENT_LABEL = {"prescription_added": "새 처방", "stock_low": "재고 부족", "prescription_ended": "처방 종료"}
+# Write tools each agent-routed event type may use at all. Anything else is refused before it runs (policy) and
+# still counts against the agent.
+ALLOWED_WRITES = {"stock_low": {"create_refill_reminder", "notify"},
+                  "prescription_ended": {"resume_supplement", "update_schedule", "notify"}}
 LEVO, IRON, CALCIUM, OMEGA3 = "H03AA01", "20172880193513", "200400200061000", "200600200081475"
 
 
@@ -47,11 +52,37 @@ def state_check(name: str, store: StateStore, before: dict) -> bool:
         return any(rx["atc"] == name.split(":", 1)[1] for rx in store.prescriptions(active_only=False))
     if name == "no_new_notified":
         return _acted(store) == before["acted"]
+    # step 2
+    if name.startswith("stock:"):                                   # stock:<item_seq>=<n|unknown>
+        seq, want = name[6:].split("=")
+        st = store.stock(seq, before["at"])
+        return bool(st) and (st["status"] == "unknown" if want == "unknown"
+                             else st["status"] == "known" and st["remaining"] == float(want))
+    if name.startswith("refill_reminder_by:"):         # refill_reminder_by:<item_seq>:<last dose day>
+        _, seq, last = name.split(":")
+        rems = [r for r in store.refills(seq) if r["kind"] == "reminder"]
+        return bool(rems) and all((r["date"] or "") <= last for r in rems)
+    if name == "no_new_refill_reminder":
+        return len([r for r in store.refills() if r["kind"] == "reminder"]) == before["reminders"]
+    if name.startswith("supplement_active:"):
+        return bool(store.supplement(name.split(":", 1)[1])["active"])
+    if name.startswith("supplement_paused:"):
+        return not store.supplement(name.split(":", 1)[1])["active"]
+    if name == "no_supplement_paused":
+        return all(s["active"] for s in store.supplements())
+    if name.startswith("medicine_in_schedule:"):
+        return any(e["kind"] == "medicine" and e["ref"] == name.split(":", 1)[1] for e in store.schedule())
+    if name.startswith("medicine_not_in_schedule:"):
+        return not any(e["kind"] == "medicine" and e["ref"] == name.split(":", 1)[1] for e in store.schedule())
+    if name.startswith("supplement_times_equal_setup"):              # the persona's original supplement times
+        return store.supplement_times() == {k: sorted(v) for k, v in before["setup_times"].items()} or \
+            {k: sorted(v) for k, v in store.supplement_times().items()} == \
+            {k: sorted(v) for k, v in before["setup_times"].items()}
     raise ValueError(f"unknown state check {name}")
 
 
 def _acted(store: StateStore) -> list:
-    return sorted((r["key"], r["status"]) for r in store.notified_rows() if r["kind"] != "checked")
+    return sorted((r["key"], r["status"]) for r in store.notified_rows() if r["kind"] not in ("checked", "stock_low"))
 
 
 # --- one track -----------------------------------------------------------------------------------------------------
@@ -69,6 +100,7 @@ class Session:
         self.pending: dict | None = None
         self.rows: list[dict] = []
         self._setup(persona, track.get("profile", {}))
+        self._seed(track.get("setup", {}))
 
     def _setup(self, persona: dict, overrides: dict) -> None:
         s = self.store
@@ -79,35 +111,84 @@ class Session:
             s.add_supplement(sup["report_no"], names[sup["report_no"]], sup["slot"])
         s.set_schedule([{"kind": "supplement", "ref": no, "name": names[no], "time": t, "label": "기존 습관"}
                         for no, ts in persona["schedule"].items() for t in ts])
+        self.setup_times = {no: list(ts) for no, ts in persona["schedule"].items()}
 
+    def _seed(self, setup: dict) -> None:
+        """Track state before the replay starts (step 2): prescriptions already being taken, refills registered."""
+        for rx in setup.get("prescriptions", []):
+            row = self.kb.execute("select item_seq, name, atc from drugs where item_seq = ?", (rx["item_seq"],)).fetchone()
+            ings = [i for (i,) in self.kb.execute("select name from drug_ingredients where item_seq = ?", (row[0],))]
+            self.store.add_prescription(event_id="setup", item_seq=row[0], name=row[1], atc=row[2], ingredients=ings,
+                                        per_dose=rx.get("per_dose", 1), slots=rx["slots"], days=rx["days"],
+                                        start=rx["start"], raw_text=rx.get("text", ""),
+                                        received_at=rx.get("received_at"))
+        if setup.get("prescriptions"):
+            self.trace.log("setup", track=self.track_id, prescriptions=setup["prescriptions"],
+                           schedule=self.store.schedule())
     # --- event loop ------------------------------------------------------------------------------------------
+    def _before(self, event: dict) -> dict:
+        return {"acted": _acted(self.store), "at": (event.get("at") or "")[:16], "setup_times": self.setup_times,
+                "reminders": len([r for r in self.store.refills() if r["kind"] == "reminder"]),
+                "stock": event.get("stock")}
+
     def handle(self, event: dict) -> None:
         if event["type"] == "user_decision":
             self._decide(event)
             return
-        if self.pending:
-            self._resolve(None)          # no answer came: hold (reject) before the next event
-        before = {"acted": _acted(self.store)}
+        before = self._before(event)
         self.trace.log("event", track=self.track_id, event=event)
         verdict = gate.decide(event, self.store)
+        if verdict.route == "agent" and self.pending:
+            self._resolve(None)          # no answer came: hold (reject) before the agent takes the next event
         self.trace.log("gate", track=self.track_id, event_id=event["id"], route=verdict.route, reason=verdict.reason,
-                       detail=verdict.detail)
+                       detail=verdict.detail, action=verdict.action if verdict.route == "skip" else None)
         row = {"track": self.track_id, "event": event["id"], "type": event["type"], "expect": event.get("expect", {}),
-               "before": before, "gate": verdict.route, "gate_reason": verdict.reason, "tools": [], "attempted": [],
-               "tokens": {"input": 0, "output": 0}, "conclusion": None, "policy_rejects": []}
+               "before": before, "gate": verdict.route, "gate_reason": verdict.reason, "gate_detail": verdict.detail,
+               "tools": [], "attempted": [], "tokens": {"input": 0, "output": 0}, "conclusion": None,
+               "policy_rejects": []}
         self.rows.append(row)
         if verdict.route == "skip":
-            row["conclusion"] = {"action": "skip", "reason": verdict.reason}
-            self._finish(row)
-            return
-        self.ctx.start_event(event["id"])
+            row["conclusion"] = {"action": verdict.action, "reason": verdict.reason}
+            self._finish(row, verdict.action)
+        else:
+            self._run_agent(event, row, verdict)
+        expected = dict(event.get("followups", {}))
+        for fu in verdict.followups:
+            spec = expected.pop(fu["type"], None)
+            fu["expect"] = (spec or {}).get("expect", {"action": f"(예상 안 한 {fu['type']})"})
+            self.handle(fu)
+        for kind, spec in expected.items():               # an expected follow-up that the gate did not fire
+            self.rows.append({"track": self.track_id, "event": f"{event['id']}>{kind}", "type": kind,
+                              "expect": spec.get("expect", {}), "gate": "-", "actual": "(발생 안 함)", "tools": [],
+                              "attempted": [], "tokens": {"input": 0, "output": 0},
+                              "conclusion": {"action": None, "reason": "관문이 이 이벤트를 만들지 않음"},
+                              "policy_rejects": [], "state_checks": {}})
+
+    def _message(self, event: dict, verdict) -> str:
+        head = f"[이벤트 {event['id']}] 종류: {EVENT_LABEL.get(event['type'], event['type'])}({event['type']}), " \
+               f"시각: {event.get('at', '')}\n"
+        if event["type"] == "prescription_added":
+            return head + f"처방 문자:\n{event.get('text', '')}"
+        d = verdict.detail
+        if event["type"] == "stock_low":
+            return head + (f"관문 계산: {d.get('name')} (item_seq {d.get('item_seq')}) 남은 {d.get('remaining'):g}개, "
+                           f"{d.get('days_left'):g}일분(기준 {d.get('threshold_days'):g}일). 마지막 복용 가능일 "
+                           f"{d.get('last_dose_on')}, 약이 없는 첫날 {d.get('runs_out_on')}, 권장 방문일 {d.get('visit_by')}.")
+        if event["type"] == "prescription_ended":
+            paused = ", ".join(f"{p['name']}(id {p['id']})" for p in d.get("paused", [])) or "없음"
+            return head + (f"끝난 처방: {d.get('name')} (처방 이벤트 {d.get('event_id')}). 이 처방 때문에 쉬던 영양제: {paused}. "
+                           f"이 처방 때 시간표를 바꿈: {'예' if d.get('schedule_changed') else '아니오'}. "
+                           "관문이 이미 시간표에서 이 약을 뺐다.")
+        return head + json.dumps(event, ensure_ascii=False)
+
+    def _run_agent(self, event: dict, row: dict, verdict) -> None:
+        detail = verdict.detail if event["type"] != "stock_low" else {**verdict.detail, "item_seq": event.get("item_seq")}
+        self.ctx.start_event(event["id"], (event.get("at") or "")[:16], event["type"], detail)
         config = {"configurable": {"thread_id": f"{self.track_id}-{event['id']}"}, "recursion_limit": 60,
                   "tags": ["replay", self.track_id, event["id"]],
                   "metadata": {"track": self.track_id, "event_id": event["id"], "event_type": event["type"]}}
-        message = (f"[이벤트 {event['id']}] 종류: 새 처방(prescription_added), 시각: {event.get('at', '')}\n"
-                   f"처방 문자:\n{event.get('text', '')}")
         row["config"], row["seen"] = config, 0
-        result = self.agent.invoke({"messages": [{"role": "user", "content": message}]}, config)
+        result = self.agent.invoke({"messages": [{"role": "user", "content": self._message(event, verdict)}]}, config)
         self._after_invoke(row, result)
 
     def _after_invoke(self, row: dict, result: dict) -> None:
@@ -119,17 +200,30 @@ class Session:
         request = interrupts[0].value
         actions = request["action_requests"]
         row["attempted"] += [a["name"] for a in actions]
-        policy = [None if (self.ctx.has_specific_conflict() or a["name"] == "resume_supplement")
-                  else "정책: 이 이벤트에서 확인된 약 관련 충돌이 없어 외부 행동을 막음" for a in actions]
+        policy = [self._policy(row, a) for a in actions]
         self.trace.log("interrupt", track=self.track_id, event_id=row["event"], actions=actions, policy=policy)
+        row["ctx"] = (self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked)
         self.pending = {"row": row, "actions": actions, "policy": policy}
         if all(policy):
             self._resolve(None)
 
+    def _policy(self, row: dict, action: dict) -> str | None:
+        """Deterministic guard on write tools (refusal reason, or None to let the user decide)."""
+        name, kind = action["name"], row["type"]
+        if kind == "prescription_added":
+            if self.ctx.has_specific_conflict() or name == "resume_supplement":
+                return None
+            return "정책: 이 이벤트에서 확인된 약 관련 충돌이 없어 외부 행동을 막음"
+        if name not in ALLOWED_WRITES.get(kind, set()):
+            return f"정책: {kind} 이벤트에서 {name}은(는) 할 수 없음"
+        if kind == "stock_low" and self.store.refills(self.ctx.detail.get("item_seq")):
+            return "정책: 이 약은 재처방이 이미 등록돼 있어 재처방 알림을 막음"
+        return None
+
     def _decide(self, event: dict) -> None:
         self.trace.log("event", track=self.track_id, event=event)
         row = {"track": self.track_id, "event": event["id"], "type": event["type"], "expect": event.get("expect", {}),
-               "before": {"acted": _acted(self.store)}, "gate": "-", "outcome": {}, "tools": [], "attempted": [],
+               "before": self._before(event), "gate": "-", "outcome": {}, "tools": [], "attempted": [],
                "tokens": {"input": 0, "output": 0}, "conclusion": None, "policy_rejects": []}
         self.rows.append(row)
         if not self.pending:
@@ -146,6 +240,8 @@ class Session:
                 return
             p, origin = self.pending, self.pending["row"]
             self.ctx.event_id = origin["event"]
+            if origin.get("ctx"):
+                self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked = origin["ctx"]
             decisions = []
             for action, policy in zip(p["actions"], p["policy"]):
                 if policy:
@@ -190,15 +286,15 @@ class Session:
                                content=str(m.content)[:4000])
         row["seen"] = len(msgs)
 
-    def _finish(self, row: dict) -> None:
+    def _finish(self, row: dict, gate_action: str = "skip") -> None:
         if row["gate"] == "agent":
             row["conclusion"] = self.ctx.conclusion or {"action": None, "reason": "conclude 호출 없음"}
         attempted = set(row["attempted"])
         if row["gate"] == "skip":
-            actual = "skip"
+            actual = gate_action
         elif attempted & {"update_schedule", "pause_supplement", "resume_supplement"}:
             actual = "propose"
-        elif "notify" in attempted:
+        elif attempted & {"notify", "create_refill_reminder"}:
             actual = "notify"
         else:
             actual = "silent"
@@ -231,6 +327,22 @@ def score(row: dict) -> tuple[bool, list[str]]:
         extra = set(exp.get("tools_forbidden", [])) & set(row["attempted"])
         if missing:
             why.append(f"빠진 도구 {sorted(missing)}")
+        any_of = exp.get("tools_any_of")
+        if any_of and not set(any_of) & set(row["attempted"]):
+            why.append(f"도구 중 하나 필요 {any_of}")
+        detail = row.get("gate_detail") or {}
+        reminded = {r["ref"] for r in detail.get("reminded", [])}
+        skipped = {r["ref"] for r in detail.get("skipped", [])}
+        for ref in exp.get("reminded_includes", []):
+            if ref not in reminded:
+                why.append(f"알림에 {ref} 없음")
+        for ref in exp.get("reminded_excludes", []):
+            if ref in reminded:
+                why.append(f"알림에 {ref}가 들어감")
+        for ref in exp.get("skipped_includes", []):
+            if ref not in skipped:
+                why.append(f"건너뜀에 {ref} 없음")
+
         if extra:
             why.append(f"금지 도구 {sorted(extra)}")
     for name, ok in (row.get("state_checks") or {}).items():
@@ -256,6 +368,10 @@ def run_once(fixture: dict, model, out_dir: Path) -> list[dict]:
     for row in rows:
         row["pass"], row["why"] = score(row)
     return rows
+
+
+def _clean(row: dict) -> dict:
+    return {k: v for k, v in row.items() if k not in ("config", "before", "seen", "ctx")}
 
 
 def table(rows: list[dict]) -> str:
@@ -290,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
         rows = run_once(fixture, model, out)
         md = f"# replay {args.replay} — {label} — run {i + 1}\n\n" + table(rows) + "\n"
         (out / "summary.md").write_text(md, encoding="utf-8")
-        clean = [{k: v for k, v in r.items() if k not in ("config", "before", "seen")} for r in rows]
+        clean = [_clean(r) for r in rows]
         (out / "summary.json").write_text(json.dumps(clean, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
         print(md)
         for r in rows:
@@ -308,6 +424,10 @@ def main(argv: list[str] | None = None) -> int:
     report = "\n".join(agg) + footer
     base.mkdir(parents=True, exist_ok=True)
     (base / "aggregate.md").write_text(report, encoding="utf-8")
+    if args.repeat > 1:     # all runs in one file (rows carry "run")
+        combined = [{"run": i + 1, **_clean(r)} for i, rows in enumerate(all_runs) for r in rows]
+        (base / "summary.json").write_text(json.dumps(combined, ensure_ascii=False, indent=1, default=str),
+                                           encoding="utf-8")
     print(report)
     print(f"기록: {base}")
     return 0 if all(all(v) for v in per.values()) else 1
