@@ -3,7 +3,11 @@ name = "supplement-prescription-assistant"
 version = "0.1.0"
 description = "Assistant that checks new prescriptions against the user's supplements (LangChain Personal Agent hackathon entry)."
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "deepagents>=0.7.46",
+    "langchain-anthropic>=1.9.0",
+    "python-dotenv>=1.2.4",
+]
 
 [dependency-groups]
 dev = ["pytest"]

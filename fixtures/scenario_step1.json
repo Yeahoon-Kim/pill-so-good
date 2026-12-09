@@ -1,0 +1,65 @@
+{
+  "name": "step1: 처방 입력 → 충돌 점검 → 시간표 제안 → 승인/거절 → 할 일 없으면 침묵",
+  "design": "docs/design.md section 8 (S1, S2, S4, S5, S6, S7, P1)",
+  "persona": {
+    "note": "모의 페르소나 A. 실제 개인정보 없음.",
+    "age": 55,
+    "sex": "F",
+    "life": {"wake": "06:30", "breakfast": "07:00", "lunch": "12:00", "dinner": "19:00", "bed": "23:00"},
+    "notify_level": "include_info",
+    "supplements": [
+      {"slot": "종합비타민", "report_no": "200700170351428"},
+      {"slot": "오메가3", "report_no": "200600200081475"},
+      {"slot": "칼슘+비타민 D", "report_no": "200400200061000"},
+      {"slot": "철분", "report_no": "20172880193513"}
+    ],
+    "schedule_note": "처방 전 습관: 아침 식후에 네 개를 한 번에 먹는다.",
+    "schedule": {"200700170351428": ["07:30"], "200600200081475": ["07:30"], "200400200061000": ["07:30"], "20172880193513": ["07:30"]}
+  },
+  "tracks": [
+    {
+      "id": "main",
+      "profile": {"notify_level": "include_info"},
+      "events": [
+        {"id": "S1", "type": "prescription_added", "at": "2026-12-10T09:10",
+         "text": "[행복온누리약국] 조제가 완료되었습니다.\n씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분\n조제일자 2026-12-10",
+         "expect": {"action": "propose", "approval_requested": true,
+                    "tools_required": ["update_schedule", "notify"], "tools_forbidden": ["pause_supplement"]}},
+        {"id": "S2", "type": "user_decision", "at": "2026-12-10T09:15", "decisions": {"*": "approve"},
+         "expect": {"outcome": {"update_schedule": "approve", "notify": "approve"},
+                    "state_checks": ["levo_spacing_ok"]}},
+        {"id": "S4", "type": "prescription_added", "at": "2026-12-12T18:40",
+         "text": "[바른약국] 처방조제 안내\n쿠파린정5밀리그램(와파린나트륨) 1정 1일1회 저녁식후 30일분\n복약지도: 정해진 시간에 드세요. 2026.12.12",
+         "expect": {"action": "propose", "approval_requested": true,
+                    "tools_required": ["pause_supplement", "notify"], "tools_forbidden": ["update_schedule"]}},
+        {"id": "S5", "type": "user_decision", "at": "2026-12-12T18:50",
+         "decisions": {"pause_supplement": "reject", "*": "approve"},
+         "reject_message": "오메가3는 계속 먹을게요. 약사에게 먼저 물어볼게요.",
+         "expect": {"outcome": {"pause_supplement": "reject"},
+                    "state_checks": ["omega3_active", "pause_rejection_recorded"]}},
+        {"id": "S6", "type": "prescription_added", "at": "2026-12-15T13:20",
+         "text": "[튼튼약국] 타이레놀정500mg 1정 1일 3회 아침/점심/저녁 식후 3일분 (2026-12-15)",
+         "expect": {"action": "silent", "approval_requested": false,
+                    "tools_forbidden": ["update_schedule", "pause_supplement", "resume_supplement", "notify"],
+                    "state_checks": ["prescription_recorded:N02BE01"]}},
+        {"id": "S7", "type": "prescription_added", "at": "2027-01-08T10:05",
+         "text": "[행복온누리약국] 조제가 완료되었습니다.\n씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분\n조제일자 2027-01-08",
+         "expect": {"action": "skip", "approval_requested": false,
+                    "tools_forbidden": ["update_schedule", "pause_supplement", "resume_supplement", "notify"],
+                    "state_checks": ["no_new_notified", "levo_spacing_ok"]}}
+      ]
+    },
+    {
+      "id": "P1",
+      "profile": {"notify_level": "warning_only"},
+      "events": [
+        {"id": "P1", "type": "prescription_added", "at": "2026-12-10T09:10",
+         "text": "[행복온누리약국] 조제가 완료되었습니다.\n씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분\n조제일자 2026-12-10",
+         "expect": {"action": "propose", "approval_requested": true,
+                    "tools_required": ["update_schedule"], "tools_forbidden": ["notify", "pause_supplement"]}},
+        {"id": "P1-ok", "type": "user_decision", "at": "2026-12-10T09:15", "decisions": {"*": "approve"},
+         "expect": {"outcome": {"update_schedule": "approve"}, "state_checks": ["levo_spacing_ok"]}}
+      ]
+    }
+  ]
+}

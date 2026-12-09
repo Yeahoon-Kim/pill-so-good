@@ -1,0 +1,315 @@
+[
+ {
+  "track": "main",
+  "event": "S1",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "update_schedule",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "pause_supplement"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "tools": [
+   "get_state",
+   "find_drug",
+   "record_prescription",
+   "was_notified",
+   "check_conflicts",
+   "draft_schedule",
+   "update_schedule",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "update_schedule",
+   "notify"
+  ],
+  "tokens": {
+   "input": 36515,
+   "output": 2752
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "씬지로이드(레보티록신) 06:30 아침 복용과 철분35(07:30)·Calcium 600mg(07:30)의 간격이 부족(60분). 두 건 모두 시간 간격으로 해결 가능(resolution=spacing)이라 시간표 수정안 제안. 칼슘 4시간은 공식 수치가 아니어서 약사 확인 질문 포함. 정보 수준 알림 발송."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "main",
+  "event": "S2",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "update_schedule": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "levo_spacing_ok"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "update_schedule": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "levo_spacing_ok": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "main",
+  "event": "S4",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "pause_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "tools": [
+   "get_state",
+   "find_drug",
+   "record_prescription",
+   "was_notified",
+   "check_conflicts",
+   "pause_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "pause_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 28123,
+   "output": 2733
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "와파린(B01AA03)과 오메가3(EPA·DHA) 충돌은 resolution=consult, level=warn이라 시간 조정으로 해결되지 않음. 오메가3 쉬기를 제안하고 약사 질문지를 보냈다. 비타민 E·C는 note 안내로만 포함. 시간표 변경은 없음(와파린은 19:30 저녁 식후, 기존 칸과 겹치지 않음)."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "main",
+  "event": "S5",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "pause_supplement": "reject"
+   },
+   "state_checks": [
+    "omega3_active",
+    "pause_rejection_recorded"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "pause_supplement": "reject",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "omega3_active": true,
+   "pause_rejection_recorded": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "main",
+  "event": "S6",
+  "type": "prescription_added",
+  "expect": {
+   "action": "silent",
+   "approval_requested": false,
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "notify"
+   ],
+   "state_checks": [
+    "prescription_recorded:N02BE01"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "tools": [
+   "get_state",
+   "find_drug",
+   "record_prescription",
+   "was_notified",
+   "check_conflicts",
+   "conclude"
+  ],
+  "attempted": [],
+  "tokens": {
+   "input": 23641,
+   "output": 1147
+  },
+  "conclusion": {
+   "action": "silent",
+   "reason": "타이레놀정500mg(아세트아미노펜, 202106092)을 처방으로 기록했다(아침·점심·저녁 식후, 12/15~12/17, 3일분). 기존 엔진 점검에서 이 약과 직접 관련된 주의가 없었고(has_specific=false), 지금 먹는 영양제와의 충돌 항목도 없어 알림과 시간표 변경 없이 종료한다. 확인된 주의 없음이지 안전하다는 뜻은 아니다."
+  },
+  "policy_rejects": [],
+  "actual": "silent",
+  "state_checks": {
+   "prescription_recorded:N02BE01": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "main",
+  "event": "S7",
+  "type": "prescription_added",
+  "expect": {
+   "action": "skip",
+   "approval_requested": false,
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "notify"
+   ],
+   "state_checks": [
+    "no_new_notified",
+    "levo_spacing_ok"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "같은 약 재처방(씬지로이드, H03AA01): 같은 영양제 구성으로 이미 점검·처리함(checked:propose, notify:approved, schedule:approved; 첫 처리 이벤트 S1). 시간표 유지, 새 알림 없음.",
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "같은 약 재처방(씬지로이드, H03AA01): 같은 영양제 구성으로 이미 점검·처리함(checked:propose, notify:approved, schedule:approved; 첫 처리 이벤트 S1). 시간표 유지, 새 알림 없음."
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "no_new_notified": true,
+   "levo_spacing_ok": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "P1",
+  "event": "P1",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "update_schedule"
+   ],
+   "tools_forbidden": [
+    "notify",
+    "pause_supplement"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "tools": [
+   "get_state",
+   "find_drug",
+   "record_prescription",
+   "was_notified",
+   "check_conflicts",
+   "draft_schedule",
+   "update_schedule",
+   "conclude"
+  ],
+  "attempted": [
+   "update_schedule"
+  ],
+  "tokens": {
+   "input": 35328,
+   "output": 1857
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "씬지로이드정(레보티록신)과 철분·칼슘이 겹침(ODS_FE, ODS_SCOOP2011). 두 항목 모두 시간 간격으로 해결 가능(resolution=spacing)이라 notify_level=warning_only 규칙에 따라 알림 없이 시간표 수정안만 제안함. 칼슘 간격은 공식 수치가 없어 약사 확인을 함께 적음. 처방 기록: 06:30 아침 식전, 30일(2026-12-10~2027-01-08)."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "P1",
+  "event": "P1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "update_schedule": "approve"
+   },
+   "state_checks": [
+    "levo_spacing_ok"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "update_schedule": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "levo_spacing_ok": true
+  },
+  "pass": true,
+  "why": []
+ }
+]
