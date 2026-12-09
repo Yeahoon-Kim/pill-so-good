@@ -1,0 +1,368 @@
+"""Local web screen (stdlib only): live mode drives agent.run.Session event by event with a person answering the approval
+interrupts; record mode reads an existing runs/ directory. Both produce the same JSON view for index.html.
+
+Live runs write runs/web_<ts>_<track>/: trace.jsonl (same format as the CLI replay, plus `profile` lines when the
+notify level is switched), state_<track>.db, web_states.jsonl (state after each action, for record mode) and meta.json.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import sqlite3
+import threading
+from datetime import datetime
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from ..graph import load_model, model_label
+from ..run import ROOT, Session
+from ..state import StateStore, Trace
+from . import views
+
+TRACK_NOTE = {"main": "새 처방 S1→S7: 시간 조정 제안·경고·침묵·중복 재처방",
+              "P1": "S1과 같은 처방, 알림 수준 '경고만' (개인화)"}
+FIXTURES = [ROOT / "fixtures" / "scenario_step1.json", ROOT / "fixtures" / "scenario_step2.json"]
+INDEX = Path(__file__).with_name("index.html")
+RUNS = ROOT / "runs"
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
+def tracks() -> dict[str, dict]:
+    out = {}
+    for path in FIXTURES:
+        fx = json.loads(path.read_text(encoding="utf-8"))
+        for t in fx["tracks"]:
+            out[t["id"]] = {"id": t["id"], "fixture": path.relative_to(ROOT).as_posix(), "note": t.get("note") or TRACK_NOTE.get(t["id"], ""),
+                            "events": len([e for e in t["events"] if e["type"] != "user_decision"]),
+                            "persona": fx["persona"], "track": t}
+    return out
+
+
+def persona_summary(persona: dict) -> dict:
+    life = persona.get("life", {})
+    return {"text": f"{persona.get('age')}세 {'여성' if persona.get('sex') == 'F' else '남성'} · 영양제 "
+                    f"{len(persona.get('supplements', []))}개("
+                    + ", ".join(s["slot"] for s in persona.get("supplements", [])) + ") · "
+                    f"아침 {life.get('breakfast')} / 점심 {life.get('lunch')} / 저녁 {life.get('dinner')}",
+            "note": persona.get("note", "")}
+
+
+def _readonly_store(path: Path) -> StateStore | None:
+    if not path.exists():
+        return None
+    store = StateStore.__new__(StateStore)
+    store.path = str(path)
+    store.db = sqlite3.connect(f"file:{path.resolve().as_posix()}?mode=ro", uri=True, check_same_thread=False)
+    store.db.row_factory = sqlite3.Row
+    return store
+
+
+def render(records: list[dict], stores: dict[str, StateStore | None], snapshots: list[dict]) -> dict:
+    steps = views.build_steps(records)
+    for st in steps:
+        store = stores.get(st["track"])
+        st["evidence"] = views.evidence(st)
+        st["cards"] = [{"actions": [{**views.describe_action(a, store), "blocked": p}
+                                    for a, p in zip(it["actions"], it["policy"])]} for it in st["interrupts"]]
+        tok = (st["final"] or {}).get("tokens") or {"input": 0, "output": 0}
+        st["tokens"], st["cost"] = tok, views.cost(tok)
+        st["expect"] = ((st["event"] or {}).get("expect") or {}).get("action")
+    states = views.step_states(steps, snapshots)
+    final_only = False
+    for st in steps:          # no per-step snapshot (CLI replay): the track's state at the end of the run
+        if st["key"] not in states and stores.get(st["track"]) is not None:
+            try:
+                states[st["key"]] = {**views.state_view(stores[st["track"]], st["at"] or ""), "final_only": True}
+                final_only = True
+            except (sqlite3.Error, KeyError):     # state DB from an older schema
+                pass
+    total = {"input": sum(s["tokens"]["input"] for s in steps), "output": sum(s["tokens"]["output"] for s in steps)}
+    return {"steps": steps, "states": states, "final_only": final_only, "outputs": views.outputs(steps),
+            "tokens": total, "cost": views.cost(total)}
+
+
+# --- live mode --------------------------------------------------------------------------------------------------
+
+class Live:
+    def __init__(self, track_id: str, model, label: str, out_dir: Path):
+        info = tracks().get(track_id)
+        if not info:
+            raise ApiError(HTTPStatus.NOT_FOUND, f"트랙 {track_id} 없음")
+        self.track_id, self.label, self.persona = track_id, label, info["persona"]
+        self.out = out_dir
+        self.out.mkdir(parents=True, exist_ok=True)
+        (self.out / "trace.jsonl").unlink(missing_ok=True)
+        (self.out / "web_states.jsonl").unlink(missing_ok=True)
+        self.trace = Trace(self.out / "trace.jsonl")
+        self.session = Session(info["track"], info["persona"], model, self.out, self.trace)
+        # The fixture's user_decision events are the simulated user's answers: here a person answers instead.
+        self.events = [e for e in info["track"]["events"] if e["type"] != "user_decision"]
+        self.i, self.n_user, self.n_dec = 0, 0, 0
+        self.clock = (self.events[0].get("at") or "")[:16] if self.events else ""
+        self.snapshots: list[dict] = []
+        (self.out / "meta.json").write_text(json.dumps(
+            {"mode": "live", "model": label, "fixture": info["fixture"], "track": track_id, "persona": self.persona,
+             "started": datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False, indent=1), encoding="utf-8")
+        self._snap()
+
+    @property
+    def store(self) -> StateStore:
+        return self.session.store
+
+    def _snap(self) -> None:
+        snap = {"n": len(self.trace.records), "track": self.track_id,
+                "state": views.state_view(self.store, self.clock)}
+        self.snapshots.append(snap)
+        with (self.out / "web_states.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps(snap, ensure_ascii=False, default=str) + "\n")
+
+    def _need_no_pending(self) -> None:
+        if self.session.pending:
+            raise ApiError(HTTPStatus.CONFLICT, "승인 대기 중인 제안이 있습니다. 먼저 승인 또는 거절을 눌러 주세요.")
+
+    def _handle(self, event: dict) -> None:
+        if event.get("at"):
+            self.clock = event["at"][:16]
+        self.session.handle(event)
+        self._snap()
+
+    def next(self) -> None:
+        self._need_no_pending()
+        if self.i >= len(self.events):
+            raise ApiError(HTTPStatus.CONFLICT, "이 트랙의 이벤트를 모두 처리했습니다.")
+        event = copy.deepcopy(self.events[self.i])
+        self.i += 1
+        self._handle(event)
+
+    def _uid(self) -> str:
+        self.n_user += 1
+        return f"U{self.n_user}"
+
+    def prescription(self, text: str, at: str | None) -> None:
+        self._need_no_pending()
+        if not text.strip():
+            raise ApiError(HTTPStatus.BAD_REQUEST, "처방 문자를 입력해 주세요.")
+        self._handle({"id": self._uid(), "type": "prescription_added", "at": (at or self.clock)[:16], "text": text.strip()})
+
+    def taken(self, at: str | None, items: list[str] | None) -> None:
+        self._need_no_pending()
+        self._handle({"id": self._uid(), "type": "dose_taken", "at": (at or self.clock)[:16],
+                      "items": [i for i in (items or []) if i.strip()]})
+
+    def decide(self, decisions: dict[str, str], message: str | None) -> None:
+        if not self.session.pending:
+            raise ApiError(HTTPStatus.CONFLICT, "승인할 제안이 없습니다.")
+        bad = {v for v in decisions.values()} - {"approve", "reject"}
+        if bad or not decisions:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "결정은 approve 또는 reject 입니다.")
+        self.n_dec += 1
+        event = {"id": f"결정{self.n_dec}", "type": "user_decision", "at": self.clock, "decisions": dict(decisions)}
+        if message:
+            event["reject_message"] = message
+        self.session._decide(event, rounds=1)     # answers only this interrupt; a new one waits for the person
+        self._snap()
+
+    def set_clock(self, at: str) -> None:
+        self.clock = at[:16]
+        self._snap()
+
+    def set_level(self, level: str) -> None:
+        if level not in views.LEVEL_LABEL:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "notify_level은 include_info 또는 warning_only")
+        self.store.set_profile(notify_level=level)
+        self.trace.log("profile", track=self.track_id, notify_level=level, at=self.clock)
+        self._snap()
+
+    def view(self) -> dict:
+        data = render(self.trace.records, {self.track_id: self.store}, self.snapshots)
+        pending = None
+        if self.session.pending:
+            p = self.session.pending
+            pending = {"event": p["row"]["event"],
+                       "actions": [{**views.describe_action(a, self.store), "blocked": pol}
+                                   for a, pol in zip(p["actions"], p["policy"])]}
+        nxt = self.events[self.i] if self.i < len(self.events) else None
+        run_dir = self.out.relative_to(ROOT).as_posix() if self.out.is_relative_to(ROOT) else str(self.out)
+        return {"mode": "live", "model": self.label, "track": self.track_id, "run_dir": run_dir,
+                "persona": persona_summary(self.persona), "clock": self.clock, "pending": pending,
+                "next_event": nxt and {"id": nxt["id"], "type": views.TYPE_LABEL.get(nxt["type"], nxt["type"]),
+                                       "at": (nxt.get("at") or "")[:16]},
+                "remaining": len(self.events) - self.i, "current_state": views.state_view(self.store, self.clock),
+                "notify_level": self.store.profile().get("notify_level"), **data}
+
+
+# --- record mode ------------------------------------------------------------------------------------------------
+
+def list_runs() -> list[dict]:
+    out = []
+    for trace in RUNS.glob("**/trace.jsonl"):
+        d = trace.parent
+        rel = d.relative_to(ROOT).as_posix()
+        meta = _meta(d)
+        trs = sorted({p.stem[6:] for p in d.glob("state_*.db")})
+        out.append({"path": rel, "model": meta.get("model", ""), "tracks": trs, "mtime": trace.stat().st_mtime})
+    return sorted(out, key=lambda r: -r["mtime"])
+
+
+def _meta(d: Path) -> dict:
+    if (d / "meta.json").exists():
+        return json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    md = d / "summary.md"
+    if md.exists():
+        head = md.read_text(encoding="utf-8").splitlines()[0]
+        parts = head.split(" — ")
+        if len(parts) >= 2:
+            return {"model": parts[1].strip()}
+    return {}
+
+
+def run_view(rel: str, roots: tuple[Path, ...] = (RUNS,)) -> dict:
+    d = (ROOT / rel).resolve()          # an absolute rel stays absolute
+    if not any(r.resolve() in d.parents for r in roots) or not (d / "trace.jsonl").exists():
+        raise ApiError(HTTPStatus.NOT_FOUND, f"기록 {rel} 없음 (runs/ 아래 trace.jsonl이 있는 폴더)")
+    records = views.read_trace(d / "trace.jsonl")
+    track_ids = list(dict.fromkeys(r.get("track", "") for r in records))
+    stores = {t: _readonly_store(d / f"state_{t}.db") for t in track_ids}
+    snaps = []
+    if (d / "web_states.jsonl").exists():
+        snaps = views.read_trace(d / "web_states.jsonl")
+    meta = _meta(d)
+    persona = meta.get("persona") or json.loads(FIXTURES[0].read_text(encoding="utf-8"))["persona"]
+    data = render(records, stores, snaps)
+    levels = {}
+    for t, s in stores.items():
+        try:
+            levels[t] = s.profile().get("notify_level") if s else None
+        except sqlite3.Error:
+            levels[t] = None
+    for s in stores.values():
+        if s:
+            s.db.close()
+    return {"mode": "record", "model": meta.get("model", ""), "run_dir": rel, "persona": persona_summary(persona),
+            "tracks": track_ids, "levels": levels, **data}
+
+
+# --- HTTP -------------------------------------------------------------------------------------------------------
+
+class App:
+    def __init__(self, default_model: str | None = None, out_root: Path | None = None):
+        self.default_model = default_model
+        self.out_root = out_root or RUNS          # where live runs are written (tests use a temp dir)
+        self.models: dict[str, object] = {}
+        self.live: Live | None = None
+        self.lock = threading.Lock()
+
+    def model(self, name: str | None):
+        name = name or self.default_model
+        key = name or "default"
+        if key not in self.models:
+            model = load_model(name)
+            if name != "stub" and "anthropic" in model_label(model) and not os.getenv("ANTHROPIC_API_KEY"):
+                raise ApiError(HTTPStatus.BAD_REQUEST, "ANTHROPIC_API_KEY가 없습니다(.env). 키 없이 보려면 모델을 stub으로 고르세요.")
+            self.models[key] = model
+        return self.models[key]
+
+    def meta(self) -> dict:
+        trs = tracks()
+        return {"default_model": self.default_model or os.getenv("AGENT_MODEL") or "기본(Haiku)",
+                "tracks": [{k: v for k, v in t.items() if k in ("id", "fixture", "note", "events")} for t in trs.values()],
+                "runs": list_runs(), "live": self.live is not None,
+                "persona": persona_summary(next(iter(trs.values()))["persona"])}
+
+    def post(self, path: str, body: dict) -> dict:
+        if path == "/api/live/start":
+            model = self.model(body.get("model") or None)
+            track = body.get("track", "main")
+            out = self.out_root / f"web_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{track}"
+            self.live = Live(track, model, model_label(model), out)
+            return self.live.view()
+        if self.live is None:
+            raise ApiError(HTTPStatus.CONFLICT, "실시간 세션이 없습니다. 트랙을 골라 시작해 주세요.")
+        live = self.live
+        if path == "/api/live/next":
+            live.next()
+        elif path == "/api/live/decide":
+            live.decide(body.get("decisions") or {}, body.get("message"))
+        elif path == "/api/live/prescription":
+            live.prescription(body.get("text", ""), body.get("at"))
+        elif path == "/api/live/taken":
+            live.taken(body.get("at"), body.get("items"))
+        elif path == "/api/live/clock":
+            live.set_clock(body.get("at", live.clock))
+        elif path == "/api/live/profile":
+            live.set_level(body.get("notify_level", ""))
+        else:
+            raise ApiError(HTTPStatus.NOT_FOUND, path)
+        return live.view()
+
+    def get(self, path: str, query: dict) -> dict:
+        if path == "/api/meta":
+            return self.meta()
+        if path == "/api/live/view":
+            if self.live is None:
+                raise ApiError(HTTPStatus.CONFLICT, "실시간 세션이 없습니다.")
+            return self.live.view()
+        if path == "/api/run":
+            return run_view((query.get("path") or [""])[0], (RUNS, self.out_root))
+        raise ApiError(HTTPStatus.NOT_FOUND, path)
+
+
+def make_handler(app: App):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):     # quiet: one line per request without bodies
+            print(f"[web] {self.command} {self.path.split('?')[0]} {args[1] if len(args) > 1 else ''}")
+
+        def _send(self, status: int, body: bytes, ctype: str) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, status: int, data) -> None:
+            self._send(status, json.dumps(data, ensure_ascii=False, default=str).encode("utf-8"),
+                       "application/json; charset=utf-8")
+
+        def _run(self, fn) -> None:
+            try:
+                with app.lock:
+                    self._json(HTTPStatus.OK, fn())
+            except ApiError as e:
+                self._json(e.status, {"error": str(e)})
+            except Exception as e:   # agent / model errors: show on screen, keep the server up
+                self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(e).__name__}: {str(e)[:500]}"})
+
+        def do_GET(self):
+            url = urlparse(self.path)
+            if url.path in ("/", "/index.html"):
+                self._send(HTTPStatus.OK, INDEX.read_bytes(), "text/html; charset=utf-8")
+            elif url.path.startswith("/api/"):
+                self._run(lambda: app.get(url.path, parse_qs(url.query)))
+            else:
+                self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
+
+        def do_POST(self):
+            url = urlparse(self.path)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(n) or b"{}") if n else {}
+            except ValueError:
+                self._json(HTTPStatus.BAD_REQUEST, {"error": "JSON 본문이 아닙니다"})
+                return
+            self._run(lambda: app.post(url.path, body))
+
+    return Handler
+
+
+def serve(host: str = "127.0.0.1", port: int = 8765, model: str | None = None,
+          out_root: Path | None = None) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer((host, port), make_handler(App(model, out_root)))

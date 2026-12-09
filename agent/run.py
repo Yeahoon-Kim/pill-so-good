@@ -220,7 +220,7 @@ class Session:
             return "정책: 이 약은 재처방이 이미 등록돼 있어 재처방 알림을 막음"
         return None
 
-    def _decide(self, event: dict) -> None:
+    def _decide(self, event: dict, rounds: int = 6) -> None:
         self.trace.log("event", track=self.track_id, event=event)
         row = {"track": self.track_id, "event": event["id"], "type": event["type"], "expect": event.get("expect", {}),
                "before": self._before(event), "gate": "-", "outcome": {}, "tools": [], "attempted": [],
@@ -230,12 +230,14 @@ class Session:
             row["conclusion"] = {"action": "none", "reason": "승인할 제안 없음"}
             self._check_state(row)
             return
-        self._resolve(event, row)
+        self._resolve(event, row, rounds)
         self._check_state(row)
 
-    def _resolve(self, event: dict | None, decision_row: dict | None = None) -> None:
-        """Answer the pending interrupt(s): policy rejects first, then the simulated user's choice (or 'hold')."""
-        for _ in range(6):
+    def _resolve(self, event: dict | None, decision_row: dict | None = None, rounds: int = 6) -> None:
+        """Answer the pending interrupt(s): policy rejects first, then the simulated user's choice (or 'hold').
+
+        rounds=1 answers only the interrupt on screen (web live mode: a new interrupt after resume waits for the person)."""
+        for _ in range(rounds):
             if not self.pending:
                 return
             p, origin = self.pending, self.pending["row"]

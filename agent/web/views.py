@@ -1,0 +1,313 @@
+"""Turn a trace.jsonl (CLI replay or web live run) into what the screen shows: one step per event with the gate verdict,
+the agent's tool calls, approvals, final action, evidence; plus a state view (timetable, stock, outputs).
+
+No decisions are made here: everything comes from the trace and the state DB written by agent/run.py.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from pathlib import Path
+
+from .. import gate
+from ..run import PRICE
+from ..state import StateStore
+
+TOOL_LABEL = {"update_schedule": "시간표 변경", "pause_supplement": "영양제 쉬기", "resume_supplement": "영양제 다시 먹기",
+              "notify": "알림 보내기", "create_refill_reminder": "재처방 준비 알림"}
+TYPE_LABEL = {"prescription_added": "새 처방", "prescription_ended": "처방 종료", "dose_due": "복용 시각",
+              "dose_taken": "먹었어", "stock_low": "재고 부족", "refill_registered": "진료 예약 등록",
+              "user_decision": "승인/거절", "setup": "시작 상태", "profile": "설정 변경"}
+LEVEL_LABEL = {"include_info": "안내까지", "warning_only": "경고만"}
+SOURCE_RE = re.compile(r'"source": \{"id": "([^"]+)", "title": "([^"]*)", "publisher": "([^"]*)"')
+ITEM_RE = re.compile(r'"level": "(\w+)", "kind": "[^"]*", "certainty": "[^"]*", "ingredient": (?:"([^"]*)"|null), '
+                     r'"title": "([^"]*)", "text": "([^"]*)"')
+
+
+def _json(text: str):
+    try:
+        return json.loads(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def read_trace(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+# --- steps ------------------------------------------------------------------------------------------------------
+
+def build_steps(records: list[dict]) -> list[dict]:
+    steps: list[dict] = []
+    by_key: dict[tuple, dict] = {}
+
+    def new(kind: str, track: str, sid: str, idx: int, **kw) -> dict:
+        st = {"key": f"{track}/{sid}", "track": track, "id": sid, "type": kind, "type_label": TYPE_LABEL.get(kind, kind),
+              "at": None, "text": "", "event": None, "gate": None, "tools": [], "interrupts": [], "decisions": [],
+              "agent_text": None, "final": None, "first": idx, "last": idx, **kw}
+        steps.append(st)
+        by_key[(track, sid)] = st
+        return st
+
+    for i, r in enumerate(records):
+        t, track = r["type"], r.get("track", "")
+        if t == "setup":
+            new("setup", track, f"setup-{i}", i, text="; ".join(p.get("text", "") for p in r.get("prescriptions", [])))
+            continue
+        if t == "profile":
+            new("profile", track, f"profile-{i}", i, text=f"알림 수준 → {LEVEL_LABEL.get(r.get('notify_level'), r.get('notify_level'))}",
+                at=r.get("at"))
+            continue
+        if t == "event":
+            ev = r["event"]
+            st = new(ev["type"], track, ev["id"], i, event=ev, at=(ev.get("at") or "")[:16] or None)
+            st["text"] = ev.get("text") or ev.get("note") or _event_text(ev)
+            continue
+        st = by_key.get((track, r.get("event_id")))
+        if st is None:
+            continue
+        st["last"] = i
+        if t == "gate":
+            st["gate"] = {k: r.get(k) for k in ("route", "reason", "detail", "action")}
+        elif t == "tool_call":
+            st["tools"].append({"name": r["name"], "args": r.get("args", {}), "result": None})
+        elif t == "tool_result":
+            call = next((c for c in st["tools"] if c["name"] == r["name"] and c["result"] is None), None)
+            if call is None:
+                call = {"name": r["name"], "args": {}, "result": None}
+                st["tools"].append(call)
+            call["result"] = r.get("content", "")
+        elif t == "interrupt":
+            st.setdefault("pivot", i)
+            st["interrupts"].append({"actions": r["actions"], "policy": r.get("policy") or [None] * len(r["actions"])})
+        elif t == "decision":
+            d = {k: r.get(k) for k in ("tool", "args", "decision", "message", "by", "decided_by_event")}
+            st["decisions"].append(d)
+            by = by_key.get((track, r.get("decided_by_event")))
+            if by is not None and by is not st:
+                by["decisions"].append({**d, "origin": st["id"]})
+                by["last"] = max(by["last"], i)
+        elif t == "agent_text":
+            st["agent_text"] = r.get("text")
+        elif t == "final":
+            st["final"] = {k: r.get(k) for k in ("action", "attempted", "conclusion", "tokens", "policy_rejects")}
+    for st in steps:
+        _label(st)
+    return steps
+
+
+def _event_text(ev: dict) -> str:
+    if ev["type"] == "dose_taken":
+        return "먹었어" + (f" ({', '.join(ev.get('items', []))})" if ev.get("items") else "") + \
+            (f" — {ev['slot'][11:16]} 회차" if ev.get("slot") else "")
+    if ev["type"] == "dose_due":
+        return f"{(ev.get('at') or '')[11:16]} 복용 시각"
+    if ev["type"] == "user_decision":
+        return ", ".join(f"{TOOL_LABEL.get(k, k) if k != '*' else '나머지'}: {'승인' if v == 'approve' else '거절'}"
+                         for k, v in ev.get("decisions", {}).items())
+    if ev["type"] == "refill_registered":
+        return f"{ev.get('date', '')} {ev.get('note', '')}".strip()
+    if ev["type"] == "prescription_ended":
+        return f"처방 종료 ({ev.get('atc') or ev.get('item_seq')})"
+    if ev["type"] == "stock_low":
+        s = ev.get("stock") or {}
+        return f"{s.get('name', '')} 남은 {s.get('remaining')}개" if s else ""
+    return ""
+
+
+def _label(st: dict) -> None:
+    """Timeline mark: 행동 / 제안(승인 대기·승인·거절) / 침묵 / 건너뜀, plus the reason shown in the middle."""
+    g, f = st["gate"] or {}, st["final"]
+    st["decider"] = "규칙 관문 (LLM 없음)" if g.get("route") == "skip" else "Deep Agents" if g.get("route") == "agent" else "-"
+    if st["type"] in ("setup", "profile"):
+        st["mark"], st["mark_class"], st["reason"] = "설정", "info", st["text"]
+        return
+    if st["type"] == "user_decision":
+        st["decider"] = "사람 (승인/거절)"
+        ds = [d for d in st["decisions"] if d["by"] == "user"]
+        if not ds:
+            st["mark"], st["mark_class"], st["reason"] = "없음", "muted", "승인할 제안 없음"
+        else:
+            rej = [d for d in ds if d["decision"] == "reject"]
+            st["mark"] = "거절" if len(rej) == len(ds) else "일부 거절" if rej else "승인"
+            st["mark_class"] = "reject" if rej else "approve"
+            st["reason"] = "; ".join(f"{TOOL_LABEL.get(d['tool'], d['tool'])} {'승인' if d['decision'] == 'approve' else '거절'}"
+                                     for d in ds) + (f" — \"{rej[0]['message']}\"" if rej and rej[0].get("message") else "")
+        return
+    if g.get("route") == "skip":
+        if g.get("action") == "notify":
+            st["mark"], st["mark_class"] = "행동", "act"
+        else:
+            st["mark"], st["mark_class"] = "건너뜀", "skip"
+        st["reason"] = g.get("reason") or ""
+        return
+    asked = [a for it in st["interrupts"] for a, p in zip(it["actions"], it["policy"]) if not p]
+    blocked = [(a, p) for it in st["interrupts"] for a, p in zip(it["actions"], it["policy"]) if p]
+    concl = (f or {}).get("conclusion") or {}
+    called = next((c["args"] for c in reversed(st["tools"]) if c["name"] == "conclude"), {})
+    st["reason"] = concl.get("reason") or called.get("reason") or g.get("reason") or ""
+    st["blocked"] = [{"tool": a["name"], "why": p} for a, p in blocked]
+    if not asked:
+        st["mark"], st["mark_class"] = ("침묵", "silent") if f else ("판단 중", "muted")
+        return
+    user = [d for d in st["decisions"] if d["by"] in ("user", "system")]
+    if f is None or len(user) < len(asked):
+        st["mark"], st["mark_class"] = "제안 · 승인 대기", "pending"
+        return
+    rej = [d for d in user if d["decision"] == "reject"]
+    if not rej:
+        st["mark"], st["mark_class"] = "제안 · 승인", "approve"
+    elif len(rej) == len(user):
+        st["mark"], st["mark_class"] = "제안 · 거절", "reject"
+    else:
+        st["mark"], st["mark_class"] = "제안 · 일부 거절", "reject"
+
+
+# --- details for the middle panel ------------------------------------------------------------------------------
+
+def evidence(st: dict) -> list[dict]:
+    """Engine findings with source ids/titles (check_conflicts), stock numbers (stock_status), restore plan."""
+    out = []
+    for c in st["tools"]:
+        res = c.get("result") or ""
+        if c["name"] == "check_conflicts":
+            data = _json(res)
+            if data and "items" in data:
+                drug = data.get("drug", {}).get("name", "")
+                if not data["items"]:
+                    out.append({"kind": "engine", "level": "none", "title": f"{drug}: 이 약과 직접 관련된 주의 없음",
+                                "text": data.get("note", ""), "sources": []})
+                for it in data["items"]:
+                    s = it.get("source") or {}
+                    out.append({"kind": "engine", "level": it["level"], "title": it["title"], "text": it["text"],
+                                "advice": it.get("advice"), "sources": [s] if s else []})
+            else:      # result cut at 4000 chars in the trace: read what is there
+                srcs = [{"id": a, "title": b, "publisher": c_} for a, b, c_ in SOURCE_RE.findall(res)]
+                for n, (lvl, _ing, title, text) in enumerate(ITEM_RE.findall(res)):
+                    out.append({"kind": "engine", "level": lvl, "title": title, "text": text,
+                                "sources": srcs[n:n + 1]})
+        elif c["name"] == "stock_status":
+            d = _json(res) or {}
+            if d.get("status"):
+                out.append({"kind": "stock", "level": "info", "title": f"남은 개수: {_stock_text(d)}",
+                            "text": "; ".join(f"이미 등록됨: {r.get('kind')} {r.get('date') or ''} {r.get('note') or ''}"
+                                              for r in d.get("refills_registered", [])) or "등록된 재처방 없음",
+                            "sources": []})
+    g = st["gate"] or {}
+    if g.get("route") == "skip" and g.get("detail"):
+        d = g["detail"]
+        for r in d.get("skipped", []):
+            out.append({"kind": "gate", "level": "info", "title": f"건너뜀: {r['name']}", "text": r["reason"], "sources": []})
+        for ref, s in (d.get("stock") or {}).items():
+            out.append({"kind": "stock", "level": "info", "title": f"{s.get('name', ref)}: {_stock_text(s)}",
+                        "text": s.get("note", ""), "sources": []})
+    return out
+
+
+def _stock_text(s: dict) -> str:
+    if s.get("status") == "unknown":
+        return "모름 (복용 기록이 빠진 회차가 있어 추정하지 않음)"
+    return (f"{s.get('remaining'):g}개, {s.get('days_left'):g}일분 · {s.get('last_dose_on')}까지 먹을 수 있음 · "
+            f"방문 권장 {s.get('visit_by')}") if s.get("remaining") is not None else "-"
+
+
+def describe_action(action: dict, store: StateStore | None) -> dict:
+    """An approval card line: what the tool would do, in words, with the schedule diff when there is one."""
+    name, args = action["name"], action.get("args", {})
+    card = {"tool": name, "label": TOOL_LABEL.get(name, name), "args": args, "lines": [], "changes": []}
+    if name == "update_schedule":
+        card["lines"].append(args.get("summary", ""))
+        plan = store.draft(args.get("draft_id", "")) if store else None
+        if plan:
+            card["changes"] = [{"name": c["name"], "from": c["from"], "to": c["to"]} for c in plan.get("changes", [])]
+    elif name in ("pause_supplement", "resume_supplement"):
+        ident = args.get("supplement_id", args.get("supplement"))
+        s = store.supplement(ident) if (store and ident not in (None, "")) else None
+        who = f"{s['slot']} ({s['name']})" if s else str(ident)
+        card["lines"].append(f"{who} " + ("쉬기" if name == "pause_supplement" else "다시 먹기"))
+        if args.get("reason"):
+            card["lines"].append(f"이유: {args['reason']}")
+    elif name == "notify":
+        card["lines"].append(f"[{'경고' if args.get('level') == 'warning' else '안내'}] {args.get('message', '')}")
+        card["questions"] = args.get("questions") or []
+    elif name == "create_refill_reminder":
+        card["lines"].append(f"{args.get('date', '')}까지 병원·약국 방문")
+        card["lines"].append(args.get("note", ""))
+    return card
+
+
+def outputs(steps: list[dict]) -> dict:
+    """Pharmacist questions and refill notes proposed so far, with what the person decided."""
+    questions, refills, notices = [], [], []
+    for st in steps:
+        decided = {}
+        for d in st["decisions"]:
+            if "origin" not in d:
+                decided.setdefault(d["tool"], d["decision"])
+        for it in st["interrupts"]:
+            for a, p in zip(it["actions"], it["policy"]):
+                status = "막힘(정책)" if p else {"approve": "승인", "reject": "거절"}.get(decided.get(a["name"]), "승인 대기")
+                args = a.get("args", {})
+                if a["name"] == "notify":
+                    notices.append({"event": st["id"], "status": status, "level": args.get("level"),
+                                    "message": args.get("message", "")})
+                    for q in args.get("questions") or []:
+                        questions.append({"event": st["id"], "status": status, "text": q})
+                elif a["name"] == "create_refill_reminder":
+                    refills.append({"event": st["id"], "status": status, "date": args.get("date"),
+                                    "note": args.get("note", "")})
+    return {"questions": questions, "refills": refills, "notices": notices}
+
+
+def cost(tokens: dict) -> float:
+    return tokens.get("input", 0) * PRICE["input"] + tokens.get("output", 0) * PRICE["output"]
+
+
+# --- state panel ------------------------------------------------------------------------------------------------
+
+def _safe(fn, default=None):
+    """Older run DBs (before step 2) lack some tables/columns: show what is there."""
+    try:
+        return fn()
+    except (sqlite3.Error, KeyError, TypeError, ValueError):
+        return default
+
+
+def state_view(store: StateStore, now: str | None) -> dict:
+    now = (now or "")[:16]
+    day = now[:10]
+    sched = []
+    for e in store.schedule():
+        why = _safe(lambda: gate._not_due(e, store, day)) if day else None
+        taken = _safe(lambda: store.intake_for(e["ref"], f"{day}T{e['time']}")) if day else None
+        sched.append({**e, "off": why, "taken": bool(taken)})
+    stock = []
+    seen = set()
+    for rx in store.prescriptions():
+        if rx["item_seq"] in seen:
+            continue
+        seen.add(rx["item_seq"])
+        s = _safe(lambda: store.stock(rx["item_seq"], now)) if now else None
+        stock.append({"name": rx["name"], "item_seq": rx["item_seq"], "start": rx["start"], "end": rx["end"],
+                      "status": (s or {}).get("status", "unknown"), "remaining": (s or {}).get("remaining"),
+                      "days_left": (s or {}).get("days_left"), "runs_out_on": (s or {}).get("runs_out_on"),
+                      "visit_by": (s or {}).get("visit_by"), "note": (s or {}).get("note", "")})
+    prof = store.profile()
+    return {"at": now, "notify_level": prof.get("notify_level"), "schedule": sched,
+            "supplements": [{k: s[k] for k in ("id", "report_no", "slot", "name", "active", "paused_reason")}
+                            for s in store.supplements()],
+            "stock": stock,
+            "refills": _safe(lambda: [{k: r[k] for k in ("item_seq", "kind", "date", "note", "event_id")}
+                                      for r in store.refills()], [])}
+
+
+def step_states(steps: list[dict], snapshots: list[dict]) -> dict:
+    """For each step, the state captured right after the action that handled it (snapshots: {'n': records, 'state'})."""
+    out = {}
+    for st in steps:
+        at = st.get("pivot", st["last"])
+        snap = next((s for s in snapshots if s["n"] > at and s.get("track", st["track"]) == st["track"]), None)
+        if snap:
+            out[st["key"]] = snap["state"]
+    return out
