@@ -1,0 +1,95 @@
+"""uv run python -m eval.compare --fixture fixtures/scenario_step1.json [--run runs/<dir> ...] -> eval/results/<stem>.md/.json"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from eval.baselines import BASELINES, run_baseline
+from eval.score import aggregate, expected_items, load_run_rows, score_rows
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def compare(fixture_path: Path, run_dirs: list[Path]) -> dict:
+    fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    items = expected_items(fixture)
+    systems = {}
+    for name, fn in BASELINES.items():
+        systems[name] = {"repeats": [score_rows(items, run_baseline(fn, fixture))]}
+    for rd in run_dirs:
+        reps = [score_rows(items, rows) for rows in load_run_rows(rd)]
+        systems[f"에이전트 ({rd.name}, {len(reps)}회)"] = {"repeats": reps}
+    for s in systems.values():
+        s["aggregate"] = aggregate(s["repeats"])
+    return {"fixture": str(fixture_path), "n_events": len(items), "systems": systems}
+
+
+def _num(m: dict) -> str:
+    return f"{m['mean']:g}" if m["mean"] == m["max"] == m["min"] else f"{m['mean']:.2f} (최소 {m['min']}, 최대 {m['max']})"
+
+
+def render(res: dict) -> str:
+    L = [f"# 기준선 비교 — {Path(res['fixture']).name}", "",
+         f"채점 대상 이벤트 {res['n_events']}개 (정답 행동이 있는 것만; user_decision 제외). "
+         "알림 = propose/notify, 조용 = silent/skip. 관문: 놓침 0, 중복 0.", "",
+         "| 시스템 | 놓침 | 헛알림 | 중복 알림 | notify 금지 위반(참고) | 관문 |", "|---|---|---|---|---|---|"]
+    for name, s in res["systems"].items():
+        a = s["aggregate"]
+        L.append(f"| {name} | {_num(a['miss'])} | {_num(a['false_alarm'])} | {_num(a['duplicate'])} | "
+                 f"{_num(a['pref_violation'])} | {'통과' if a['gate_pass_all'] else '실패'} |")
+    L += ["", "(반복 실행은 평균, 나쁜 쪽 값은 최대. 중복 알림은 헛알림에도 포함된다. notify 금지 위반 = 정답이 notify 금지(S6·S7 침묵/중복, P1 warning_only 개인화)인데 notify를 보낸 건수.)", "",
+          "## 이벤트별 (실제 행동)", ""]
+    names = list(res["systems"])
+    first = res["systems"][names[0]]["repeats"][0]["per_event"]
+    L += ["| 이벤트 | 정답 | " + " | ".join(names) + " |", "|---|---|" + "---|" * len(names)]
+    for i, ev in enumerate(first):
+        cells = []
+        for n in names:
+            reps = res["systems"][n]["repeats"]
+            acts = [r["per_event"][i]["actual"] for r in reps]
+            flags = [("놓침" if r["per_event"][i]["miss"] else "") + ("헛알림" if r["per_event"][i]["false_alarm"] else "")
+                     + ("+중복" if r["per_event"][i]["duplicate"] else "") for r in reps]
+            txt = acts[0] if len(set(acts)) == 1 else "/".join(str(a) for a in acts)
+            f = next((x for x in flags if x), "")
+            cells.append(f"{txt}{' ✗' + f if f else ''}")
+        L.append(f"| {ev['track']}/{ev['event']} | {ev['expect']} | " + " | ".join(cells) + " |")
+    L += ["", "## 해석", ""] + interpret(res)
+    return "\n".join(L) + "\n"
+
+
+def interpret(res: dict) -> list[str]:
+    S = res["systems"]
+    agent = [(n, s["aggregate"]) for n, s in S.items() if n.startswith("에이전트")]
+    b1, b2 = (S[n]["aggregate"] for n in BASELINES)
+    out = [f"1. B1은 놓침 {_num(b1['miss'])}이지만 헛알림 {_num(b1['false_alarm'])}·중복 {_num(b1['duplicate'])}·notify 금지 위반 {_num(b1['pref_violation'])}. "
+           f"B2도 엔진 항목(`general` 메모 포함)을 그대로 전달해 헛알림 {_num(b2['false_alarm'])}·중복 {_num(b2['duplicate'])}·notify 금지 위반 {_num(b2['pref_violation'])}이 남는다."]
+    for n, a in agent:
+        out.append(f"- {n}: 놓침 {_num(a['miss'])}, 헛알림 {_num(a['false_alarm'])}, 중복 {_num(a['duplicate'])} → "
+                   f"관문 {'통과' if a['gate_pass_all'] else '실패'}.")
+    out.append("- 차이는 중복 처방 기억·약 직접 관련 충돌 필터(`general` 메모 무시)에서 나온다. "
+               "표본은 이벤트 수가 적어(시나리오 1개 persona) 통계가 아니라 재현 가능한 판정이다.")
+    return out
+
+
+def main(argv=None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fixture", required=True)
+    ap.add_argument("--run", action="append", default=[], help="run dir (repeatable); aggregate dirs with run1..N ok")
+    ap.add_argument("--out", default=None, help="output dir (default eval/results)")
+    args = ap.parse_args(argv)
+    fp = Path(args.fixture)
+    res = compare(fp, [Path(r) for r in args.run])
+    out = Path(args.out) if args.out else ROOT / "eval" / "results"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{fp.stem}.md").write_text(render(res), encoding="utf-8")
+    (out / f"{fp.stem}.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(render(res))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
