@@ -172,8 +172,9 @@ def build_draft(ctx: Context) -> dict:
                             "why": [b["text"] + (f" [{b['source']}]" if b["source"] else "") for b in it["basis"]][-3:]})
     entries = [{"kind": "supplement", "ref": it["report_no"], "name": it["name"], "time": t["time"], "label": t["label"]}
                for it in chosen["items"] for t in it["times"]]
-    entries += [{"kind": "medicine", "ref": rx["item_seq"], "name": rx["name"], "time": t, "label": "처방 (고정)"}
-                for rx in rxs for t in rx["times"]]
+    # one entry per drug and time even when the same drug has two active fills (a refill before the first one ends)
+    entries += [{"kind": "medicine", "ref": seq, "name": next(rx["name"] for rx in rxs if rx["item_seq"] == seq),
+                 "time": t, "label": "처방 (고정)"} for seq, ts in med_times.items() for t in ts]
     # Gaps the engine could not fit at any meal slot. For a short course, pausing the supplement until the
     # prescription ends is the alternative (design S10).
     by_no = {s["report_no"]: s for s in store.supplements(active_only=True)}

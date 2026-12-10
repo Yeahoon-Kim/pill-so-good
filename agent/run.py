@@ -135,6 +135,11 @@ class Session:
         if event["type"] == "user_decision":
             self._decide(event)
             return
+        if event["type"] == "profile":          # the person changes a setting (same record as the web screen's switch)
+            self.store.set_profile(notify_level=event["notify_level"])
+            self.trace.log("profile", track=self.track_id, notify_level=event["notify_level"],
+                           at=(event.get("at") or "")[:16], event_id=event["id"], note=event.get("note", ""))
+            return
         before = self._before(event)
         self.trace.log("event", track=self.track_id, event=event)
         verdict = gate.decide(event, self.store)
@@ -353,16 +358,31 @@ def score(row: dict) -> tuple[bool, list[str]]:
     return not why, why
 
 
+def _snap(path: Path, trace: Trace, session: Session, clock: str) -> None:
+    """State after each event, same format as the web screen's web_states.jsonl, so 기록 보기 shows every step."""
+    from .web import views          # views imports this module: import late
+    snap = {"n": len(trace.records), "track": session.track_id, "state": views.state_view(session.store, clock)}
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(snap, ensure_ascii=False, default=str) + "\n")
+
+
 def run_once(fixture: dict, model, out_dir: Path) -> list[dict]:
     out_dir.mkdir(parents=True, exist_ok=True)
     trace = Trace(out_dir / "trace.jsonl")
     rows = []
+    states = out_dir / "web_states.jsonl"
+    states.unlink(missing_ok=True)
     for track in fixture["tracks"]:
         session = Session(track, fixture["persona"], model, out_dir, trace)
+        clock = ((track["events"] or [{}])[0].get("at") or "")[:16]
+        _snap(states, trace, session, clock)
         for event in track["events"]:
+            clock = (event.get("at") or clock)[:16]
             session.handle(event)
+            _snap(states, trace, session, clock)
         if session.pending:
             session._resolve(None)
+            _snap(states, trace, session, clock)
         for row in session.rows:
             if row["type"] != "user_decision" and "state_checks" not in row:
                 session._check_state(row)
@@ -406,6 +426,10 @@ def main(argv: list[str] | None = None) -> int:
     for i in range(args.repeat):
         out = base / f"run{i + 1}" if args.repeat > 1 else base
         rows = run_once(fixture, model, out)
+        (out / "meta.json").write_text(json.dumps(
+            {"mode": "replay", "model": label, "fixture": Path(args.replay).as_posix(), "persona": fixture["persona"],
+             "run": i + 1, "started": datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False, indent=1),
+            encoding="utf-8")
         md = f"# replay {args.replay} — {label} — run {i + 1}\n\n" + table(rows) + "\n"
         (out / "summary.md").write_text(md, encoding="utf-8")
         clean = [_clean(r) for r in rows]

@@ -24,7 +24,10 @@ from . import views
 
 TRACK_NOTE = {"main": "새 처방 S1→S7: 시간 조정 제안·경고·침묵·중복 재처방",
               "P1": "S1과 같은 처방, 알림 수준 '경고만' (개인화)"}
-FIXTURES = [ROOT / "fixtures" / "scenario_step1.json", ROOT / "fixtures" / "scenario_step2.json"]
+# demo first: the long story is what the screen opens on (live mode's default track)
+FIXTURES = [ROOT / "fixtures" / "scenario_demo.json", ROOT / "fixtures" / "scenario_step1.json",
+            ROOT / "fixtures" / "scenario_step2.json"]
+DEFAULT_TRACK = "demo"
 INDEX = Path(__file__).with_name("index.html")
 RUNS = ROOT / "runs"
 
@@ -280,7 +283,7 @@ class App:
     def post(self, path: str, body: dict) -> dict:
         if path == "/api/live/start":
             model = self.model(body.get("model") or None)
-            track = body.get("track", "main")
+            track = body.get("track") or DEFAULT_TRACK
             out = self.out_root / f"web_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{track}"
             self.live = Live(track, model, model_label(model), out)
             return self.live.view()

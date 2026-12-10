@@ -42,6 +42,10 @@ def resolve_drug(event: dict) -> dict | None:
     if event.get("item_seq"):
         row = kb.execute("select item_seq, name, atc from drugs where item_seq = ?", (event["item_seq"],)).fetchone()
         return dict(zip(("item_seq", "name", "atc"), row)) if row else None
+    if event.get("atc") and not event.get("text"):     # e.g. prescription_ended given by ATC only
+        row = kb.execute("select item_seq, name, atc from drugs where atc = ? order by item_seq limit 1",
+                         (event["atc"],)).fetchone()
+        return dict(zip(("item_seq", "name", "atc"), row)) if row else None
     names = [event["drug"]] if event.get("drug") else [m.strip() for m in DRUG_TOKEN.findall(event.get("text", ""))]
     for n in names:
         hits = lookup_drug(kb, n)

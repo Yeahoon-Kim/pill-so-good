@@ -379,7 +379,7 @@ async function startLive() { S.choices = {}; setView(await api("/api/live/start"
 async function setMode(mode) {
   S.mode = mode; S.view = null; S.sel = null;
   S.meta = await api("/api/meta");
-  if (mode === "record") { S.runPath = S.runPath || (S.meta.runs[0] || {}).path; if (S.runPath) return loadRun(S.runPath); }
+  if (mode === "record") { S.runPath = S.runPath || (S.meta.runs.find((r) => r.tracks.includes("demo")) || S.meta.runs[0] || {}).path; if (S.runPath) return loadRun(S.runPath); }
   else if (S.meta.live) { return setView(await api("/api/live/view"), true); }
   renderAll();
 }

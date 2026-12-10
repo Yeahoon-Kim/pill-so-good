@@ -56,8 +56,9 @@ def build_steps(records: list[dict]) -> list[dict]:
             new("setup", track, f"setup-{i}", i, text="; ".join(p.get("text", "") for p in r.get("prescriptions", [])))
             continue
         if t == "profile":
-            new("profile", track, f"profile-{i}", i, text=f"알림 수준 → {LEVEL_LABEL.get(r.get('notify_level'), r.get('notify_level'))}",
-                at=r.get("at"))
+            new("profile", track, r.get("event_id") or f"profile-{i}", i,
+                text=f"알림 수준 → {LEVEL_LABEL.get(r.get('notify_level'), r.get('notify_level'))}"
+                     + (f" — {r['note']}" if r.get("note") else ""), at=r.get("at"))
             continue
         if t == "event":
             ev = r["event"]
