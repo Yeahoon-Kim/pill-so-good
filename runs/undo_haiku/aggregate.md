@@ -1,0 +1,36 @@
+| scenario | pass |
+|---|---|
+| undo-taken/UT1 | 1/1 |
+| undo-taken/UT1-undo | 1/1 |
+| undo-taken/UT1-due | 1/1 |
+| undo-taken/UT2 | 1/1 |
+| undo-taken/UT-none | 1/1 |
+| undo-stock/SK1 | 1/1 |
+| undo-stock/SK1-count | 1/1 |
+| undo-stock/SK2 | 1/1 |
+| undo-stock/SK2-count | 1/1 |
+| undo-stock/SK2-count>stock_low | 1/1 |
+| undo-stock/SK2-ok | 1/1 |
+| undo-stock/SK3-count | 1/1 |
+| undo-stock/SK3-revert | 1/1 |
+| undo-stock/SK3-revert2 | 1/1 |
+| undo-stock/SK4-count | 1/1 |
+| undo-stock/SK4 | 1/1 |
+| undo-stock/SK4>stock_low | 1/1 |
+| undo-stock/SK4-ok | 1/1 |
+| undo-pause/UP1 | 1/1 |
+| undo-pause/UP1-ok | 1/1 |
+| undo-pause/UP1-revert | 1/1 |
+| undo-pause/UP1-due | 1/1 |
+| undo-pause/UP1-revert2 | 1/1 |
+| undo-pause/UP2 | 1/1 |
+| undo-pause/UP2-revert | 1/1 |
+| undo-pause/UP3 | 1/1 |
+| undo-rx/UR1 | 1/1 |
+| undo-rx/UR1-ok | 1/1 |
+| undo-rx/UR1-taken | 1/1 |
+| undo-rx/UR1-cancel | 1/1 |
+| undo-rx/UR2 | 1/1 |
+| undo-rx/UR2-ok | 1/1 |
+| undo-rx/UR2-cancel-none | 1/1 |
+모델 anthropic:claude-haiku-5-5, 1회. 토큰 in 140,931 / out 8,210, 추정 비용 $0.0182 (Haiku 5.5 단가 기준)

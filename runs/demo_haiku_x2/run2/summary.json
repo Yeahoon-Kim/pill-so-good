@@ -22,12 +22,7 @@
   "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
   "gate_detail": {},
   "tools": [
-   "get_state",
-   "find_drug",
-   "record_prescription",
-   "was_notified",
-   "check_conflicts",
-   "draft_schedule",
+   "review_prescription",
    "update_schedule",
    "notify",
    "conclude"
@@ -37,12 +32,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 45457,
-   "output": 2646
+   "input": 30285,
+   "output": 1838
   },
   "conclusion": {
    "action": "propose",
-   "reason": "레보티록신(H03AA01)과 철분(ODS_FE, 4시간)·칼슘(ODS_SCOOP2011, 간격 수치 미확인, 4시간 임시 적용) 충돌. 시간표 조정(철분 12:30, 칼슘 19:00)으로 모두 해결되어 수정안 반영 및 약사 확인 질문 안내."
+   "reason": "레보티록신(06:30)과 철분·칼슘의 간격 충돌이 시간 조정으로 해결 가능해 시간표 수정안을 제안했고, 칼슘 간격은 공식 수치가 없어 약사 확인을 함께 안내했다. 비오틴·요오드는 안내 수준이라 검사 시 알림만 질문지에 포함했다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -162,6 +157,7 @@
      "missing_records": [],
      "remaining_max": 29.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 29.0,
      "days_left": 29.0,
@@ -313,6 +309,7 @@
      "missing_records": [],
      "remaining_max": 28.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 28.0,
      "days_left": 28.0,
@@ -423,6 +420,7 @@
      "missing_records": [],
      "remaining_max": 27.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 27.0,
      "days_left": 27.0,
@@ -489,6 +487,7 @@
      "missing_records": [],
      "remaining_max": 26.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 26.0,
      "days_left": 26.0,
@@ -539,21 +538,17 @@
   "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
   "gate_detail": {},
   "tools": [
-   "get_state",
-   "find_drug",
-   "record_prescription",
-   "was_notified",
-   "check_conflicts",
+   "review_prescription",
    "conclude"
   ],
   "attempted": [],
   "tokens": {
-   "input": 29323,
-   "output": 794
+   "input": 16122,
+   "output": 371
   },
   "conclusion": {
    "action": "silent",
-   "reason": "타이레놀정500mg(아세트아미노펜, N02BE01) 처방을 기록했다(2026-12-05~12-07, 식후 3회). 기존 엔진 점검 결과 이 약과 직접 관련된 영양제 충돌 주의가 없어(확인된 주의 없음, 안전 보장 아님) 시간표 변경과 알림은 하지 않았다."
+   "reason": "타이레놀정500mg(아세트아미노펜, N02BE01)은 현재 드시는 영양제와 엔진 점검상 직접 관련된 주의가 없어 알림·시간표 변경 없이 처방만 기록했다(확인된 주의 없음이지 안전 확인은 아님)."
   },
   "policy_rejects": [],
   "actual": "silent",
@@ -605,6 +600,7 @@
      "missing_records": [],
      "remaining_max": 8.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 8.0,
      "days_left": 2.67,
@@ -756,6 +752,7 @@
      ],
      "remaining_max": 25.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "unknown",
      "remaining": null,
      "days_left": null,
@@ -823,6 +820,7 @@
      "missing_records": [],
      "remaining_max": 24.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 24.0,
      "days_left": 24.0,
@@ -929,6 +927,7 @@
      "missing_records": [],
      "remaining_max": 23.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 23.0,
      "days_left": 23.0,
@@ -995,6 +994,7 @@
      "missing_records": [],
      "remaining_max": 22.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 22.0,
      "days_left": 22.0,
@@ -1045,11 +1045,7 @@
   "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
   "gate_detail": {},
   "tools": [
-   "get_state",
-   "find_drug",
-   "record_prescription",
-   "was_notified",
-   "check_conflicts",
+   "review_prescription",
    "pause_supplement",
    "notify",
    "conclude"
@@ -1059,12 +1055,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 35351,
-   "output": 2572
+   "input": 29147,
+   "output": 1827
   },
   "conclusion": {
    "action": "propose",
-   "reason": "쿠파린(와파린)과 오메가3(EPA·DHA) 병용은 상담 필요(warn, consult)라 시간 조정으로 해결되지 않음. 처방 기간(12/09~12/15) 동안 오메가3 쉬기를 제안하고 약사 질문지를 보냄. 비타민 C·E는 안내(note)라 알리지 않음(질문지에만 포함)."
+   "reason": "쿠파린(와파린)과 오메가3(EPA·DHA)의 출혈·INR 위험은 시간 간격으로 해결되지 않아 상담 전까지 쉬기를 제안하고 약사 질문지를 보냈다. 종합비타민·철분의 비타민 C·E는 안내 수준이라 질문지에만 넣었다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -1175,6 +1171,7 @@
      "missing_records": [],
      "remaining_max": 6.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 6.0,
      "days_left": 6.0,
@@ -1241,6 +1238,7 @@
      "missing_records": [],
      "remaining_max": 21.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 21.0,
      "days_left": 21.0,
@@ -1346,6 +1344,7 @@
      "missing_records": [],
      "remaining_max": 5.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 5.0,
      "days_left": 5.0,
@@ -1410,6 +1409,7 @@
    "missing_records": [],
    "remaining_max": 5.0,
    "threshold_days": 5.0,
+   "adjusted": null,
    "status": "known",
    "remaining": 5.0,
    "days_left": 5.0,
@@ -1418,18 +1418,17 @@
    "visit_by": "2026-12-14"
   },
   "tools": [
-   "get_state",
-   "stock_status",
+   "review_event",
    "conclude"
   ],
   "attempted": [],
   "tokens": {
-   "input": 22113,
-   "output": 514
+   "input": 16197,
+   "output": 183
   },
   "conclusion": {
    "action": "silent",
-   "reason": "재처방이 이미 등록됨(12/16 피검사(INR)·재진 예약). 쿠파린 남은 5개, 마지막 복용 가능일 2026-12-15, 약 없는 첫날 2026-12-16으로 예약일과 맞물리므로 추가 알림 없이 종료."
+   "reason": "재처방이 이미 등록됨(2026-12-16 피검사(INR)·재진 예약), 추가 알림 없이 끝낸다."
   },
   "policy_rejects": [],
   "actual": "silent",
@@ -1479,6 +1478,7 @@
      "missing_records": [],
      "remaining_max": 20.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 20.0,
      "days_left": 20.0,
@@ -1545,6 +1545,7 @@
      "missing_records": [],
      "remaining_max": 19.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 19.0,
      "days_left": 19.0,
@@ -1611,6 +1612,7 @@
      "missing_records": [],
      "remaining_max": 18.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 18.0,
      "days_left": 18.0,
@@ -1720,6 +1722,7 @@
      "missing_records": [],
      "remaining_max": 17.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 17.0,
      "days_left": 17.0,
@@ -1786,6 +1789,7 @@
      "missing_records": [],
      "remaining_max": 16.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 16.0,
      "days_left": 16.0,
@@ -1852,6 +1856,7 @@
      "missing_records": [],
      "remaining_max": 15.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 15.0,
      "days_left": 15.0,
@@ -1968,6 +1973,7 @@
      "missing_records": [],
      "remaining_max": 14.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 14.0,
      "days_left": 14.0,
@@ -2017,31 +2023,26 @@
   "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
   "gate_detail": {},
   "tools": [
-   "get_state",
-   "find_drug",
-   "record_prescription",
-   "was_notified",
-   "check_conflicts",
-   "draft_schedule",
-   "pause_supplement",
-   "pause_supplement",
+   "review_prescription",
    "update_schedule",
+   "pause_supplement",
+   "pause_supplement",
    "notify",
    "conclude"
   ],
   "attempted": [
-   "pause_supplement",
-   "pause_supplement",
    "update_schedule",
+   "pause_supplement",
+   "pause_supplement",
    "notify"
   ],
   "tokens": {
-   "input": 68521,
-   "output": 3763
+   "input": 32339,
+   "output": 2930
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씨프로바이정(시프로플록사신) 5일분 처방 점검 결과: 칼슘(consult, warn)은 처방 끝(12/21)까지 쉬기를 권하고, 철분은 식사 시간대로 6시간 간격을 맞출 수 없어 쉬기를 제안함. 종합비타민은 12:00으로 옮겨 4시간 이상 간격을 확보함. 시간표 수정 및 약사 질문지 발송 완료. 오메가3는 기존 거절 이력이 있으나 이번 처방과 직접 충돌 항목이 없어 그대로 둠."
+   "reason": "씨프로바이(12/17~12/21) 처방과 아연은 종합비타민 시간 조정(07:00→12:00)으로 해결, 칼슘(상담 필요 warn)과 철분(간격 불가)은 처방 끝까지 쉬기를 권하고 약사 질문지를 보냄."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -2067,8 +2068,8 @@
   },
   "gate": "-",
   "outcome": {
-   "pause_supplement": "approve",
    "update_schedule": "approve",
+   "pause_supplement": "approve",
    "notify": "approve"
   },
   "tools": [],
@@ -2127,6 +2128,7 @@
      "missing_records": [],
      "remaining_max": 9.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 9.0,
      "days_left": 4.5,
@@ -2193,6 +2195,7 @@
      "missing_records": [],
      "remaining_max": 13.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 13.0,
      "days_left": 13.0,
@@ -2306,6 +2309,7 @@
      "missing_records": [],
      "remaining_max": 12.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 12.0,
      "days_left": 12.0,
@@ -2372,6 +2376,7 @@
      "missing_records": [],
      "remaining_max": 11.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 11.0,
      "days_left": 11.0,
@@ -2438,6 +2443,7 @@
      "missing_records": [],
      "remaining_max": 10.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 10.0,
      "days_left": 10.0,
@@ -2497,21 +2503,20 @@
      "id": 3,
      "name": "Calcium 600mg",
      "slot": "칼슘+비타민 D",
-     "reason": "씨프로바이정250mg(시프로플록사신) 처방 끝(2026-12-21)까지 상담 전까지 함께 먹지 않기를 권함. 칼슘은 퀴놀론계 항생제 흡수를 방해할 수 있고 시간 간격으로 해결이 어려움 [ODS_SCOOP2011]"
+     "reason": "씨프로바이(시프로플록사신)와 칼슘은 시간 조정으로 해결되지 않아 처방 끝(2026-12-21)까지 함께 먹지 않기를 권함 [ODS_SCOOP2011]"
     },
     {
      "id": 4,
      "name": "대원헬스 철분35",
      "slot": "철분",
-     "reason": "씨프로바이정250mg(시프로플록사신) 처방 끝(2026-12-21)까지 쉬기. 철분은 시프로플록사신 6시간 전 또는 2시간 뒤에 먹어야 하는데 하루 두 번 식사 시간대에서는 간격을 맞출 수 없음 [MEDLINEPLUS_CIPRO]"
+     "reason": "철분은 시프로플록사신 6시간 전 또는 2시간 뒤여야 하나 어느 식사 시간대로도 맞지 않아 처방 끝(2026-12-21)까지 쉬기 제안 [MEDLINEPLUS_CIPRO]"
     }
    ],
    "schedule_changed": true,
    "schedule_before": 6
   },
   "tools": [
-   "get_state",
-   "draft_restore",
+   "review_event",
    "resume_supplement",
    "resume_supplement",
    "update_schedule",
@@ -2523,12 +2528,12 @@
    "update_schedule"
   ],
   "tokens": {
-   "input": 25441,
-   "output": 1542
+   "input": 27725,
+   "output": 981
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씨프로바이정 처방(C1)이 2026-12-21에 끝나, 이 처방 때문에 쉬던 Calcium 600mg(id 3)과 대원헬스 철분35(id 4)의 재개를 제안하고 처방 전 시간표(종합비타민 07:00, 철분 12:30, 칼슘 19:00)로 되돌리는 안을 냈다. 쿠파린 처방은 아직 진행 중(~2027-01-14)이라 쿠파린 시각(19:30)은 바꾸지 않았다. notify_level이 warning_only이므로 승인 요청만 보낸다."
+   "reason": "씨프로바이 처방이 2026-12-21에 끝나 이 처방 때문에 쉬던 Calcium 600mg(id 3)과 대원헬스 철분35(id 4)의 쉬기를 해제하고, 처방 전 시간표로 되돌렸다(종합비타민 07:00, Calcium 19:00, 철분 12:30). warning_only 수준이라 별도 알림은 보내지 않았다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -2612,6 +2617,7 @@
      "missing_records": [],
      "remaining_max": 9.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 9.0,
      "days_left": 9.0,
@@ -2717,6 +2723,7 @@
      "missing_records": [],
      "remaining_max": 8.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 8.0,
      "days_left": 8.0,
@@ -2783,6 +2790,7 @@
      "missing_records": [],
      "remaining_max": 7.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 7.0,
      "days_left": 7.0,
@@ -2849,6 +2857,7 @@
      "missing_records": [],
      "remaining_max": 6.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 6.0,
      "days_left": 6.0,
@@ -2915,6 +2924,7 @@
      "missing_records": [],
      "remaining_max": 5.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 5.0,
      "days_left": 5.0,
@@ -2975,6 +2985,7 @@
    "missing_records": [],
    "remaining_max": 5.0,
    "threshold_days": 5.0,
+   "adjusted": null,
    "status": "known",
    "remaining": 5.0,
    "days_left": 5.0,
@@ -2983,8 +2994,7 @@
    "visit_by": "2026-12-30"
   },
   "tools": [
-   "get_state",
-   "stock_status",
+   "review_event",
    "create_refill_reminder",
    "conclude"
   ],
@@ -2992,12 +3002,12 @@
    "create_refill_reminder"
   ],
   "tokens": {
-   "input": 22828,
-   "output": 1037
+   "input": 25554,
+   "output": 687
   },
   "conclusion": {
    "action": "notify",
-   "reason": "씬지로이드정0.1mg 남은 약 5개(5일분, 마지막 복용 2026-12-31, 약 없는 첫날 2027-01-01). 등록된 재처방이 없어 권장 방문일 2026-12-30으로 재처방 준비 알림을 등록했다."
+   "reason": "씬지로이드 남은 5일분(12/31까지 복용 가능, 1/1부터 없음)이라 12/30까지 재처방 준비 안내를 등록했다. 재처방 등록은 이전에 없었다."
   },
   "policy_rejects": [],
   "actual": "notify",
@@ -3103,6 +3113,7 @@
      "missing_records": [],
      "remaining_max": 4.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 4.0,
      "days_left": 4.0,
@@ -3169,6 +3180,7 @@
      "missing_records": [],
      "remaining_max": 3.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 3.0,
      "days_left": 3.0,
@@ -3235,6 +3247,7 @@
      "missing_records": [],
      "remaining_max": 2.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 2.0,
      "days_left": 2.0,
@@ -3353,6 +3366,7 @@
      "missing_records": [],
      "remaining_max": 31.0,
      "threshold_days": 5.0,
+     "adjusted": null,
      "status": "known",
      "remaining": 31.0,
      "days_left": 31.0,

@@ -51,7 +51,11 @@ def test_clear_match_records_and_drafts_for_spacing(ctx):
     assert [rx["item_seq"] for rx in ctx.store.prescriptions()] == [LEVO_SEQ]
     assert r["recorded"]["times"] == ["06:30"] and r["already_handled"] == []
     assert r["conflicts"]["has_specific"] and ctx.has_specific_conflict()       # ctx.checked feeds the policy guard
-    assert {g["resolution"] for g in r["conflicts"]["summary"]} == {"spacing"}
+    # Warnings are all solved by spacing. Since the #237 label data, the multivitamin's biotin/iodine also give
+    # level-note consult items (thyroid test interference): advisory only, never a warning.
+    groups = r["conflicts"]["summary"]
+    assert {g["resolution"] for g in groups if g.get("level") not in ("note", "info")} == {"spacing"}
+    assert all(g.get("level") in ("note", "info") for g in groups if g["resolution"] != "spacing")
     d = r["draft"]
     assert d and d["changes"] and ctx.store.draft(d["draft_id"])               # update_schedule can apply it
     s = r["state"]
