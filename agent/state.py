@@ -13,6 +13,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from agent.chronic import refill_basis
+
 SCHEMA = """
 create table if not exists profile (key text primary key, value text not null);
 create table if not exists supplements (
@@ -42,22 +44,11 @@ create table if not exists refills (
 create table if not exists drafts (id text primary key, event_id text, plan text not null, created text not null);
 """
 
+
 MEAL_KEYS = {"아침": "breakfast", "점심": "lunch", "저녁": "dinner"}
 STOCK_LOW_DAYS = 5          # stock_low fires at this many days of doses left (profile `stock_low_days` overrides)
 MISSING_GRACE_H = 6         # a dose slot this many hours past with no record counts as a missing record
 VISIT_MARGIN_DAYS = 2       # suggested visit: this many days before the drug runs out
-# A course you finish and stop (not refilled): no refill reminder. ≤ this many days, or a systemic
-# anti-infective (antibacterial J01, antimycotic J02, antiviral J05), which is taken for a fixed course.
-SHORT_COURSE_DAYS = 3
-SHORT_COURSE_ATC = ("J01", "J02", "J05")
-
-
-def short_course_reason(days, atc) -> str | None:
-    if atc and str(atc).startswith(SHORT_COURSE_ATC):
-        return "항생제·항진균제·항바이러스제는 정해진 기간만 먹고 끝나는 약"
-    if days and int(days) <= SHORT_COURSE_DAYS:
-        return f"{int(days)}일분 처방(기준 {SHORT_COURSE_DAYS}일 이하)은 다 먹으면 끝나는 약"
-    return None
 
 
 def _norm_in(a: str | None, b: str | None) -> bool:
@@ -335,12 +326,10 @@ class StateStore:
                 day += timedelta(days=1)
         missing = sorted(due - taken_slots)
         remaining_max = total - len(records) * per_dose
-        # A drug filled more than once is one the user keeps taking, whatever the length of each fill.
-        short = short_course_reason(rxs[-1]["days"], rxs[-1]["atc"])
-        if sum(1 for rx in self.prescriptions(active_only=False) if rx["item_seq"] == item_seq) > 1:
-            short = None
+        fills = sum(1 for rx in self.prescriptions(active_only=False) if rx["item_seq"] == item_seq)
+        refill, refill_why = refill_basis(rxs[-1]["atc"], rxs[-1]["days"], fills)
         out = {"item_seq": item_seq, "name": rxs[-1]["name"], "atc": rxs[-1]["atc"], "total_received": total,
-               "short_course": short,
+               "refill": refill, "refill_basis": refill_why,
                "intake_records": len(records), "per_dose": per_dose, "times": times, "missing_records": missing,
                "remaining_max": remaining_max, "threshold_days": self.stock_threshold()}
         if missing:

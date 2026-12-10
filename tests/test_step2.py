@@ -85,27 +85,37 @@ def test_stock_low_fires_once_per_fill(store):
     assert gate.decide(ev("T3", "dose_taken", "2026-12-12T06:30"), store).followups == []
 
 
-CIPRO_SEQ, TYLENOL_SEQ = "SHORT-CIPRO", "SHORT-TYLENOL"
+def _add(store, seq, atc, days, start="2026-12-10", eid="S"):
+    store.add_prescription(event_id=eid, item_seq=seq, name=f"약 {seq}", atc=atc, ingredients=[], per_dose=1,
+                           slots=["아침 식후"], days=days, start=start, raw_text="", received_at="2026-12-09T18:00")
 
 
-@pytest.mark.parametrize("seq,atc,days", [(CIPRO_SEQ, "J01MA02", 5), (TYLENOL_SEQ, "N02BE01", 3)])
-def test_short_course_never_fires_stock_low(store, seq, atc, days):
-    store.add_prescription(event_id="S", item_seq=seq, name="짧은 약", atc=atc, ingredients=[], per_dose=1,
-                           slots=["아침 식후"], days=days, start="2026-12-10", raw_text="",
-                           received_at="2026-12-09T18:00")
-    slot = next(e["time"] for e in store.schedule() if e["ref"] == seq)
+@pytest.mark.parametrize("atc,days", [("J01MA02", 5), ("N02BE01", 3), ("M01AE01", 7), ("A02BC01", 14)])
+def test_finished_course_never_fires_stock_low(store, atc, days):
+    _add(store, "X", atc, days)
+    slot = next(e["time"] for e in store.schedule() if e["ref"] == "X")
     r = gate.decide(ev("T", "dose_taken", f"2026-12-10T{slot}"), store)
-    st = r.detail["stock"][seq]
-    assert st["status"] == "known" and st["days_left"] <= 5 and st["short_course"]
-    assert all(f["item_seq"] != seq for f in r.followups) and "재처방 대상 아님" in r.reason
+    st = r.detail["stock"]["X"]
+    assert st["status"] == "known" and st["refill"] is False
+    assert all(f["item_seq"] != "X" for f in r.followups) and "재처방 대상 아님" in r.reason
 
 
-def test_refilled_drug_is_not_short_course(store):
-    # a second fill means the user keeps taking it, even if each fill is short
-    store.add_prescription(event_id="S2", item_seq=LEVO_SEQ, name="씬지로이드정0.1밀리그램", atc="H03AA01",
-                           ingredients=[], per_dose=1, slots=["아침 식전"], days=3, start="2026-12-17", raw_text="",
-                           received_at="2026-12-16T18:00")
-    assert store.stock(LEVO_SEQ, "2026-12-09T20:00")["short_course"] is None
+@pytest.mark.parametrize("atc,days,fills,why", [
+    ("B01AA03", 7, 1, "와파린"),          # whitelisted even on a short first fill
+    ("A02BC01", 30, 1, "30일분"),         # not listed, but a long fill
+    ("A02BC01", 7, 2, "2번"),             # not listed, but received again
+])
+def test_kept_up_medicine_gets_refill(store, atc, days, fills, why):
+    for i in range(fills):
+        _add(store, "Y", atc, days, start=f"2026-12-{10 + 7 * i}", eid=f"F{i}")
+    st = store.stock("Y", "2026-12-09T20:00")
+    assert st["refill"] is True and why in st["refill_basis"]
+
+
+def test_whitelist_covers_demo_chronic_drugs_only():
+    from agent.chronic import chronic_class
+    assert chronic_class("H03AA01") and chronic_class("B01AA03")
+    assert not chronic_class("N02BE01") and not chronic_class("J01MA02")
 
 
 def test_threshold_is_configurable(store):
