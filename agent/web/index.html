@@ -6,160 +6,267 @@
 <title>영양제 비서 — 판단 화면</title>
 <style>
   :root {
-    --bg: #f5f5f2; --panel: #ffffff; --line: #deded8; --ink: #1d1d1b; --sub: #66665f; --faint: #9a9a92;
-    --act: #1f5fbf; --act-bg: #e6eefb; --pend: #8a5a00; --pend-bg: #fff2d6; --ok: #1d7a3e; --ok-bg: #e3f4e8;
-    --rej: #b3261e; --rej-bg: #fbe7e5; --sil: #3b3b37; --sil-bg: #ecece6; --skip: #66665f; --skip-bg: #f0f0ec;
+    --bg: #f4f3ef; --panel: #ffffff; --line: #e2e0da; --line2: #eceae4; --ink: #1c211f; --sub: #5d625e; --faint: #747873;
+    --accent: #1f6b62; --accent-bg: #e4f1ee;
+    --notify: #2457a6; --notify-bg: #e8eefa;
+    --quiet: #5f645f; --quiet-bg: #eeede8;
+    --ask: #94600a; --ask-bg: #fdf2dc; --ask-line: #e7c584;
+    --ok: #1d7444; --ok-bg: #e2f2e8;
+    --warn: #b0281f; --warn-bg: #fbe8e5;
+    --r: 12px;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; }
-  body { font: 14px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; color: var(--ink);
-         background: var(--bg); display: flex; flex-direction: column; min-width: 1100px; }
+  body { font: 15px/1.55 "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; color: var(--ink);
+         background: var(--bg); display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
   button, select, input, textarea { font: inherit; color: inherit; }
-  button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--sub); }
-  button:disabled { opacity: .45; cursor: default; }
-  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, .step:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
   button.approve { background: var(--ok); color: #fff; border-color: var(--ok); }
-  button.reject { background: var(--rej); color: #fff; border-color: var(--rej); }
-  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-  select, input, textarea { border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: #fff; }
+  button.reject { background: var(--warn); color: #fff; border-color: var(--warn); }
+  select, input, textarea { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: var(--panel); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--panel); }
+  .seg button { border: 0; border-radius: 0; padding: 5px 13px; }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .muted { color: var(--faint); }
 
-  header { display: flex; align-items: center; gap: 16px; padding: 8px 14px; background: var(--panel);
-           border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 16px; margin: 0; white-space: nowrap; }
-  #persona { color: var(--sub); font-size: 13px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
-  .seg button { border: 0; border-radius: 0; padding: 4px 10px; }
-  .seg-label { font-size: 12px; color: var(--sub); margin-right: 4px; }
-  #bar { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--line);
-         background: #fbfbf9; min-height: 42px; flex-wrap: wrap; }
-  #bar .grow { flex: 1; }
-  #bar .hint { color: var(--sub); font-size: 13px; }
-  #err { color: var(--rej); font-size: 13px; }
+  /* ---------- top bar ---------- */
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 20px 8px; }
+  .hrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .hrow + .hrow { margin-top: 8px; }
+  h1 { font-size: 19px; margin: 0; letter-spacing: -.2px; white-space: nowrap; }
+  h1 small { font-size: 14px; font-weight: 400; color: var(--sub); margin-left: 6px; }
+  #persona { color: var(--sub); font-size: 14px; flex: 1; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #devbtn.on { background: var(--quiet-bg); }
+  #pos { font-size: 14px; color: var(--sub); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 150px; }
+  #pos b { color: var(--ink); }
+  #strip { flex: 1; display: flex; gap: 2px; align-items: flex-end; min-width: 240px; overflow: hidden; }
+  .day { flex: 1 1 0; min-width: 14px; max-width: 34px; border: 0; padding: 3px 0 2px; border-radius: 5px; background: transparent;
+         display: flex; flex-direction: column; align-items: center; font-size: 11.5px; color: var(--faint); line-height: 1.2; }
+  .day:hover { background: var(--quiet-bg); }
+  .day .bar { width: 100%; height: 5px; border-radius: 3px; background: var(--line2); margin-top: 3px; }
+  .day.past .bar { background: #c9d9d5; }
+  .day.cur { color: var(--ink); font-weight: 700; }
+  .day.cur .bar { background: var(--accent); }
+  .day .dot { width: 6px; height: 6px; border-radius: 50%; margin-bottom: 2px; background: transparent; }
+  .day .dot.ask { background: var(--ask); }
+  .day .dot.rej { background: var(--warn); }
+  .legend { font-size: 12.5px; color: var(--sub); white-space: nowrap; }
+  .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 4px 1px 8px; vertical-align: middle; }
+  #livebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #livebar .lbl { font-size: 13px; color: var(--sub); }
+  #err { color: var(--warn); font-size: 14px; }
+  #dev { background: #fafaf7; border-bottom: 1px solid var(--line); padding: 8px 20px; font-size: 13.5px; color: var(--sub);
+         display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  #dev b { color: var(--ink); font-weight: 600; }
+  #dev select { max-width: 520px; font-size: 13px; }
 
-  main { flex: 1; display: grid; grid-template-columns: 300px 1fr 330px; min-height: 0; }
-  main > section { overflow-y: auto; padding: 10px 12px; min-height: 0; }
-  #left { border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 0; }
-  #timeline { flex: 1; overflow-y: auto; padding: 8px 8px; }
-  #right { border-left: 1px solid var(--line); background: #fbfbf9; }
-  h2 { font-size: 13px; color: var(--sub); margin: 14px 0 6px; font-weight: 600; }
-  h2:first-child { margin-top: 2px; }
+  /* ---------- main ---------- */
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 420px) 1fr; gap: 18px; padding: 16px 20px; }
+  #phone { min-height: 0; display: flex; flex-direction: column; background: #fbfbf9; border: 1px solid var(--line);
+           border-radius: 22px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+  .phone-head { padding: 11px 16px 9px; border-bottom: 1px solid var(--line2); background: var(--panel); display: flex;
+                align-items: baseline; gap: 8px; }
+  .phone-head b { font-size: 15px; }
+  .phone-head span { font-size: 13px; color: var(--faint); }
+  #feed { flex: 1; overflow-y: auto; padding: 4px 12px 16px; scroll-padding: 40px; }
+  .date { position: sticky; top: 0; z-index: 1; text-align: center; margin: 10px 0 4px; pointer-events: none; }
+  .date span { display: inline-block; font-size: 13px; font-weight: 600; color: var(--sub); background: #efeee9;
+               padding: 2px 12px; border-radius: 12px; }
+  .step { position: relative; display: flex; flex-direction: column; gap: 5px; padding: 6px 6px; margin: 2px -6px;
+          border-radius: 12px; cursor: pointer; border: 2px solid transparent; }
+  .step:hover { background: rgba(0,0,0,.025); }
+  .step.sel { border-color: var(--accent); background: var(--accent-bg); }
+  .t { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .bubble { max-width: 86%; padding: 8px 12px; border-radius: 16px; font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+  .from { font-size: 12px; color: var(--sub); margin: 0 4px -2px; }
+  .in { align-self: flex-start; }
+  .out { align-self: flex-end; text-align: right; }
+  .bubble.sms { background: #ecebe6; border-top-left-radius: 5px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .bubble.me { background: var(--accent); color: #fff; border-top-right-radius: 5px; text-align: left; }
+  .noti { align-self: flex-start; max-width: 92%; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--notify);
+          border-radius: 12px; padding: 8px 12px; font-size: 14.5px; }
+  .noti .nt { font-weight: 700; color: var(--notify); font-size: 13.5px; }
+  .noti.warnc { border-left-color: var(--warn); }
+  .noti.warnc .nt { color: var(--warn); }
+  .noti .sub { font-size: 13px; color: var(--sub); }
+  .quiet { align-self: center; font-size: 13px; color: var(--quiet); padding: 1px 10px; text-align: center; }
+  .quiet::before { content: ""; display: inline-block; width: 18px; height: 1px; background: #c8c7c0; vertical-align: middle; margin-right: 8px; }
+  .quiet::after { content: ""; display: inline-block; width: 18px; height: 1px; background: #c8c7c0; vertical-align: middle; margin-left: 8px; }
+  .rec { align-self: flex-end; font-size: 13px; color: var(--ok); padding: 0 6px; }
+  .sys { align-self: center; font-size: 13px; color: var(--sub); background: #efeee9; border-radius: 10px; padding: 2px 10px; }
 
-  .track-head { font-size: 12px; color: var(--faint); margin: 10px 4px 4px; }
-  .item { display: block; width: 100%; text-align: left; border: 1px solid transparent; background: transparent;
-          border-radius: 7px; padding: 6px 8px; margin-bottom: 2px; }
-  .item:hover { background: #fff; border-color: var(--line); }
-  .item.sel { background: #fff; border-color: var(--ink); }
-  .item .top { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--sub); }
-  .item .what { font-weight: 600; font-size: 13px; }
-  .item .txt { font-size: 12px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 0 7px; border-radius: 10px; white-space: nowrap; }
-  .m-act { color: var(--act); background: var(--act-bg); }
-  .m-pending { color: var(--pend); background: var(--pend-bg); }
-  .m-approve { color: var(--ok); background: var(--ok-bg); }
-  .m-reject { color: var(--rej); background: var(--rej-bg); }
-  .m-silent { color: #fff; background: var(--sil); }
-  .m-skip { color: var(--skip); background: var(--skip-bg); }
-  .m-info, .m-muted { color: var(--faint); background: var(--skip-bg); }
+  .ask { align-self: stretch; background: var(--panel); border: 1px solid var(--ask-line); border-radius: 14px; overflow: hidden;
+         box-shadow: 0 1px 3px rgba(148,96,10,.08); cursor: default; }
+  .ask-h { background: var(--ask-bg); padding: 7px 12px; font-size: 13.5px; font-weight: 700; color: var(--ask); display: flex; justify-content: space-between; gap: 8px; }
+  .ask-h .st { font-weight: 600; }
+  .act { padding: 8px 12px; border-top: 1px solid var(--line2); }
+  .act:first-of-type { border-top: 0; }
+  .act-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .act-t { font-weight: 700; font-size: 14.5px; }
+  .act-l { font-size: 13.5px; color: var(--sub); margin-top: 1px; }
+  .act details { margin-top: 3px; font-size: 13px; }
+  .act details summary { color: var(--accent); cursor: pointer; }
+  .act details div { white-space: pre-wrap; color: var(--sub); margin-top: 4px; }
+  .chg { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
+  .chg span { font-size: 13px; background: var(--quiet-bg); border-radius: 6px; padding: 1px 7px; font-variant-numeric: tabular-nums; }
+  .chg s { color: var(--faint); }
+  .chip { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 9px; border-radius: 11px; white-space: nowrap; }
+  .c-ok { color: var(--ok); background: var(--ok-bg); }
+  .c-rej { color: var(--warn); background: var(--warn-bg); }
+  .c-wait { color: var(--ask); background: var(--ask-bg); }
+  .c-quiet { color: var(--quiet); background: var(--quiet-bg); }
+  .choice { display: flex; gap: 5px; flex-shrink: 0; }
+  .choice button { padding: 3px 12px; font-size: 14px; }
+  .ask-f { padding: 9px 12px 11px; border-top: 1px solid var(--line2); background: #fffdf8; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ask-f input { flex: 1 1 100%; font-size: 14px; }
 
-  #offscript { border-top: 1px solid var(--line); padding: 8px 10px; background: #fbfbf9; }
-  #offscript textarea { width: 100%; height: 52px; resize: vertical; font-size: 13px; }
-  #offscript .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
-  #offscript input[type=datetime-local] { font-size: 12px; flex: 1; min-width: 0; }
+  #composer { border-top: 1px solid var(--line2); background: var(--panel); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
+  #composer textarea { width: 100%; height: 54px; resize: vertical; font-size: 14px; }
+  #composer .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #composer .row .lbl { font-size: 13px; color: var(--sub); }
+  #composer input[type=datetime-local] { font-size: 13.5px; flex: 1; min-width: 0; }
 
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-bottom: 10px; }
-  .approval { border: 2px solid var(--pend); background: #fffaf0; }
-  .approval h3 { margin: 0 0 6px; font-size: 15px; color: var(--pend); }
-  .action { border-top: 1px solid var(--line); padding: 7px 0; }
-  .action:first-of-type { border-top: 0; }
-  .action .name { font-weight: 600; }
-  .action .lines { white-space: pre-wrap; font-size: 13px; margin: 2px 0; }
-  .action .choice { float: right; display: flex; gap: 4px; }
-  .diff { font-size: 13px; margin: 4px 0; border-collapse: collapse; }
-  .diff td { padding: 1px 8px 1px 0; }
-  .diff .from { color: var(--faint); text-decoration: line-through; }
-  .diff .to { font-weight: 600; }
-  .blocked { color: var(--faint); font-size: 12.5px; }
-  .actions-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
-  .actions-row input { flex: 1; min-width: 180px; }
+  /* ---------- right: judgment ---------- */
+  #right { min-height: 0; overflow-y: auto; container-type: inline-size; }
+  .rgrid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @container (min-width: 760px) { .rgrid { grid-template-columns: 1fr 290px; align-items: start; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; }
+  .eyebrow { font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: .2px; }
+  .what { font-size: 20px; font-weight: 700; margin: 2px 0 2px; letter-spacing: -.3px; line-height: 1.35; }
+  .when { font-size: 14px; color: var(--sub); }
+  .scene { font-size: 14px; color: var(--sub); margin-top: 6px; }
+  .input { white-space: pre-wrap; background: #f3f2ee; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-top: 10px; }
+  .verdict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 4px; padding: 10px 12px; border-radius: 10px; }
+  .badge { font-size: 16px; font-weight: 800; padding: 3px 14px; border-radius: 20px; color: #fff; white-space: nowrap; }
+  .verdict .then { font-size: 15px; font-weight: 700; }
+  .verdict .who { font-size: 13px; color: var(--sub); margin-left: auto; }
+  .k-notify { background: var(--notify-bg); } .k-notify .badge { background: var(--notify); } .k-notify .then { color: var(--notify); }
+  .k-quiet { background: var(--quiet-bg); } .k-quiet .badge { background: var(--quiet); }
+  .k-ask { background: var(--ask-bg); } .k-ask .badge { background: var(--ask); }
+  .k-rec { background: var(--ok-bg); } .k-rec .badge { background: var(--ok); }
+  .k-user { background: var(--accent-bg); } .k-user .badge { background: var(--accent); }
+  .then.ok { color: var(--ok); } .then.rej { color: var(--warn); } .then.wait { color: var(--ask); }
+  h3 { font-size: 14px; color: var(--sub); margin: 16px 0 5px; font-weight: 700; }
+  .why { font-size: 15px; }
+  .ev { border-left: 3px solid var(--line); padding: 2px 10px; margin: 7px 0; font-size: 14px; }
+  .ev.warn, .ev.critical { border-color: var(--warn); }
+  .ev.note, .ev.caution { border-color: var(--ask); }
+  .ev b { font-weight: 700; }
+  .ev .src { color: var(--sub); font-size: 13px; }
+  .ev code, .dev code { background: #efeee9; padding: 0 5px; border-radius: 4px; font-size: 12.5px; }
+  .changes { margin: 0; padding: 0; list-style: none; }
+  .changes li { font-size: 14.5px; padding: 3px 0; font-variant-numeric: tabular-nums; }
+  .changes li::before { content: "→"; color: var(--accent); margin-right: 8px; font-weight: 700; }
+  .changes s { color: var(--faint); }
+  .none { color: var(--faint); font-size: 14px; }
+  details.dev { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 8px; font-size: 13.5px; }
+  details.dev > summary { cursor: pointer; color: var(--sub); }
+  .dev .kv { display: grid; grid-template-columns: 110px 1fr; gap: 3px 10px; margin-top: 6px; }
+  .dev .kv div:nth-child(odd) { color: var(--faint); }
+  .dev pre { white-space: pre-wrap; word-break: break-all; margin: 3px 0; font-size: 12px; color: var(--sub); max-height: 150px;
+             overflow: auto; background: #f6f5f1; padding: 5px 7px; border-radius: 5px; }
+  .tool { border-top: 1px dashed var(--line2); padding: 5px 0; }
 
-  .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .head .title { font-size: 16px; font-weight: 700; }
-  .meta { color: var(--sub); font-size: 13px; }
-  .decider { font-size: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; color: var(--sub); }
-  .input { white-space: pre-wrap; background: #f7f7f4; border-radius: 6px; padding: 6px 8px; font-size: 13px; margin-top: 6px; }
-  .verdict { border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
-  .verdict .big { font-size: 15px; font-weight: 700; }
-  .v-silent { background: var(--sil); color: #fff; }
-  .v-skip { background: var(--skip-bg); }
-  .v-act { background: var(--act-bg); }
-  .v-pending { background: var(--pend-bg); }
-  .v-approve { background: var(--ok-bg); }
-  .v-reject { background: var(--rej-bg); }
-  .v-info, .v-muted { background: var(--skip-bg); }
-  .ev { border-left: 3px solid var(--line); padding: 3px 8px; margin: 6px 0; font-size: 13px; }
-  .ev.warn, .ev.critical { border-color: var(--rej); }
-  .ev.note { border-color: var(--pend); }
-  .ev .src { color: var(--sub); font-size: 12px; }
-  .ev .src code { background: #f0f0ec; padding: 0 4px; border-radius: 4px; }
-  details { margin-top: 8px; }
-  summary { cursor: pointer; color: var(--sub); font-size: 13px; }
-  .tool { font-size: 12.5px; border-top: 1px dashed var(--line); padding: 4px 0; }
-  .tool pre { white-space: pre-wrap; word-break: break-all; margin: 2px 0; font-size: 11.5px; color: var(--sub);
-              max-height: 140px; overflow: auto; background: #f7f7f4; padding: 4px 6px; border-radius: 4px; }
-  .agent-text { white-space: pre-wrap; font-size: 13px; }
-
-  table.sched { width: 100%; border-collapse: collapse; font-size: 13px; }
-  table.sched td { padding: 3px 4px; border-bottom: 1px solid #ecece6; vertical-align: top; }
-  table.sched td.t { width: 46px; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .kind { font-size: 11px; color: var(--faint); }
-  .off { color: var(--faint); text-decoration: line-through; }
-  .tag { font-size: 11px; padding: 0 5px; border-radius: 8px; background: var(--skip-bg); color: var(--sub); white-space: nowrap; }
-  .tag.paused { background: var(--pend-bg); color: var(--pend); }
+  .side { display: flex; flex-direction: column; gap: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
+  .panel h4 { margin: 0 0 6px; font-size: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; }
+  .panel h4 span { font-weight: 400; color: var(--faint); font-size: 12.5px; }
+  table.sched { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.sched td { padding: 4px 3px; border-top: 1px solid var(--line2); vertical-align: top; }
+  table.sched tr:first-child td { border-top: 0; }
+  table.sched td.tm { width: 48px; font-variant-numeric: tabular-nums; font-weight: 700; }
+  table.sched td.tg { text-align: right; white-space: nowrap; }
+  .kind { font-size: 12px; color: var(--faint); }
+  .offr { color: var(--faint); text-decoration: line-through; }
+  .tag { font-size: 12px; padding: 0 7px; border-radius: 9px; background: var(--quiet-bg); color: var(--sub); white-space: nowrap; }
+  .tag.paused { background: var(--ask-bg); color: var(--ask); }
   .tag.taken { background: var(--ok-bg); color: var(--ok); }
-  .stock { font-size: 13px; margin: 4px 0; }
-  .stock .unknown { color: var(--pend); font-weight: 600; }
-  .out { font-size: 13px; margin: 4px 0; }
-  .note { font-size: 12px; color: var(--faint); }
-  .empty { color: var(--faint); font-size: 13px; padding: 8px 4px; }
-  #busy { position: fixed; inset: 0; background: rgba(245,245,242,.6); display: none; align-items: center;
-          justify-content: center; font-size: 16px; font-weight: 600; z-index: 10; }
+  .stock { padding: 5px 0; border-top: 1px solid var(--line2); font-size: 14px; }
+  .stock:first-of-type { border-top: 0; }
+  .stock .n { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stock .low { color: var(--ask); }
+  .stock .unknown { color: var(--ask); font-weight: 700; }
+  .stock .sm { font-size: 12.5px; color: var(--sub); }
+  .made { font-size: 13.5px; padding: 3px 0; }
+  .made summary { cursor: pointer; }
+  .made ol { margin: 4px 0 0; padding-left: 20px; color: var(--sub); }
+  .empty { color: var(--faint); font-size: 14px; padding: 12px 4px; }
+  #busy { position: fixed; inset: 0; background: rgba(244,243,239,.6); display: none; align-items: center;
+          justify-content: center; font-size: 17px; font-weight: 700; z-index: 10; }
   #busy.show { display: flex; }
+
+  @media (max-width: 1000px) {
+    main { grid-template-columns: 1fr; overflow-y: auto; padding: 12px; gap: 12px; }
+    #phone { min-height: 420px; max-height: 70vh; }
+    #right { overflow: visible; }
+    header { padding: 8px 12px; }
+    #pos { min-width: 0; }
+    #strip { flex: 1 1 100%; order: 5; min-width: 0; }
+    .day { min-width: 0; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>영양제 비서</h1>
-  <div id="persona">불러오는 중…</div>
-  <span class="seg-label">알림 수준</span>
-  <div class="seg" id="level">
-    <button data-level="warning_only">경고만</button><button data-level="include_info">안내까지</button>
+  <div class="hrow">
+    <h1>영양제 비서<small>새 처방이 생기면 알아서 점검</small></h1>
+    <div id="persona">불러오는 중…</div>
+    <div class="seg" id="mode"><button data-mode="record">기록 보기</button><button data-mode="live">실시간</button></div>
+    <button id="devbtn" title="모델·토큰·비용·기록 폴더·도구 호출">개발 정보</button>
   </div>
-  <div class="seg" id="mode">
-    <button data-mode="record">기록 보기</button><button data-mode="live">실시간</button>
+  <div class="hrow" id="livebar" hidden></div>
+  <div class="hrow">
+    <button id="prev" title="이전 (←)">◀ 이전</button><button id="next" title="다음 (→)">다음 ▶</button>
+    <div id="pos"></div>
+    <div id="strip"></div>
+    <div class="legend"><i style="background:var(--ask)"></i>승인 요청<i style="background:var(--warn)"></i>거절 있음</div>
+    <span id="err"></span>
   </div>
 </header>
-<div id="bar"></div>
+<div id="dev" hidden></div>
 <main>
-  <section id="left">
-    <div id="timeline"></div>
-    <div id="offscript" hidden>
+  <section id="phone" aria-label="사용자가 받는 화면">
+    <div class="phone-head"><b>사용자가 받는 화면</b><span>알림 · 승인 요청 · 내가 한 일</span></div>
+    <div id="feed"></div>
+    <div id="composer" hidden>
       <textarea id="rx-text" placeholder="처방 문자 붙여넣기 (예: 씬지로이드정0.1mg 1정 1일 1회 아침 식전 30일분)"></textarea>
-      <div class="row"><button id="rx-send">처방 문자 입력</button><button id="taken">먹었어</button></div>
-      <div class="row"><span class="note">시각</span><input type="datetime-local" id="clock"></div>
+      <div class="row"><button id="rx-send">처방 문자 입력</button><button id="taken">먹었어</button>
+        <span class="lbl">시각</span><input type="datetime-local" id="clock"></div>
     </div>
   </section>
-  <section id="center"></section>
-  <section id="right"></section>
+  <section id="right" aria-label="비서의 판단"></section>
 </main>
-<div id="busy">판단 중… (관문 → Deep Agents)</div>
+<div id="busy">비서가 판단하는 중…</div>
 <script>
 "use strict";
-const S = { mode: "record", meta: null, view: null, sel: null, runPath: null, choices: {}, model: "" };
+const S = { mode: "record", meta: null, view: null, sel: null, runPath: null, choices: {}, model: "", dev: false,
+            devStep: false, rejMsg: "", lastSel: null, slot: {} };
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const short = (n) => String(n || "").split("(")[0];
 const LEVEL = { include_info: "안내까지", warning_only: "경고만" };
+const WD = "일월화수목금토";
+const BY = { user: "사람", policy: "정책", system: "응답 없음(보류)" };
+
+// ---------- text helpers ----------
+function drug(n) {          // "씬지로이드정0.1밀리그램(레보…)" → "씬지로이드"
+  const base = String(n || "").split("(")[0].trim();
+  const s = base.replace(/(정|캡슐|시럽|주)?\s*[\d.]+\s*(mg|밀리그램|밀리그람|마이크로그램|mcg|g).*$/i, "").trim();
+  return s || base;
+}
+const nm = (name, ref) => S.slot[ref] || S.slot[name] || drug(name);
+const noSrc = (t) => String(t || "").replace(/\s*[\[(](?:[A-Z][A-Z0-9_]+(?:,\s*)?)+[\])]/g, "").trim();
+const first = (t, n = 90) => { const s = noSrc(t).split(/\n|(?<=[.다요])\s/)[0]; return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+const day = (at) => (at || "").slice(0, 10);
+const hm = (at) => (at || "").slice(11, 16);
+function fmtDay(d) { if (!d) return ""; const x = new Date(d + "T12:00"); return `${x.getMonth() + 1}월 ${x.getDate()}일 (${WD[x.getDay()]})`; }
+const md = (d) => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "";
+const money = (c, tok) => (tok && (tok.input || tok.output)) ? `$${c.toFixed(4)}` : "—";
 
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
@@ -169,196 +276,393 @@ async function api(path, body) {
     const r = await fetch(path, opt);
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || r.statusText);
-    $("err") && ($("err").textContent = "");
+    $("err").textContent = "";
     return data;
-  } catch (e) {
-    if ($("err")) $("err").textContent = e.message; else alert(e.message);
-    throw e;
-  } finally { $("busy").classList.remove("show"); }
+  } catch (e) { $("err").textContent = e.message; throw e; }
+  finally { $("busy").classList.remove("show"); }
 }
 
-// ---------- bar ----------
-function renderBar() {
-  const m = S.meta, v = S.view;
-  if (S.mode === "record") {
-    const opts = m.runs.map((r) => `<option value="${esc(r.path)}" ${r.path === S.runPath ? "selected" : ""}>${esc(r.path)} · ${esc(r.model || "?")} · ${esc(r.tracks.join(", "))}</option>`).join("");
-    $("bar").innerHTML = `<span class="hint">기록</span><select id="run" style="max-width:560px">${opts}</select>
-      <button id="prev">◀ 이전</button><button id="next">다음 ▶</button>
-      <span class="grow"></span><span class="hint">${v ? `모델 ${esc(v.model || "?")} · 토큰 ${v.tokens.input.toLocaleString()}/${v.tokens.output.toLocaleString()} · 추정 $${v.cost.toFixed(4)}` : ""}</span><span id="err"></span>`;
-    $("run").onchange = (e) => loadRun(e.target.value);
-    $("prev").onclick = () => move(-1);
-    $("next").onclick = () => move(1);
-  } else {
-    const opts = m.tracks.map((t) => `<option value="${t.id}" ${v && v.track === t.id ? "selected" : ""}>${t.id} — ${esc(t.note || t.fixture)} (${t.events})</option>`).join("");
-    const nx = v && v.next_event;
-    $("bar").innerHTML = `<span class="hint">트랙</span><select id="track" style="max-width:330px">${opts}</select>
-      <select id="model"><option value="">모델: ${esc(m.default_model)}</option><option value="stub" ${S.model === "stub" ? "selected" : ""}>모델: stub (키 없이)</option></select>
-      <button id="start">새로 시작</button>
-      <button id="step" class="primary" ${!v || !nx || v.pending ? "disabled" : ""}>다음 이벤트${nx ? ` · ${esc(nx.id)} ${esc(nx.type)} ${esc(nx.at.slice(5).replace("T", " "))}` : v ? " (끝)" : ""}</button>
-      <span class="grow"></span><span class="hint">${v ? `${esc(v.model)} · 기록 ${esc(v.run_dir)} · 추정 $${v.cost.toFixed(4)}` : "트랙을 고르고 새로 시작"}</span><span id="err"></span>`;
-    $("start").onclick = startLive;
-    $("model").onchange = (e) => S.model = e.target.value;
-    $("step").onclick = async () => setView(await api("/api/live/next", {}), true);
+// ---------- what each step means for the person ----------
+function kindOf(st) {      // the decision, in the viewer's words
+  const c = st.mark_class;
+  if (st.type === "user_decision") return { k: "user", badge: "사용자 결정", then: st.mark, tc: c === "reject" ? "rej" : "ok" };
+  if (st.type === "profile" || st.type === "setup") return { k: "user", badge: st.type === "setup" ? "시작 상태" : "설정 변경", then: "" };
+  if (c === "act") return { k: "notify", badge: "알림", then: "복용 알림을 보냄" };
+  if (c === "skip") return ["dose_taken", "refill_registered"].includes(st.type)
+    ? { k: "rec", badge: "기록함", then: "알릴 것 없이 기록만" } : { k: "quiet", badge: "조용히", then: "알리지 않고 넘김" };
+  if (c === "silent") return { k: "quiet", badge: "조용히", then: "확인했지만 알리지 않음" };
+  if (c === "pending") return { k: "ask", badge: "승인 요청", then: "답을 기다리는 중", tc: "wait" };
+  if (c === "approve") return { k: "ask", badge: "승인 요청", then: "→ 승인됨", tc: "ok" };
+  if (c === "reject") return { k: "ask", badge: "승인 요청", then: st.mark.includes("일부") ? "→ 일부 거절됨" : "→ 거절됨", tc: "rej" };
+  return { k: "quiet", badge: st.mark || "판단 중", then: "" };
+}
+
+function quietWhy(st) {
+  const g = st.gate || {}, d = g.detail || {}, r = st.reason || "";
+  if (st.type === "dose_due") {
+    const sk = d.skipped || [];
+    if (sk.some((x) => /이미/.test(x.reason))) return "이미 먹은 회차";
+    return sk.length ? noSrc(sk[0].reason) : "알릴 것 없음";
   }
+  if (st.type === "prescription_added") return g.route === "skip" ? "같은 약 재처방 · 이미 점검함" : "확인된 충돌 없음 · 알릴 것 없음";
+  if (st.type === "stock_low") return /이미/.test(r) ? "약이 곧 떨어지지만 진료 예약이 이미 있음" : first(r, 40);
+  if (st.type === "prescription_ended") return "되돌릴 영양제·시간표 없음";
+  return first(r, 40);
 }
 
-// ---------- timeline ----------
-function renderTimeline() {
+function stockLine(s) {
+  if (!s) return "";
+  if (s.status === "unknown") return `${drug(s.name)} 남은 개수 모름 (빠진 회차가 있어 추정 안 함)`;
+  return s.remaining != null ? `${drug(s.name)} 남은 ${+s.remaining}개` : "";
+}
+
+function actTitle(a) {
+  const who = ((a.lines || [])[0] || "").split(" (")[0];
+  switch (a.tool) {
+    case "update_schedule": return "영양제 시간표 바꾸기";
+    case "pause_supplement": return `${who.replace(/ 쉬기$/, "")} 잠시 쉬기`;
+    case "resume_supplement": return `${who.replace(/ 다시 먹기$/, "")} 다시 먹기`;
+    case "notify": return /^\[경고\]/.test((a.lines || [])[0] || "") ? "주의 알림 보내기" : "안내 알림 보내기";
+    case "create_refill_reminder": return `재처방 준비 알림 (${md((a.args || {}).date)}까지 방문)`;
+  }
+  return a.label;
+}
+function actLine(a) {
+  const L = a.lines || [];
+  if (a.tool === "notify") return first(L[0].replace(/^\[(경고|안내)\]\s*/, ""), 120);
+  if (a.tool === "pause_supplement" || a.tool === "resume_supplement") return L[1] ? first(L[1].replace(/^이유:\s*/, ""), 110) : "";
+  if (a.tool === "create_refill_reminder") return first(L[1] || "", 110);
+  if (a.tool === "update_schedule" && !(a.changes || []).length) return first(L[0], 110);
+  return "";
+}
+function actChanges(a) {
+  const ch = (a.changes || []).filter((c) => c.from.join() !== c.to.join());
+  return ch.length ? `<div class="chg">${ch.map((c) => `<span>${esc(nm(c.name))} <s>${esc(c.from.join(", ") || "-")}</s> → <b>${esc(c.to.join(", ") || "-")}</b></span>`).join("")}</div>` : "";
+}
+function actMore(a) {
+  if (a.tool === "notify") {
+    const msg = (a.lines[0] || "").replace(/^\[(경고|안내)\]\s*/, "");
+    const q = (a.questions || []).length ? `\n\n약사에게 물어볼 것\n` + a.questions.map((x, i) => `${i + 1}. ${x}`).join("\n") : "";
+    return `<details onclick="event.stopPropagation()"><summary>알림 전문 보기</summary><div>${esc(msg + q)}</div></details>`;
+  }
+  if (a.tool === "create_refill_reminder" && a.lines[1]) return `<details onclick="event.stopPropagation()"><summary>전문 보기</summary><div>${esc(a.lines[1])}</div></details>`;
+  return "";
+}
+function decisionsFor(st) {      // match each proposed action to the person's answer, in order
+  const ds = st.decisions.filter((d) => !d.origin), used = new Set();
+  return (a) => { const i = ds.findIndex((d, j) => !used.has(j) && d.tool === a.tool); if (i < 0) return null; used.add(i); return ds[i]; };
+}
+const chip = (d) => !d ? `<span class="chip c-wait">대기</span>` : d.by === "system" ? `<span class="chip c-quiet">응답 없음</span>`
+  : `<span class="chip ${d.decision === "approve" ? "c-ok" : "c-rej"}">${d.decision === "approve" ? "승인함" : "거절함"}</span>`;
+
+function askCard(st, live) {
   const v = S.view;
-  if (!v) { $("timeline").innerHTML = `<div class="empty">${S.mode === "live" ? "트랙을 고르고 [새로 시작] → [다음 이벤트]" : "기록을 고르세요"}</div>`; return; }
-  let html = "", last = null;
-  const multi = new Set(v.steps.map((s) => s.track)).size > 1;
-  for (const st of v.steps) {
-    if (multi && st.track !== last) { html += `<div class="track-head">트랙 ${esc(st.track)}</div>`; last = st.track; }
-    const at = st.at ? st.at.slice(5).replace("T", " ") : "";
-    html += `<button class="item ${S.sel === st.key ? "sel" : ""}" data-key="${esc(st.key)}">
-      <div class="top"><span>${esc(at)} · ${esc(st.id)}</span><span class="pill m-${st.mark_class}">${esc(st.mark)}</span></div>
-      <div class="what">${esc(st.type_label)}</div><div class="txt">${esc(st.text || "")}</div></button>`;
+  const actions = live ? v.pending.actions : st.cards.flatMap((c) => c.actions);
+  const dec = decisionsFor(st);
+  let h = `<div class="ask"><div class="ask-h"><span>비서 · 이렇게 해도 될까요?</span><span class="st">${live ? "답을 기다리는 중" : esc(kindOf(st).then.replace("→ ", ""))}</span></div>`;
+  for (const a of actions) {
+    let right;
+    if (a.blocked) right = `<span class="chip c-quiet" title="${esc(a.blocked)}">정책이 막음</span>`;
+    else if (live) { const c = S.choices[a.tool];
+      right = `<div class="choice"><button data-tool="${esc(a.tool)}" data-c="approve" class="${c === "approve" ? "approve" : ""}">승인</button><button data-tool="${esc(a.tool)}" data-c="reject" class="${c === "reject" ? "reject" : ""}">거절</button></div>`; }
+    else right = chip(dec(a));
+    const line = actLine(a);
+    h += `<div class="act"><div class="act-top"><div class="act-t">${esc(actTitle(a))}</div>${right}</div>
+      ${line ? `<div class="act-l">${esc(line)}</div>` : ""}${actChanges(a)}${actMore(a)}</div>`;
   }
-  $("timeline").innerHTML = html || `<div class="empty">아직 처리한 이벤트 없음. [다음 이벤트]를 누르세요.</div>`;
-  $("timeline").querySelectorAll(".item").forEach((b) => b.onclick = () => { S.sel = b.dataset.key; renderAll(); });
-  const sel = $("timeline").querySelector(".item.sel");
-  if (sel) sel.scrollIntoView({ block: "nearest" });
-}
-
-// ---------- center ----------
-function actionHtml(a, choose) {
-  let h = `<div class="action">`;
-  if (choose && !a.blocked) {
-    const c = S.choices[a.tool];
-    h += `<div class="choice"><button data-tool="${a.tool}" data-c="approve" class="${c === "approve" ? "approve" : ""}">승인</button><button data-tool="${a.tool}" data-c="reject" class="${c === "reject" ? "reject" : ""}">거절</button></div>`;
+  if (live) {
+    const asked = actions.filter((a) => !a.blocked), ready = asked.every((a) => S.choices[a.tool]);
+    h += `<div class="ask-f"><button class="approve" id="all-ok">모두 승인</button><button class="reject" id="all-no">모두 거절</button>
+      <button id="send" ${ready ? "" : "disabled"}>선택대로 보내기</button>
+      <input id="rej-msg" placeholder="거절 이유 (선택, 기록에 남음)" value="${esc(S.rejMsg)}"></div>`;
   }
-  h += `<div class="name">${esc(a.label)} <span class="note">${esc(a.tool)}</span></div>`;
-  if (a.blocked) h += `<div class="blocked">실행 안 함 — ${esc(a.blocked)}</div>`;
-  for (const l of a.lines || []) if (l) h += `<div class="lines">${esc(l)}</div>`;
-  if (a.changes && a.changes.length) {
-    h += `<table class="diff">` + a.changes.map((c) => `<tr><td>${esc(short(c.name))}</td><td class="from">${esc(c.from.join(", ") || "-")}</td><td>→</td><td class="to">${esc(c.to.join(", ") || "-")}</td></tr>`).join("") + `</table>`;
-  }
-  if (a.questions && a.questions.length) h += `<div class="lines"><b>약사 질문지</b>\n` + a.questions.map((q, i) => `${i + 1}. ${esc(q)}`).join("\n") + `</div>`;
   return h + `</div>`;
 }
 
-function approvalCard(p) {
-  const asked = p.actions.filter((a) => !a.blocked);
-  const ready = asked.every((a) => S.choices[a.tool]);
-  return `<div class="card approval"><h3>승인 요청 — ${esc(p.event)}: 비서가 이것을 하려고 합니다</h3>
-    ${p.actions.map((a) => actionHtml(a, true)).join("")}
-    <div class="actions-row"><button class="approve" id="all-ok">모두 승인</button><button class="reject" id="all-no">모두 거절</button>
-    <button id="send" ${ready ? "" : "disabled"}>선택대로 보내기</button>
-    <input id="rej-msg" placeholder="거절 이유 (선택, 기록에 남음)"></div></div>`;
-}
-
-async function decide(map) {
-  const msg = $("rej-msg") ? $("rej-msg").value.trim() : "";
-  S.choices = {};
-  setView(await api("/api/live/decide", { decisions: map, message: msg || null }), true);
-}
-
-function verdictHtml(st) {
-  const cls = `v-${st.mark_class}`;
-  if (st.mark_class === "silent")
-    return `<div class="verdict ${cls}"><div class="big">알리지 않음</div>이유: ${esc(st.reason)}${st.blocked && st.blocked.length ? `<div>정책이 막은 시도: ${st.blocked.map((b) => esc(b.tool)).join(", ")}</div>` : ""}</div>`;
-  if (st.mark_class === "skip")
-    return `<div class="verdict ${cls}"><div class="big">건너뜀 — 조용히 처리</div>이유: ${esc(st.reason)}</div>`;
-  if (st.mark_class === "act")
-    return `<div class="verdict ${cls}"><div class="big">행동: 복용 알림</div>${esc(st.reason)}</div>`;
-  const head = { pending: "제안 — 승인 대기", approve: "제안 — 승인됨", reject: "제안 — 거절 반영" }[st.mark_class] || st.mark;
-  return `<div class="verdict ${cls}"><div class="big">${esc(st.type === "user_decision" ? "사람의 결정: " + st.mark : head)}</div>${esc(st.reason)}</div>`;
-}
-
-function renderCenter() {
-  const v = S.view, el = $("center");
-  if (!v) { el.innerHTML = `<div class="empty">왼쪽에서 이벤트를 고르면 비서의 판단이 여기 나옵니다.</div>`; return; }
-  let html = "";
-  if (S.mode === "live" && v.pending) html += approvalCard(v.pending);
-  const st = v.steps.find((s) => s.key === S.sel);
-  if (!st) { el.innerHTML = html + `<div class="empty">이벤트를 고르세요.</div>`; bindApproval(); return; }
-  html += `<div class="card"><div class="head"><span class="pill m-${st.mark_class}">${esc(st.mark)}</span>
-    <span class="title">${esc(st.type_label)}</span><span class="meta">${esc(st.id)} · ${esc((st.at || "").replace("T", " "))}</span>
-    <span class="decider">판단: ${esc(st.decider)}</span></div>`;
-  if (st.text) html += `<div class="input">${esc(st.text)}</div>`;
-  html += verdictHtml(st);
-  if (st.expect) html += `<div class="note">시나리오 정답 행동: ${esc(st.expect)}</div>`;
+function feedStep(st) {
+  const v = S.view, ev = st.event || {}, g = st.gate || {}, d = g.detail || {}, c = st.mark_class;
   const live = S.mode === "live" && v.pending && v.pending.event === st.id;
-  if (!live) for (const c of st.cards) html += `<h2>승인 요청 내용</h2>` + c.actions.map((a) => actionHtml(a, false)).join("");
-  const ds = st.decisions.filter((d) => !d.origin || st.type === "user_decision");
-  if (ds.length) html += `<h2>결정</h2>` + ds.map((d) => `<div class="out"><span class="pill ${d.decision === "approve" ? "m-approve" : "m-reject"}">${d.decision === "approve" ? "승인" : "거절"}</span> ${esc(d.tool)} <span class="note">— ${esc({ user: "사람", policy: "정책", system: "응답 없음(보류)" }[d.by] || d.by)}${d.message ? ": " + esc(d.message) : ""}${d.origin ? " · 제안 " + esc(d.origin) : ""}</span></div>`).join("");
-  if (st.evidence.length) {
-    html += `<h2>근거</h2>` + st.evidence.map((e) => `<div class="ev ${esc(e.level)}"><b>${esc(e.title)}</b>${e.level && !["info", "none"].includes(e.level) ? ` <span class="pill m-skip">${esc(e.level)}</span>` : ""}
-      <div>${esc(e.text)}${e.advice ? " — " + esc(e.advice) : ""}</div>
-      ${e.sources.map((s) => `<div class="src">출처 <code>${esc(s.id)}</code> ${esc(s.title || "")}${s.publisher ? " · " + esc(s.publisher) : ""}</div>`).join("")}</div>`).join("");
+  const B = [];
+  const me = (t) => B.push(`<div class="bubble me out">${esc(t)}</div>`);
+  const quiet = (t) => B.push(`<div class="quiet">비서가 조용히 넘김 · ${esc(t)}</div>`);
+  const assistant = () => {
+    if (live || st.cards.length) B.push(askCard(st, live));
+    else if (c === "silent" || c === "skip") quiet(quietWhy(st));
+    else if (c === "muted") B.push(`<div class="quiet">판단 중…</div>`);
+  };
+  switch (st.type) {
+    case "setup": B.push(`<div class="sys">시작 상태${st.text ? " · " + esc(first(st.text, 60)) : ""}</div>`); break;
+    case "prescription_added":
+      B.push(`<div class="from in">약국 문자</div><div class="bubble sms in">${esc(st.text)}</div>`); assistant(); break;
+    case "dose_due":
+      if (c === "act") {
+        const names = (d.reminded || []).map((x) => nm(x.name, x.ref));
+        const sk = (d.skipped || []).map((x) => `${nm(x.name, x.ref)}: ${noSrc(x.reason)}`);
+        B.push(`<div class="noti"><div class="nt">복용 알림 · ${esc(hm(st.at))}</div>${esc(names.join(", ") || first(st.reason))} 드실 시간이에요${sk.length ? `<div class="sub">빼고 알림 — ${esc(sk.join("; "))}</div>` : ""}</div>`);
+      } else assistant();
+      break;
+    case "dose_taken": {
+      const items = (ev.items || []).join(", ");
+      const slotDay = day(ev.slot || (d.slot || ""));
+      const late = slotDay && slotDay !== day(st.at) ? ` · ${md(slotDay)} ${hm(ev.slot || d.slot)} 회차` : "";
+      me(`먹었어${items ? ` (${items})` : ""}${late}`);
+      const stock = Object.values(d.stock || {});
+      const dup = (d.duplicate || []).length && !(d.recorded || []).length;
+      B.push(`<div class="rec">${dup ? "이미 기록된 회차 · 다시 세지 않음" : "✓ 기록함" + (stock.length ? " · " + esc(stock.map(stockLine).join(", ")) : "")}</div>`);
+      break; }
+    case "refill_registered":
+      me(`진료 예약 등록 · ${(ev.note || "").startsWith(md(ev.date)) ? "" : md(ev.date) + " "}${ev.note || ""}`.trim()); B.push(`<div class="rec">✓ 기록함 · 재처방 예약으로 저장</div>`); break;
+    case "user_decision": {
+      const ds = st.decisions.filter((x) => x.by === "user");
+      const parts = ds.map((x) => `${(x.tool === "notify" ? "알림" : x.tool === "update_schedule" ? "시간표 변경" : x.tool === "create_refill_reminder" ? "재처방 알림" : x.tool === "pause_supplement" ? "영양제 쉬기" : "다시 먹기")} ${x.decision === "approve" ? "승인" : "거절"}`);
+      const msg = (ds.find((x) => x.message) || {}).message;
+      me((parts.length ? [...new Set(parts)].join(" · ") : "결정 없음") + (msg ? `\n"${msg}"` : "")); break; }
+    case "profile": {
+      const q = (st.text.match(/'([^']+)'/) || [])[1];
+      if (q) me(q);
+      B.push(`<div class="rec">✓ 설정 바꿈 · ${esc(st.text.split(" — ")[0])}</div>`); break; }
+    case "stock_low":
+      if (live || st.cards.length) { B.push(`<div class="sys">약이 곧 떨어짐 · ${esc(stockLine(ev.stock))}</div>`); assistant(); }
+      else quiet(quietWhy(st));
+      break;
+    case "prescription_ended":
+      B.push(`<div class="sys">처방 기간 끝 · ${esc(first(st.text, 50))}</div>`); assistant(); break;
+    default: B.push(`<div class="sys">${esc(st.type_label)} · ${esc(first(st.text, 60))}</div>`); assistant();
   }
-  if (st.agent_text) html += `<details><summary>비서의 설명 (Deep Agents 최종 응답)</summary><div class="agent-text">${esc(st.agent_text)}</div></details>`;
-  if (st.tools.length) html += `<details><summary>도구 호출 ${st.tools.length}개: ${esc(st.tools.map((t) => t.name).join(" → "))}</summary>` +
-      st.tools.map((t) => `<div class="tool"><b>${esc(t.name)}</b><pre>${esc(JSON.stringify(t.args, null, 1))}</pre>${t.result != null ? `<pre>${esc(t.result)}</pre>` : ""}</div>`).join("") + `</details>`;
-  if (st.decider === "Deep Agents") html += `<div class="note" style="margin-top:8px">토큰 입력 ${st.tokens.input.toLocaleString()} / 출력 ${st.tokens.output.toLocaleString()} · 추정 $${st.cost.toFixed(4)} (Haiku 단가)</div>`;
-  el.innerHTML = html + `</div>`;
+  return `<div class="step ${S.sel === st.key ? "sel" : ""}" data-key="${esc(st.key)}" tabindex="0"><div class="t">${esc(hm(st.at))}</div>${B.join("")}</div>`;
+}
+
+function renderFeed() {
+  const v = S.view, el = $("feed");
+  if (!v) { el.innerHTML = `<div class="empty">${S.mode === "live" ? "위에서 트랙을 고르고 [새로 시작]을 누르세요." : "기록을 불러오는 중…"}</div>`; return; }
+  if (!v.steps.length) { el.innerHTML = `<div class="empty">아직 들어온 일이 없습니다. [다음 이벤트]를 누르거나 아래에 처방 문자를 넣어 보세요.</div>`; return; }
+  let html = "", last = null;
+  for (const st of v.steps) {
+    const dd = day(st.at) || last;
+    if (dd && dd !== last) { html += `<div class="date"><span>${esc(fmtDay(dd))}</span></div>`; last = dd; }
+    html += feedStep(st);
+  }
+  el.innerHTML = html;
+  el.querySelectorAll(".step").forEach((b) => {
+    b.onclick = (e) => { if (e.target.closest("button, input, summary, details")) return; if (S.sel !== b.dataset.key) { S.sel = b.dataset.key; renderAll(); } };
+    b.onkeydown = (e) => { if (e.key === "Enter") { S.sel = b.dataset.key; renderAll(); } };
+  });
   bindApproval();
+  const sel = el.querySelector(".step.sel");
+  if (sel && S.lastSel !== S.sel) sel.scrollIntoView({ block: sel.querySelector(".ask-f") ? "start" : "nearest" });
 }
 
 function bindApproval() {
   const p = S.view && S.view.pending;
-  if (!p || S.mode !== "live") return;
+  if (!p || S.mode !== "live" || !$("all-ok")) return;
   const asked = p.actions.filter((a) => !a.blocked);
   const all = (c) => Object.fromEntries(asked.map((a) => [a.tool, c]));
   $("all-ok").onclick = () => decide(all("approve"));
   $("all-no").onclick = () => decide(all("reject"));
   $("send").onclick = () => decide({ ...S.choices });
-  $("center").querySelectorAll(".approval .choice button").forEach((b) => b.onclick = () => { S.choices[b.dataset.tool] = b.dataset.c; renderCenter(); });
+  $("rej-msg").oninput = (e) => S.rejMsg = e.target.value;
+  $("feed").querySelectorAll(".ask .choice button").forEach((b) => b.onclick = () => { S.choices[b.dataset.tool] = b.dataset.c; renderFeed(); });
 }
 
-// ---------- right ----------
+async function decide(map) {
+  const msg = S.rejMsg.trim();
+  S.choices = {}; S.rejMsg = "";
+  setView(await api("/api/live/decide", { decisions: map, message: msg || null }), true);
+}
+
+// ---------- right: the judgment ----------
+function stateOf(st) { const v = S.view; return (st && v.states[st.key]) || (S.mode === "live" ? v.current_state : null); }
+function prevState(st) {
+  const v = S.view, i = v.steps.indexOf(st);
+  for (let j = i - 1; j >= 0; j--) if (v.steps[j].track === st.track && v.states[v.steps[j].key]) return v.states[v.steps[j].key];
+  return null;
+}
+function diffStates(a, b, only) {
+  if (!a || !b || a.final_only || b.final_only) return null;
+  const out = [], key = (e) => e.kind + ":" + e.ref;
+  const label = (e) => e.kind === "supplement" ? nm(e.name, e.ref) : drug(e.name);
+  const group = (st) => { const m = new Map(); for (const e of st.schedule || []) { const k = key(e); if (!m.has(k)) m.set(k, { e, t: [] }); m.get(k).t.push(e.time); } return m; };
+  const A = group(a), Bm = group(b);
+  for (const [k, { e, t }] of Bm) {
+    const o = A.get(k), now = t.join(", ");
+    if (!o) out.push(`<b>${esc(label(e))}</b> 시간표에 추가 · ${esc(now)}`);
+    else if (o.t.join(", ") !== now) out.push(`<b>${esc(label(e))}</b> <s>${esc(o.t.join(", "))}</s> → <b>${esc(now)}</b>`);
+  }
+  for (const [k, { e }] of A) if (!Bm.has(k)) out.push(`<b>${esc(label(e))}</b> 시간표에서 뺌`);
+  const sa = new Map((a.supplements || []).map((s) => [s.id, s]));
+  for (const s of b.supplements || []) { const o = sa.get(s.id); if (o && !!o.active !== !!s.active) out.push(`<b>${esc(s.slot)}</b> ${s.active ? "다시 먹기 시작" : "잠시 쉬기 시작"}`); }
+  const ka = new Map((a.stock || []).map((s) => [s.item_seq, s]));
+  for (const s of b.stock || []) {
+    const o = ka.get(s.item_seq);
+    if (o && only && !only.has(s.item_seq)) continue;      // stock also drifts with time: show only what this step touched
+    if (!o) out.push(`<b>${esc(drug(s.name))}</b> 새 처방 기록 · ${s.remaining != null ? `${+s.remaining}개` : "개수 모름"}`);
+    else if (o.status !== s.status && s.status === "unknown") out.push(`<b>${esc(drug(s.name))}</b> 남은 개수 → 모름 (빠진 회차)`);
+    else if (o.remaining !== s.remaining && s.remaining != null) out.push(`<b>${esc(drug(s.name))}</b> 남은 약 <s>${o.remaining != null ? +o.remaining : "모름"}</s> → <b>${+s.remaining}개</b>`);
+  }
+  const ra = new Set((a.refills || []).map((r) => r.event_id + r.date + r.kind));
+  for (const r of b.refills || []) if (!ra.has(r.event_id + r.date + r.kind)) out.push(`${r.kind === "registered" ? "진료 예약 저장" : "재처방 준비 알림 저장"} · ${esc(md(r.date))} ${esc(r.note ? first(r.note, 40) : "")}`);
+  if (a.notify_level !== b.notify_level) out.push(`알림 수준 <s>${esc(LEVEL[a.notify_level] || "-")}</s> → <b>${esc(LEVEL[b.notify_level] || b.notify_level)}</b>`);
+  return out;
+}
+
+function devStep(st) {
+  const g = st.gate || {};
+  const kv = [["단계", `<code>${esc(st.key)}</code>`], ["판단 주체", esc(st.decider)],
+    ["관문 경로", g.route ? `<code>${esc(g.route)}</code> ${esc(g.reason || "")}` : "-"],
+    ["원래 표시", `<code>${esc(st.mark)}</code>`],
+    ["토큰·비용", st.tokens && (st.tokens.input || st.tokens.output) ? `입력 ${st.tokens.input.toLocaleString()} / 출력 ${st.tokens.output.toLocaleString()} · ${money(st.cost, st.tokens)} (Haiku 단가)` : "LLM 안 씀 · —"]];
+  if (st.expect) kv.push(["시나리오 정답", `<code>${esc(st.expect)}</code>`]);
+  if (st.blocked && st.blocked.length) kv.push(["정책이 막은 시도", st.blocked.map((b) => `<code>${esc(b.tool)}</code> ${esc(b.why)}`).join("<br>")]);
+  if (st.decisions.length) kv.push(["결정 기록", st.decisions.map((d) => `<code>${esc(d.tool)}</code> ${esc(d.decision)} · ${esc(BY[d.by] || d.by)}${d.origin ? " · 제안 " + esc(d.origin) : ""}${d.message ? ` · "${esc(d.message)}"` : ""}`).join("<br>")]);
+  let h = `<details class="dev" ${S.devStep ? "open" : ""} id="devstep"><summary>개발 정보 · 판단 주체, 관문 경로, 도구 호출 ${st.tools.length}개</summary>
+    <div class="kv">${kv.map(([k, x]) => `<div>${k}</div><div>${x}</div>`).join("")}</div>`;
+  if (st.agent_text) h += `<h3>비서의 최종 응답 (Deep Agents)</h3><pre>${esc(st.agent_text)}</pre>`;
+  if (st.tools.length) h += `<h3>도구 호출: ${esc(st.tools.map((t) => t.name).join(" → "))}</h3>` +
+    st.tools.map((t) => `<div class="tool"><b>${esc(t.name)}</b><pre>${esc(JSON.stringify(t.args, null, 1))}</pre>${t.result != null ? `<pre>${esc(t.result)}</pre>` : ""}</div>`).join("");
+  return h + `</details>`;
+}
+
+function judgeCard(st) {
+  const ev = st.event || {}, k = kindOf(st);
+  const deciderTxt = st.decider.startsWith("규칙") ? "규칙으로 판단 · LLM 안 씀" : st.decider === "Deep Agents" ? "AI 비서(Deep Agents)가 판단" : st.decider.startsWith("사람") ? "사람이 결정" : "";
+  let h = `<div class="card"><div class="eyebrow">비서의 판단</div>
+    <div class="what">${esc(st.type === "dose_taken" ? "사용자가 ‘먹었어’를 누름" : st.type === "stock_low" ? "약이 곧 떨어짐" : st.type === "user_decision" ? "사용자가 승인·거절함" : st.type_label)}</div>
+    <div class="when">${esc(fmtDay(day(st.at)))} ${esc(hm(st.at))}</div>`;
+  if (ev.note && ev.text) h += `<div class="scene">장면 · ${esc(ev.note)}</div>`;
+  if (st.type === "prescription_added" && st.text) h += `<div class="input">${esc(st.text)}</div>`;
+  else if (st.type === "stock_low" && ev.stock) h += `<div class="input">${esc(stockLine(ev.stock))} · ${esc(md(ev.stock.last_dose_on))}까지 먹을 수 있음${ev.stock.refill_basis ? " · " + esc(ev.stock.refill_basis) : ""}</div>`;
+  else if (!["dose_due"].includes(st.type) && st.text && st.type !== "setup") h += `<div class="scene">${esc(st.text)}</div>`;
+  h += `<div class="verdict k-${k.k}"><span class="badge">${esc(k.badge)}</span>${k.then ? `<span class="then ${k.tc || ""}">${esc(k.then)}</span>` : ""}<span class="who">${esc(deciderTxt)}</span></div>`;
+  if (st.reason && st.type !== "profile") h += `<h3>왜</h3><div class="why">${esc(st.reason)}</div>`;
+  const live = S.mode === "live" && S.view.pending && S.view.pending.event === st.id;
+  if (st.cards.length || live) h += `<h3>제안한 일</h3><div class="none">${live ? "왼쪽 화면의 승인 요청에서 하나씩 승인·거절할 수 있습니다. 승인 전에는 아무것도 바뀌지 않습니다." : "왼쪽 화면의 승인 요청 카드 · 사용자가 승인한 것만 실행됩니다."}</div>`;
+  const g = st.gate || {}, only = new Set([...Object.keys((g.detail || {}).stock || {}), (st.event || {}).item_seq, (g.detail || {}).item_seq].filter(Boolean));
+  const diff = diffStates(prevState(st), stateOf(st), only);
+  if (diff) h += `<h3>바뀐 것</h3>` + (diff.length ? `<ul class="changes">${diff.map((x) => `<li>${x}</li>`).join("")}</ul>`
+    : `<div class="none">${st.mark_class === "pending" ? "아직 없음 — 사용자의 답을 기다리는 중" : st.cards.length ? "승인한 뒤에 바뀜 — 바로 다음 ‘사용자 결정’ 항목에서 보입니다" : "바뀐 것 없음"}</div>`);
+  const evH = (e) => `<div class="ev ${esc(e.level)}"><b>${esc(e.title)}</b>
+      ${e.text ? `<div>${esc(e.text)}${e.advice ? " — " + esc(e.advice) : ""}</div>` : ""}
+      ${e.sources.map((s) => `<div class="src">출처 <code>${esc(s.id)}</code> ${esc(s.title || "")}${s.publisher ? " · " + esc(s.publisher) : ""}</div>`).join("")}</div>`;
+  if (st.evidence.length) h += `<h3>근거와 출처</h3>` + st.evidence.slice(0, 2).map(evH).join("") +
+    (st.evidence.length > 2 ? `<details class="made"><summary>근거 ${st.evidence.length - 2}개 더 보기</summary>${st.evidence.slice(2).map(evH).join("")}</details>` : "");
+  return h + devStep(st) + `</div>`;
+}
+
+function sidePanels(st) {
+  const v = S.view, state = stateOf(st);
+  if (!state) return `<div class="panel"><div class="empty">이 기록에는 상태 정보가 없습니다.</div></div>`;
+  const sup = Object.fromEntries((state.supplements || []).map((s) => [s.report_no, s]));
+  let h = `<div class="panel"><h4>이 시점의 시간표<span>${esc(md(day(state.at)))} ${esc(hm(state.at))} · 알림 ${esc(LEVEL[state.notify_level] || "-")}</span></h4>`;
+  if (state.final_only) h += `<div class="kind">이 기록에는 단계별 상태가 없어 끝난 시점 상태입니다.</div>`;
+  h += `<table class="sched">` + (state.schedule || []).map((e) => {
+    const s = e.kind === "supplement" ? sup[e.ref] : null, paused = s && !s.active;
+    const name = s ? `${esc(s.slot)}` : `${esc(drug(e.name))} <span class="kind">처방약</span>`;
+    const tag = paused ? `<span class="tag paused" title="${esc(s.paused_reason || "")}">쉬는 중</span>` : e.taken ? `<span class="tag taken">먹음</span>` : e.off ? `<span class="tag" title="${esc(e.off)}">오늘 없음</span>` : "";
+    return `<tr><td class="tm">${esc(e.time)}</td><td class="${paused || e.off ? "offr" : ""}">${name}</td><td class="tg">${tag}</td></tr>`;
+  }).join("") + `</table></div>`;
+  h += `<div class="panel"><h4>남은 약</h4>` + ((state.stock || []).map((s) => {
+    const low = s.days_left != null && s.days_left <= 5;
+    return `<div class="stock"><b>${esc(drug(s.name))}</b> <span class="sm">${s.start ? `${esc(md(s.start))}~${esc(md(s.end || ""))}` : ""}</span><br>` +
+      (s.status === "known" ? `<span class="n ${low ? "low" : ""}">${+s.remaining}개</span> <span class="sm">${+s.days_left}일분 · ${esc(md(s.visit_by))}까지 방문 권장</span>`
+        : `<span class="unknown">모름</span> <span class="sm">빠진 회차가 있어 추정 안 함</span>`) + `</div>`;
+  }).join("") || `<div class="none">진행 중 처방 없음</div>`) + `</div>`;
+  const o = v.outputs || {}, upto = st ? new Set(v.steps.slice(0, v.steps.indexOf(st) + 1).map((s) => s.id)) : null;
+  const vis = (arr) => (arr || []).filter((x) => !upto || upto.has(x.event));
+  const q = vis(o.questions), r = vis(o.refills);
+  const stc = (s) => `<span class="chip ${s === "승인" ? "c-ok" : s === "거절" || s.startsWith("막힘") ? "c-rej" : "c-wait"}">${esc(s)}</span>`;
+  h += `<div class="panel"><h4>비서가 만든 것</h4>` +
+    (r.length ? r.map((x) => `<div class="made">${stc(x.status)} 재처방 준비 · <b>${esc(md(x.date))}까지</b> 방문</div>`).join("") : `<div class="made muted">재처방 준비 알림 없음</div>`) +
+    (q.length ? `<details class="made"><summary>약사에게 물어볼 것 ${q.length}개</summary><ol>${q.map((x) => `<li>${esc(noSrc(x.text))} ${stc(x.status)}</li>`).join("")}</ol></details>` : `<div class="made muted">약사 질문지 없음</div>`) + `</div>`;
+  return h;
+}
+
 function renderRight() {
   const v = S.view, el = $("right");
-  if (!v) { el.innerHTML = ""; return; }
+  if (!v) { el.innerHTML = `<div class="card"><div class="empty">${S.mode === "live" ? "실시간: 트랙을 고르고 [새로 시작] → [다음 이벤트]. 비서가 무엇을 왜 했는지 여기 나옵니다." : "불러오는 중…"}</div></div>`; return; }
   const st = v.steps.find((s) => s.key === S.sel);
-  const state = (st && v.states[st.key]) || v.current_state;
-  if (!state) { el.innerHTML = `<div class="empty">이 기록에는 상태 정보가 없습니다.</div>`; return; }
-  const sup = Object.fromEntries((state.supplements || []).map((s) => [s.report_no, s]));
-  let html = `<h2>기준 시각 ${esc((state.at || "").replace("T", " "))} · 알림 수준 ${esc(LEVEL[state.notify_level] || state.notify_level || "-")}</h2>`;
-  if (state.final_only) html += `<div class="note">이 기록(CLI 재현)에는 단계별 상태가 없어 트랙이 끝난 시점의 상태를 보여 줍니다.</div>`;
-  html += `<h2>오늘 시간표 (약·영양제)</h2><table class="sched">` + (state.schedule || []).map((e) => {
-    const s = e.kind === "supplement" ? sup[e.ref] : null;
-    const paused = s && !s.active;
-    const name = s ? `${s.slot} <span class="kind">${esc(short(s.name))}</span>` : `${esc(short(e.name))} <span class="kind">처방약</span>`;
-    const tags = (paused ? `<span class="tag paused">쉬는 중</span>` : e.off ? `<span class="tag">${esc(e.off)}</span>` : "") + (e.taken ? ` <span class="tag taken">먹음</span>` : "");
-    return `<tr><td class="t">${esc(e.time)}</td><td class="${paused || e.off ? "off" : ""}">${name}</td><td>${tags}</td></tr>`;
-  }).join("") + `</table>`;
-  const paused = (state.supplements || []).filter((s) => !s.active);
-  if (paused.length) html += paused.map((s) => `<div class="note">${esc(s.slot)} 쉬는 이유: ${esc(s.paused_reason || "-")}</div>`).join("");
-  html += `<h2>남은 약</h2>` + ((state.stock || []).map((s) => `<div class="stock"><b>${esc(short(s.name))}</b> ${s.start ? `<span class="note">${esc(s.start)}~${esc(s.end || "")}</span>` : ""}<br>` +
-    (s.status === "known" ? `남은 ${s.remaining}개 (${s.days_left}일분) · ${esc(s.runs_out_on)}부터 없음 · 방문 권장 ${esc(s.visit_by)}` : `<span class="unknown">모름</span> <span class="note">${esc(s.note || "")}</span>`) + `</div>`).join("") || `<div class="empty">진행 중 처방 없음</div>`);
-  const o = (v.outputs || {});
-  const upto = st ? v.steps.slice(0, v.steps.indexOf(st) + 1).map((s) => s.id) : null;
-  const vis = (arr) => (arr || []).filter((x) => !upto || upto.includes(x.event));
-  const q = vis(o.questions), r = vis(o.refills);
-  const pill = (s) => `<span class="pill ${s === "승인" ? "m-approve" : s === "거절" || s.startsWith("막힘") ? "m-reject" : "m-pending"}">${esc(s)}</span>`;
-  html += `<h2>약사 질문지</h2>` + (q.map((x) => `<div class="out">${pill(x.status)} ${esc(x.text)} <span class="note">${esc(x.event)}</span></div>`).join("") || `<div class="empty">없음</div>`);
-  html += `<h2>재처방 준비 안내</h2>` + (r.map((x) => `<div class="out">${pill(x.status)} <b>${esc(x.date)}까지</b> ${esc(x.note)} <span class="note">${esc(x.event)}</span></div>`).join("") || `<div class="empty">없음</div>`);
-  el.innerHTML = html;
+  const keepTop = S.lastSel === S.sel ? el.scrollTop : 0;
+  el.innerHTML = `<div class="rgrid">${st ? judgeCard(st) : `<div class="card"><div class="empty">왼쪽에서 항목을 누르면 비서의 판단이 여기 나옵니다.</div></div>`}<div class="side">${sidePanels(st)}</div></div>`;
+  el.scrollTop = keepTop;
+  const d = $("devstep"); if (d) d.ontoggle = () => S.devStep = d.open;
 }
 
-// ---------- header ----------
+// ---------- top bar ----------
 function renderHeader() {
-  const v = S.view;
-  const per = (v && v.persona) || (S.meta && S.meta.persona);
+  const v = S.view, m = S.meta;
+  const per = (v && v.persona) || (m && m.persona);
   $("persona").textContent = per ? per.text : "";
-  $("persona").title = per ? per.note : "";
-  let level = null;
-  if (v && v.mode === "live") level = v.notify_level;
-  else if (v) { const st = v.steps.find((s) => s.key === S.sel); level = (st && v.states[st.key] || {}).notify_level || (st && v.levels[st.track]); }
-  $("level").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.level === level); b.disabled = !(v && v.mode === "live"); });
-  $("level").title = v && v.mode === "live" ? "다음 이벤트부터 적용" : "기록 보기에서는 바꿀 수 없음";
+  $("persona").title = per ? per.note || "" : "";
   $("mode").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.mode === S.mode));
-  $("offscript").hidden = !(S.mode === "live" && v);
+  $("devbtn").classList.toggle("on", S.dev);
+  const steps = v ? v.steps : [], i = steps.findIndex((s) => s.key === S.sel), st = steps[i];
+  $("prev").disabled = i <= 0; $("next").disabled = i < 0 || i >= steps.length - 1;
+  $("pos").innerHTML = st ? `<b>${esc(fmtDay(day(st.at)))} ${esc(hm(st.at))}</b> · ${i + 1}/${steps.length}` : steps.length ? "" : "";
+  // day strip
+  const days = [...new Set(steps.map((s) => day(s.at)).filter(Boolean))].sort();
+  let strip = "";
+  if (days.length) {
+    const d0 = new Date(days[0] + "T12:00"), d1 = new Date(days[days.length - 1] + "T12:00");
+    const cur = st ? day(st.at) : null;
+    for (let t = d0; t <= d1; t = new Date(t.getTime() + 864e5)) {
+      const ds = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+      const its = steps.filter((s) => day(s.at) === ds);
+      const rej = its.some((s) => s.mark_class === "reject" && s.type !== "user_decision"), ask = its.some((s) => s.cards.length);
+      const tip = its.filter((s) => s.cards.length || ["prescription_added", "prescription_ended", "stock_low", "profile"].includes(s.type))
+        .map((s) => `${hm(s.at)} ${s.type_label} · ${kindOf(s).badge}`).join("\n");
+      strip += `<button class="day ${ds === cur ? "cur" : cur && ds < cur ? "past" : ""}" data-day="${ds}" ${its.length ? "" : "disabled"} title="${esc(fmtDay(ds) + (tip ? "\n" + tip : ""))}">
+        <span class="dot ${rej ? "rej" : ask ? "ask" : ""}"></span>${t.getDate()}<span class="bar"></span></button>`;
+    }
+  }
+  $("strip").innerHTML = strip;
+  $("strip").querySelectorAll(".day").forEach((b) => b.onclick = () => { const s = steps.find((x) => day(x.at) === b.dataset.day); if (s) { S.sel = s.key; renderAll(); } });
+  // live controls
+  $("livebar").hidden = S.mode !== "live";
+  if (S.mode === "live" && m) {
+    const opts = m.tracks.map((t) => `<option value="${esc(t.id)}" ${v && v.track === t.id ? "selected" : ""}>${esc(t.id)} — ${esc(t.note || t.fixture)} (${t.events})</option>`).join("");
+    const nx = v && v.next_event, lv = v && v.notify_level;
+    const keep = $("track") ? $("track").value : null;
+    $("livebar").innerHTML = `<span class="lbl">트랙</span><select id="track" style="max-width:210px">${opts}</select>
+      <span class="lbl">모델</span><select id="model" style="max-width:170px"><option value="">${esc(m.default_model)}</option><option value="stub" ${S.model === "stub" ? "selected" : ""}>stub (키 없이)</option></select>
+      <button id="start">새로 시작</button>
+      <button id="step" class="primary" ${!v || !nx || v.pending ? "disabled" : ""}>다음 이벤트 ▶${nx ? ` · ${esc(md(day(nx.at)))} ${esc(hm(nx.at))} ${esc(nx.type)}` : v ? " (끝)" : ""}</button>
+      ${v && v.pending ? `<span class="lbl" style="color:var(--ask)">승인 대기 중</span>` : ""}
+      <span style="flex:1"></span><span class="lbl">알림 수준</span>
+      <div class="seg" id="level">${Object.entries(LEVEL).reverse().map(([k, t]) => `<button data-level="${k}" class="${lv === k ? "on" : ""}" ${v ? "" : "disabled"}>${t}</button>`).join("")}</div>`;
+    if (keep && !v) $("track").value = keep;
+    $("start").onclick = startLive;
+    $("model").onchange = (e) => S.model = e.target.value;
+    $("step").onclick = async () => setView(await api("/api/live/next", {}), true);
+    $("level").title = "다음 이벤트부터 적용";
+    $("level").querySelectorAll("button").forEach((b) => b.onclick = async () => setView(await api("/api/live/profile", { notify_level: b.dataset.level }), true));
+  }
+  $("composer").hidden = !(S.mode === "live" && v) || !!(v && v.pending);   // while a proposal waits, the phone shows only the approval card
   if (S.mode === "live" && v && document.activeElement !== $("clock")) $("clock").value = v.clock || "";
   ["rx-send", "taken"].forEach((id) => $(id).disabled = !!(v && v.pending));
+  // developer bar
+  $("dev").hidden = !S.dev;
+  if (S.dev && m) {
+    if (S.mode === "record") {
+      const opts = m.runs.map((r) => `<option value="${esc(r.path)}" ${r.path === S.runPath ? "selected" : ""}>${esc(r.path)} · ${esc(r.model || "?")} · ${esc(r.tracks.join(", "))}</option>`).join("");
+      $("dev").innerHTML = `<span>기록 <select id="run">${opts}</select></span>` + (v ? `<span>모델 <b>${esc(v.model || "?")}</b></span>
+        <span>트랙 <b>${esc((v.tracks || []).join(", "))}</b></span>
+        <span>토큰 <b>${v.tokens.input.toLocaleString()} / ${v.tokens.output.toLocaleString()}</b></span><span>추정 비용 <b>${money(v.cost, v.tokens)}</b></span>
+        ${v.final_only ? `<span>단계별 상태 없음(CLI 재현)</span>` : ""}` : "");
+      $("run").onchange = (e) => loadRun(e.target.value);
+    } else {
+      $("dev").innerHTML = v ? `<span>모델 <b>${esc(v.model)}</b></span><span>트랙 <b>${esc(v.track)}</b></span><span>기록 폴더 <b>${esc(v.run_dir)}</b></span>
+        <span>토큰 <b>${v.tokens.input.toLocaleString()} / ${v.tokens.output.toLocaleString()}</b></span><span>추정 비용 <b>${money(v.cost, v.tokens)}</b></span><span>남은 이벤트 <b>${v.remaining}</b></span>`
+        : `<span>모델 기본값 <b>${esc(m.default_model)}</b> · 아직 시작 전</span>`;
+    }
+  }
 }
 
-function renderAll() { renderHeader(); renderBar(); renderTimeline(); renderCenter(); renderRight(); }
+function renderAll() { renderHeader(); renderFeed(); renderRight(); S.lastSel = S.sel; }
 
 function setView(v, selectLast) {
   S.view = v;
+  S.slot = {};
+  for (const s of Object.values(v.states || {}).concat(v.current_state ? [v.current_state] : []))
+    for (const x of s.supplements || []) { S.slot[x.report_no] = x.slot; S.slot[x.name] = x.slot; }
   if (selectLast || !v.steps.find((s) => s.key === S.sel)) {
     const pend = v.pending && v.steps.find((s) => s.id === v.pending.event);
     S.sel = (pend || v.steps[selectLast ? v.steps.length - 1 : 0] || {}).key || null;
@@ -373,19 +677,32 @@ function move(d) {
   S.sel = v.steps[j] && v.steps[j].key; renderAll();
 }
 
-async function loadRun(path) { S.runPath = path; S.sel = null; setView(await api(`/api/run?path=${encodeURIComponent(path)}`), false); }
-async function startLive() { S.choices = {}; setView(await api("/api/live/start", { track: $("track").value, model: S.model }), true); }
+async function loadRun(path) {
+  S.runPath = path; S.sel = null;
+  const v = await api(`/api/run?path=${encodeURIComponent(path)}`);
+  const want = new URLSearchParams(location.search).get("step");
+  const hit = want && v.steps.find((s) => s.id === want);
+  if (hit) S.sel = hit.key;
+  setView(v, false);
+}
+async function startLive() { S.choices = {}; S.rejMsg = ""; setView(await api("/api/live/start", { track: $("track").value, model: S.model }), true); }
 
 async function setMode(mode) {
   S.mode = mode; S.view = null; S.sel = null;
   S.meta = await api("/api/meta");
-  if (mode === "record") { S.runPath = S.runPath || (S.meta.runs.find((r) => r.tracks.includes("demo")) || S.meta.runs[0] || {}).path; if (S.runPath) return loadRun(S.runPath); }
-  else if (S.meta.live) { return setView(await api("/api/live/view"), true); }
+  if (mode === "record") {
+    const q = new URLSearchParams(location.search).get("run");
+    S.runPath = S.runPath || (q && S.meta.runs.find((r) => r.path === q) || S.meta.runs.find((r) => r.path.endsWith("demo_haiku_x2/run2"))
+      || S.meta.runs.find((r) => r.tracks.includes("demo")) || S.meta.runs[0] || {}).path;
+    if (S.runPath) return loadRun(S.runPath);
+  } else if (S.meta.live) { return setView(await api("/api/live/view"), true); }
   renderAll();
 }
 
-$("mode").querySelectorAll("button").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
-$("level").querySelectorAll("button").forEach((b) => b.onclick = async () => setView(await api("/api/live/profile", { notify_level: b.dataset.level }), false));
+$("mode").querySelectorAll("button").forEach((b) => b.onclick = () => { if (b.dataset.mode !== S.mode) setMode(b.dataset.mode); });
+$("devbtn").onclick = () => { S.dev = !S.dev; renderHeader(); };
+$("prev").onclick = () => move(-1);
+$("next").onclick = () => move(1);
 $("rx-send").onclick = async () => { const t = $("rx-text").value; setView(await api("/api/live/prescription", { text: t, at: $("clock").value || null }), true); $("rx-text").value = ""; };
 $("taken").onclick = async () => setView(await api("/api/live/taken", { at: $("clock").value || null }), true);
 $("clock").onchange = async () => setView(await api("/api/live/clock", { at: $("clock").value }), false);
