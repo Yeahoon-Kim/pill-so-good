@@ -8,7 +8,7 @@
 |---|---|---|---|
 | `drugs` | 42,694 | 허가 의약품 전체: 품목코드, 이름, ATC 코드, 허가 상태 | 식약처 의약품 제품 허가정보 (공공데이터포털 `MFDS_DRUG`) |
 | `drug_ingredients` | 94,281 | 의약품별 성분 | 같음 |
-| `cautions` | 525 | 영양제 성분 × 약 계열 주의(큐레이션 327행 중 해당분 + 데모 제품 라벨의 공식 주의 문구) | NIH ODS 성분 설명서, 식약처 건강기능식품 의약품 병용 섭취정보(`MFDS_HID_DRUG`), 제품 신고 라벨(`MFDS_I0030`) 등. 행마다 `source` |
+| `cautions` | 616 | 영양제 성분 × 약 계열 주의(큐레이션 327행 중 해당분 + 데모 제품 라벨의 공식 주의 문구) | NIH ODS 성분 설명서, 식약처 건강기능식품 의약품 병용 섭취정보(`MFDS_HID_DRUG`), 제품 신고 라벨(`MFDS_I0030`), 의약품 허가 사용상의 주의사항(`MFDS_DRUG_LABEL`) 등. 행마다 `source` |
 | `timing_rules` | 21 | 복용 간격·식사와 함께 규칙(예: 철분–레보티록신 4시간, 철분–시프로플록사신 6시간) | NIH ODS, MedlinePlus |
 | `upper_limits` / `intake_reference` | 77 / 672 | 상한 섭취량, 권장·충분섭취량 | 2025 한국인 영양소 섭취기준(`KDRI2025`) |
 | `unit_conversions` | 13 | IU·RAE·DFE 등 단위 환산 | KDRI 각주, NIH ODS |

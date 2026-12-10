@@ -1,0 +1,53 @@
+{
+ "mode": "replay",
+ "model": "anthropic:claude-haiku-5-5",
+ "fixture": "fixtures/scenario_step1.json",
+ "persona": {
+  "note": "모의 페르소나 A. 실제 개인정보 없음.",
+  "age": 55,
+  "sex": "F",
+  "life": {
+   "wake": "06:30",
+   "breakfast": "07:00",
+   "lunch": "12:00",
+   "dinner": "19:00",
+   "bed": "23:00"
+  },
+  "notify_level": "include_info",
+  "supplements": [
+   {
+    "slot": "종합비타민",
+    "report_no": "200700170351428"
+   },
+   {
+    "slot": "오메가3",
+    "report_no": "200600200081475"
+   },
+   {
+    "slot": "칼슘+비타민 D",
+    "report_no": "200400200061000"
+   },
+   {
+    "slot": "철분",
+    "report_no": "20172880193513"
+   }
+  ],
+  "schedule_note": "처방 전 습관: 아침 식후에 네 개를 한 번에 먹는다.",
+  "schedule": {
+   "200700170351428": [
+    "07:30"
+   ],
+   "200600200081475": [
+    "07:30"
+   ],
+   "200400200061000": [
+    "07:30"
+   ],
+   "20172880193513": [
+    "07:30"
+   ]
+  }
+ },
+ "run": 1,
+ "started": "2026-12-10T18:17:39"
+}
