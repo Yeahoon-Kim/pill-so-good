@@ -11,6 +11,7 @@
 | demo/L04 | 2/2 |
 | demo/L05 | 2/2 |
 | demo/T1 | 2/2 |
+| demo/T05 | 2/2 |
 | demo/D06-0630 | 2/2 |
 | demo/D06-1230 | 2/2 |
 | demo/L07 | 2/2 |
@@ -37,6 +38,7 @@
 | demo/L17 | 2/2 |
 | demo/C1 | 2/2 |
 | demo/C1-ok | 2/2 |
+| demo/C17 | 2/2 |
 | demo/L18 | 2/2 |
 | demo/D18-0730 | 2/2 |
 | demo/L19 | 2/2 |
@@ -58,4 +60,4 @@
 | demo/L29 | 2/2 |
 | demo/L2 | 2/2 |
 | demo/L30 | 2/2 |
-모델 anthropic:claude-haiku-5-5, 2회. 토큰 in 501,772 / out 27,091, 추정 비용 $0.0637 (Haiku 5.5 단가 기준)
+모델 anthropic:claude-haiku-5-5, 2회. 토큰 in 495,066 / out 27,539, 추정 비용 $0.0633 (Haiku 5.5 단가 기준)

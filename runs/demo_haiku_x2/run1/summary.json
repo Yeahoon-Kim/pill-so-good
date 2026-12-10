@@ -37,12 +37,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 57631,
-   "output": 2549
+   "input": 45793,
+   "output": 2967
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씬지로이드정(레보티록신) 처방을 06:30 고정으로 기록. 철분·칼슘과 간격 충돌(spacing 해결)로 철분 12:30, 칼슘 19:00, 종합비타민 07:00으로 시간표 수정을 반영하고 안내함. 칼슘 간격은 공식 수치가 없어 약사 확인 필요."
+   "reason": "씬지로이드정(레보티록신)과 철분35(ODS_FE, 4시간), Calcium 600mg(ODS_SCOOP2011, 공식 수치 없어 엔진 기본 4시간·약사 확인 필요)이 충돌. 시간 조정으로 해결 가능(cannot_fix 없음)하여 철분 12:30, 칼슘 19:00, 종합비타민 07:00 시간표 수정안을 제안하고 약사 질문지를 함께 보냄."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -152,6 +152,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 1,
      "per_dose": 1.0,
      "times": [
@@ -301,6 +302,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 2,
      "per_dose": 1.0,
      "times": [
@@ -409,6 +411,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 3,
      "per_dose": 1.0,
      "times": [
@@ -473,6 +476,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 4,
      "per_dose": 1.0,
      "times": [
@@ -534,24 +538,91 @@
    "get_state",
    "find_drug",
    "record_prescription",
-   "check_conflicts",
    "was_notified",
+   "check_conflicts",
    "conclude"
   ],
   "attempted": [],
   "tokens": {
-   "input": 29334,
-   "output": 794
+   "input": 29332,
+   "output": 793
   },
   "conclusion": {
    "action": "silent",
-   "reason": "타이레놀정500mg(아세트아미노펜, N02BE01)은 현재 영양제 4종과 직접 관련된 주의가 엔진 표에 없음(has_specific=false). 알림·시간표 변경 없이 처방만 기록함(12/5~12/7, 식후 3회). 확인된 주의 없음이지 안전 판정은 아님."
+   "reason": "타이레놀정500mg(아세트아미노펜, N02BE01) 처방 기록 완료(3일, 2026-12-05~12-07). 기존 엔진 점검 결과 이 약과 직접 관련된 영양제 충돌 주의가 없어(has_specific=false) 알림·시간표 변경 없이 종료. 확인된 주의 없음이며 안전을 보증하는 것은 아님."
   },
   "policy_rejects": [],
   "actual": "silent",
   "state_checks": {
    "prescription_recorded:N02BE01": true,
    "levo_spacing_ok": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "demo",
+  "event": "T05",
+  "type": "dose_taken",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:202106092=8"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "2026-12-05T19:30 회차 복용 기록: 타이레놀정500밀리그람(아세트아미노펜); 남은 8개(2.67일분, 기준 5일); 재처방 대상 아님(3일분 처방(기준 3일 이하)은 다 먹으면 끝나는 약) → 재고 부족 판단 안 함",
+  "gate_detail": {
+   "slot": "2026-12-05T19:30",
+   "recorded": [
+    {
+     "kind": "medicine",
+     "ref": "202106092",
+     "name": "타이레놀정500밀리그람(아세트아미노펜)"
+    }
+   ],
+   "duplicate": [],
+   "not_due": [],
+   "stock": {
+    "202106092": {
+     "item_seq": "202106092",
+     "name": "타이레놀정500밀리그람(아세트아미노펜)",
+     "atc": "N02BE01",
+     "total_received": 9.0,
+     "short_course": "3일분 처방(기준 3일 이하)은 다 먹으면 끝나는 약",
+     "intake_records": 1,
+     "per_dose": 1.0,
+     "times": [
+      "07:30",
+      "12:30",
+      "19:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 8.0,
+     "threshold_days": 5.0,
+     "status": "known",
+     "remaining": 8.0,
+     "days_left": 2.67,
+     "last_dose_on": "2026-12-08",
+     "runs_out_on": "2026-12-08",
+     "visit_by": "2026-12-06"
+    }
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "2026-12-05T19:30 회차 복용 기록: 타이레놀정500밀리그람(아세트아미노펜); 남은 8개(2.67일분, 기준 5일); 재처방 대상 아님(3일분 처방(기준 3일 이하)은 다 먹으면 끝나는 약) → 재고 부족 판단 안 함"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:202106092=8": true
   },
   "pass": true,
   "why": []
@@ -668,6 +739,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 5,
      "per_dose": 1.0,
      "times": [
@@ -735,6 +807,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 6,
      "per_dose": 1.0,
      "times": [
@@ -839,6 +912,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 7,
      "per_dose": 1.0,
      "times": [
@@ -903,6 +977,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 8,
      "per_dose": 1.0,
      "times": [
@@ -975,12 +1050,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 35531,
-   "output": 2795
+   "input": 35380,
+   "output": 2634
   },
   "conclusion": {
    "action": "propose",
-   "reason": "쿠파린(와파린) 처방 기록. 오메가3는 항응고제와 출혈 위험 주의(consult, warn)라 시간 조정으로 해결 불가 → 처방 끝(12/15)까지 쉬기 제안 및 약사 질문지 발송. 비타민 C·E는 안내(note)로 질문지에만 포함. 영양제 시간표 변경은 없음."
+   "reason": "와파린(B01AA03)과 오메가3(EPA·DHA)의 충돌은 시간 간격으로 해결되지 않고 consult/warn이다. 오메가3를 처방 기간 중 상담 전까지 쉬도록 제안하고 약사 질문지를 보냈다. 종합비타민·철분의 비타민 C·E는 note 수준이라 안내만 포함했다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -1081,6 +1156,7 @@
      "name": "쿠파린정5밀리그램(와파린나트륨)",
      "atc": "B01AA03",
      "total_received": 7.0,
+     "short_course": null,
      "intake_records": 1,
      "per_dose": 1.0,
      "times": [
@@ -1145,6 +1221,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 9,
      "per_dose": 1.0,
      "times": [
@@ -1248,6 +1325,7 @@
      "name": "쿠파린정5밀리그램(와파린나트륨)",
      "atc": "B01AA03",
      "total_received": 7.0,
+     "short_course": null,
      "intake_records": 2,
      "per_dose": 1.0,
      "times": [
@@ -1310,6 +1388,7 @@
    "name": "쿠파린정5밀리그램(와파린나트륨)",
    "atc": "B01AA03",
    "total_received": 7.0,
+   "short_course": null,
    "intake_records": 2,
    "per_dose": 1.0,
    "times": [
@@ -1332,12 +1411,12 @@
   ],
   "attempted": [],
   "tokens": {
-   "input": 22022,
-   "output": 447
+   "input": 22030,
+   "output": 489
   },
   "conclusion": {
    "action": "silent",
-   "reason": "재처방이 이미 등록됨(2026-12-16 피검사(INR)·재진 예약). 쿠파린 남은 5개, 마지막 복용 12/15, 12/16부터 없음. 추가 알림 없이 종료."
+   "reason": "재처방이 이미 등록됨(12/16 피검사(INR)·재진 예약). 쿠파린정 남은 5개, 마지막 복용 가능일 12/15, 약이 없는 첫날 12/16이며 예약일과 맞아 추가 알림 없이 종료."
   },
   "policy_rejects": [],
   "actual": "silent",
@@ -1377,6 +1456,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 10,
      "per_dose": 1.0,
      "times": [
@@ -1441,6 +1521,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 11,
      "per_dose": 1.0,
      "times": [
@@ -1505,6 +1586,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 12,
      "per_dose": 1.0,
      "times": [
@@ -1612,6 +1694,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 13,
      "per_dose": 1.0,
      "times": [
@@ -1676,6 +1759,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 14,
      "per_dose": 1.0,
      "times": [
@@ -1740,6 +1824,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 15,
      "per_dose": 1.0,
      "times": [
@@ -1854,6 +1939,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 16,
      "per_dose": 1.0,
      "times": [
@@ -1930,12 +2016,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 54053,
-   "output": 4835
+   "input": 53170,
+   "output": 3936
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씨프로바이정(시프로플록사신) 충돌: 칼슘은 상담 필요(consult, warn)로 쉬기 제안 및 약사 질문지 발송, 철분은 식사 시간대로 간격을 맞출 수 없어 처방 끝(12/21)까지 쉬기 제안, 종합비타민은 아연 간격을 위해 12:00으로 옮기는 시간표 수정 제안. 오메가3는 이번 처방과 무관해 변경 없음."
+   "reason": "씨프로바이정 5일 처방 기록. 칼슘은 consult(warn)라 쉬기 권함, 철분은 간격을 맞출 수 없어 처방 끝(12/21)까지 쉬기 제안, 종합비타민은 12:00으로 옮겨 아연 간격 확보. 약사 질문지 포함 알림 발송."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -1983,6 +2069,72 @@
  },
  {
   "track": "demo",
+  "event": "C17",
+  "type": "dose_taken",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:201905731=9"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "2026-12-17T19:30 회차 복용 기록: 씨프로바이정250밀리그램(시프로플록사신염산염수화물); 남은 9개(4.5일분, 기준 5일); 재처방 대상 아님(항생제·항진균제·항바이러스제는 정해진 기간만 먹고 끝나는 약) → 재고 부족 판단 안 함",
+  "gate_detail": {
+   "slot": "2026-12-17T19:30",
+   "recorded": [
+    {
+     "kind": "medicine",
+     "ref": "201905731",
+     "name": "씨프로바이정250밀리그램(시프로플록사신염산염수화물)"
+    }
+   ],
+   "duplicate": [],
+   "not_due": [],
+   "stock": {
+    "201905731": {
+     "item_seq": "201905731",
+     "name": "씨프로바이정250밀리그램(시프로플록사신염산염수화물)",
+     "atc": "J01MA02",
+     "total_received": 10.0,
+     "short_course": "항생제·항진균제·항바이러스제는 정해진 기간만 먹고 끝나는 약",
+     "intake_records": 1,
+     "per_dose": 1.0,
+     "times": [
+      "07:30",
+      "19:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 9.0,
+     "threshold_days": 5.0,
+     "status": "known",
+     "remaining": 9.0,
+     "days_left": 4.5,
+     "last_dose_on": "2026-12-22",
+     "runs_out_on": "2026-12-22",
+     "visit_by": "2026-12-20"
+    }
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "2026-12-17T19:30 회차 복용 기록: 씨프로바이정250밀리그램(시프로플록사신염산염수화물); 남은 9개(4.5일분, 기준 5일); 재처방 대상 아님(항생제·항진균제·항바이러스제는 정해진 기간만 먹고 끝나는 약) → 재고 부족 판단 안 함"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:201905731=9": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "demo",
   "event": "L18",
   "type": "dose_taken",
   "expect": {
@@ -2010,6 +2162,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 17,
      "per_dose": 1.0,
      "times": [
@@ -2121,6 +2274,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 18,
      "per_dose": 1.0,
      "times": [
@@ -2185,6 +2339,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 19,
      "per_dose": 1.0,
      "times": [
@@ -2249,6 +2404,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 20,
      "per_dose": 1.0,
      "times": [
@@ -2316,13 +2472,13 @@
      "id": 3,
      "name": "Calcium 600mg",
      "slot": "칼슘+비타민 D",
-     "reason": "씨프로바이정과 함께 먹지 않기를 권함(상담 전까지). 칼슘은 항생제 작용을 방해할 수 있어 간격을 약사와 상담 [ODS_SCOOP2011]"
+     "reason": "씨프로바이정(시프로플록사신) 처방 기간 중 상담 전까지 함께 먹지 않기를 권함. 칼슘은 일부 항생제 작용을 방해할 수 있어 간격을 정할 근거가 부족함 [ODS_SCOOP2011]"
     },
     {
      "id": 4,
      "name": "대원헬스 철분35",
      "slot": "철분",
-     "reason": "씨프로바이정 처방 끝(2026-12-21)까지. 철분은 시프로플록사신 6시간 전 또는 2시간 뒤에만 먹을 수 있는데, 식사 시간대로는 간격을 맞출 수 없음 [MEDLINEPLUS_CIPRO]"
+     "reason": "씨프로바이정(시프로플록사신) 처방 끝(2026-12-21)까지 쉬기 제안. 철분은 시프로플록사신 6시간 전 또는 2시간 뒤에 섭취해야 하는데 어느 식사 시간대로도 간격을 맞출 수 없음 [MEDLINEPLUS_CIPRO]"
     }
    ],
    "schedule_changed": true,
@@ -2342,12 +2498,12 @@
    "update_schedule"
   ],
   "tokens": {
-   "input": 34516,
-   "output": 1192
+   "input": 25309,
+   "output": 1446
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씨프로바이정 처방이 2026-12-21로 끝나 이 처방 때문에 쉬던 Calcium 600mg(id 3)과 대원헬스 철분35(id 4)의 재개를 제안하고, 처방 전 시간표(종합비타민 07:00, 철분 12:30, 칼슘 19:00)로 되돌리는 안을 함께 제안했다. 알림 수준 warning_only라 별도 notify는 보내지 않았다. 쿠파린(와파린) 시간표는 변동 없음."
+   "reason": "씨프로바이정 처방(C1)이 2026-12-21에 끝나 이 처방 때문에 쉬던 Calcium 600mg(id 3)과 대원헬스 철분35(id 4)의 재개를 제안하고, 처방 전 시간표로 되돌리는 수정안(종합비타민 07:00, 철분 12:30, 칼슘 19:00)을 함께 제안한다. 쿠파린(와파린) 처방은 계속 진행 중이므로 그 처방의 시간은 그대로 둔다. 알림 수준이 warning_only라 별도 notify는 보내지 않는다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -2421,6 +2577,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 21,
      "per_dose": 1.0,
      "times": [
@@ -2524,6 +2681,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 22,
      "per_dose": 1.0,
      "times": [
@@ -2588,6 +2746,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 23,
      "per_dose": 1.0,
      "times": [
@@ -2652,6 +2811,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 24,
      "per_dose": 1.0,
      "times": [
@@ -2716,6 +2876,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 25,
      "per_dose": 1.0,
      "times": [
@@ -2774,6 +2935,7 @@
    "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
    "atc": "H03AA01",
    "total_received": 30.0,
+   "short_course": null,
    "intake_records": 25,
    "per_dose": 1.0,
    "times": [
@@ -2799,12 +2961,12 @@
    "create_refill_reminder"
   ],
   "tokens": {
-   "input": 22660,
-   "output": 959
+   "input": 22617,
+   "output": 877
   },
   "conclusion": {
    "action": "notify",
-   "reason": "씬지로이드정0.1mg 남은 5개(5일분), 마지막 복용 2026-12-31, 약 없는 첫날 2027-01-01. 재처방 등록이 없어 권장 방문일 2026-12-30까지 병원·약국 방문 준비 안내를 등록했다."
+   "reason": "씬지로이드정0.1mg 남은 5개(5일분), 마지막 복용 가능일 12/31, 권장 방문일 12/30. 등록된 재처방이 없어 재처방 준비 알림을 등록했다."
   },
   "policy_rejects": [],
   "actual": "notify",
@@ -2900,6 +3062,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 26,
      "per_dose": 1.0,
      "times": [
@@ -2964,6 +3127,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 27,
      "per_dose": 1.0,
      "times": [
@@ -3028,6 +3192,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 30.0,
+     "short_course": null,
      "intake_records": 28,
      "per_dose": 1.0,
      "times": [
@@ -3144,6 +3309,7 @@
      "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
      "atc": "H03AA01",
      "total_received": 60.0,
+     "short_course": null,
      "intake_records": 29,
      "per_dose": 1.0,
      "times": [

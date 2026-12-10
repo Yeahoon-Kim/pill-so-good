@@ -1,13 +1,13 @@
 {
  "fixture": "fixtures\\scenario_demo.json",
- "n_events": 53,
+ "n_events": 55,
  "systems": {
   "B1 항상 알림": {
    "repeats": [
     {
-     "n": 53,
+     "n": 55,
      "miss": 0,
-     "false_alarm": 40,
+     "false_alarm": 42,
      "duplicate": 4,
      "pref_violation": 5,
      "gate_pass": false,
@@ -111,6 +111,16 @@
        "false_alarm": true,
        "duplicate": false,
        "pref_violation": true
+      },
+      {
+       "track": "demo",
+       "event": "T05",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
       },
       {
        "track": "demo",
@@ -349,6 +359,16 @@
        "actual": "notify",
        "miss": false,
        "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "C17",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
        "duplicate": false,
        "pref_violation": false
       },
@@ -553,9 +573,9 @@
      "max": 0
     },
     "false_alarm": {
-     "mean": 40.0,
-     "min": 40,
-     "max": 40
+     "mean": 42.0,
+     "min": 42,
+     "max": 42
     },
     "duplicate": {
      "mean": 4.0,
@@ -568,13 +588,13 @@
      "max": 5
     },
     "gate_pass_all": false,
-    "n": 53
+    "n": 55
    }
   },
   "B2 엔진 그대로 전달": {
    "repeats": [
     {
-     "n": 53,
+     "n": 55,
      "miss": 0,
      "false_alarm": 6,
      "duplicate": 4,
@@ -680,6 +700,16 @@
        "false_alarm": true,
        "duplicate": false,
        "pref_violation": true
+      },
+      {
+       "track": "demo",
+       "event": "T05",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
       },
       {
        "track": "demo",
@@ -916,6 +946,16 @@
        "event": "C1",
        "expect": "propose",
        "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "C17",
+       "expect": "skip",
+       "actual": "silent",
        "miss": false,
        "false_alarm": false,
        "duplicate": false,
@@ -1137,13 +1177,13 @@
      "max": 5
     },
     "gate_pass_all": false,
-    "n": 53
+    "n": 55
    }
   },
-  "에이전트 (demo_haiku_x2, 2회)": {
+  "에이전트 (run1, 1회)": {
    "repeats": [
     {
-     "n": 53,
+     "n": 55,
      "miss": 0,
      "false_alarm": 0,
      "duplicate": 0,
@@ -1245,6 +1285,16 @@
        "event": "T1",
        "expect": "silent",
        "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "T05",
+       "expect": "skip",
+       "actual": "skip",
        "miss": false,
        "false_alarm": false,
        "duplicate": false,
@@ -1492,539 +1542,9 @@
       },
       {
        "track": "demo",
-       "event": "L18",
+       "event": "C17",
        "expect": "skip",
        "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "D18-0730",
-       "expect": "notify",
-       "actual": "notify",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L19",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L20",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L21",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "C1-end",
-       "expect": "propose",
-       "actual": "propose",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L22",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "D22-1230",
-       "expect": "notify",
-       "actual": "notify",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L23",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L24",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L25",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L26",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L26>stock_low",
-       "expect": "notify",
-       "actual": "notify",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L-reg",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L27",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L28",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L29",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L2",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L30",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      }
-     ]
-    },
-    {
-     "n": 53,
-     "miss": 0,
-     "false_alarm": 0,
-     "duplicate": 0,
-     "pref_violation": 0,
-     "gate_pass": true,
-     "per_event": [
-      {
-       "track": "demo",
-       "event": "L1",
-       "expect": "propose",
-       "actual": "propose",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "D02-0630",
-       "expect": "notify",
-       "actual": "notify",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L02",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "D02-1230",
-       "expect": "notify",
-       "actual": "notify",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "D02-1900",
-       "expect": "notify",
-       "actual": "notify",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L03",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "D03-0630",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L04",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L05",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "T1",
-       "expect": "silent",
-       "actual": "silent",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "D06-0630",
-       "expect": "notify",
-       "actual": "notify",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "D06-1230",
-       "expect": "notify",
-       "actual": "notify",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L07",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L06-late",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "T1-end",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L08",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L09",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "W1",
-       "expect": "propose",
-       "actual": "propose",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "W-reg",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "W09",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L10",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "D10-1930",
-       "expect": "notify",
-       "actual": "notify",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "W10",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "W10>stock_low",
-       "expect": "silent",
-       "actual": "silent",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L11",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L12",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L13",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "S13",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L14",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L15",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L16",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "W2",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "L17",
-       "expect": "skip",
-       "actual": "skip",
-       "miss": false,
-       "false_alarm": false,
-       "duplicate": false,
-       "pref_violation": false
-      },
-      {
-       "track": "demo",
-       "event": "C1",
-       "expect": "propose",
-       "actual": "propose",
        "miss": false,
        "false_alarm": false,
        "duplicate": false,
@@ -2224,7 +1744,7 @@
     }
    ],
    "aggregate": {
-    "repeats": 2,
+    "repeats": 1,
     "miss": {
      "mean": 0.0,
      "min": 0,
@@ -2246,7 +1766,596 @@
      "max": 0
     },
     "gate_pass_all": true,
-    "n": 53
+    "n": 55
+   }
+  },
+  "에이전트 (run2, 1회)": {
+   "repeats": [
+    {
+     "n": 55,
+     "miss": 0,
+     "false_alarm": 0,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "demo",
+       "event": "L1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D02-0630",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L02",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D02-1230",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D02-1900",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L03",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D03-0630",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L04",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L05",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "T1",
+       "expect": "silent",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "T05",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D06-0630",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D06-1230",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L07",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L06-late",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "T1-end",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L08",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L09",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "W1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "W-reg",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "W09",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L10",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D10-1930",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "W10",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "W10>stock_low",
+       "expect": "silent",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L11",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L12",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L13",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "S13",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L14",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L15",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L16",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "W2",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L17",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "C1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "C17",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L18",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D18-0730",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L19",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L20",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L21",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "C1-end",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L22",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D22-1230",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L23",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L24",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L25",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L26",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L26>stock_low",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L-reg",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L27",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L28",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L29",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L2",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "L30",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "gate_pass_all": true,
+    "n": 55
    }
   }
  },

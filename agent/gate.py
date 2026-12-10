@@ -194,6 +194,9 @@ def _dose_taken(event: dict, store: StateStore) -> GateResult:
             continue
         parts.append(f"남은 {st['remaining']:g}개({st['days_left']:g}일분, 기준 {threshold:g}일)")
         key = f"stock_low|{r['ref']}|{st['total_received']:g}"
+        if st.get("short_course"):
+            parts.append(f"재처방 대상 아님({st['short_course']}) → 재고 부족 판단 안 함")
+            continue
         if st["days_left"] <= threshold:
             if store.has_key(key):
                 parts.append("재고 부족 알림은 이번 처방분에 이미 처리함 → 다시 안 함")
