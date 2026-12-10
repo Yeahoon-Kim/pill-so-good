@@ -362,7 +362,9 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
     fns = [find_drug, get_state, check_conflicts, timing_rules, was_notified, draft_schedule, record_prescription,
            stock_status, draft_restore, conclude, update_schedule, pause_supplement, resume_supplement, notify,
            create_refill_reminder]
-    return [StructuredTool.from_function(_serial(ctx, f)) for f in fns]
+    # conclude ends the run (return_direct): the user never reads a closing summary, and skipping it saves a
+    # model call (~4 s) on every agent event, including the resume after an approval.
+    return [StructuredTool.from_function(_serial(ctx, f), return_direct=f is conclude) for f in fns]
 
 
 def _serial(ctx: Context, fn):
