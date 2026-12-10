@@ -2,11 +2,13 @@
 switch, recorded-run view, and the HTTP layer."""
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
 
 import pytest
 
+from agent.web import views
 from agent.web.server import App, ApiError, run_view, serve
 
 
@@ -130,3 +132,113 @@ def test_http_layer(tmp_path):
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+# --- live progress while the agent works; what '먹었어' recorded ----------------------------------------------------
+
+def test_progress_endpoint_lifecycle_over_http(tmp_path):
+    """The page polls /api/live/progress while the blocking POST runs: steps come from the agent's tool calls, in
+    plain words, and the progress GET is answered even though the POST holds the app lock."""
+    httpd = serve("127.0.0.1", 0, "stub", out_root=tmp_path)
+    app = httpd.RequestHandlerClass.app_
+    app.progress.delay = 0.4                                    # the stub answers instantly: slow each model call
+    port = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{port}"
+
+    def call(path, body=None):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(base + path, data=data, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read())
+
+    try:
+        assert call("/api/live/progress")["active"] is False
+        call("/api/live/start", {"track": "main"})
+        done = {}
+        t = threading.Thread(target=lambda: done.update(v=call("/api/live/next", {})))
+        t.start()
+        seen = []
+        while t.is_alive():
+            p = call("/api/live/progress")
+            if p["active"]:
+                seen.append(p)
+            time.sleep(0.1)
+        t.join()
+        assert seen and seen[0]["what"] == "다음 이벤트"
+        mid = [p for p in seen if p["steps"]]
+        assert mid, "steps show up while the POST is still running"
+        assert mid[0]["steps"][0]["label"] == views.step_label(mid[0]["steps"][0]["tool"])
+        assert any(p["thinking"] for p in seen) and seen[-1]["elapsed"] > 0
+        final = call("/api/live/progress")
+        assert final["active"] is False and final["steps"] and all(s["done"] for s in final["steps"])
+        assert done["v"]["pending"]["event"] == "S1"            # the POST's own answer is unchanged
+        step = done["v"]["steps"][-1]
+        assert [s["label"] for s in final["steps"]] == step["plain_steps"]
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_step_labels_have_fallback():
+    assert views.step_label("review_prescription").startswith("처방")
+    for name in ("review_stock", "review_end", "get_context"):
+        assert "(" not in views.step_label(name)                # named in the map
+    assert views.step_label("review_somethingnew") == "점검 (somethingnew)"
+    assert views.step_label("zzz") == "확인 작업 (zzz)"
+    assert views.plain_steps(["pause_supplement", "pause_supplement", "notify"]) == ["영양제 쉬기 제안 작성", "알림 문구 작성"]
+
+
+def test_reminder_items_taken_one_by_one_and_undone(app):
+    v = app.post("/api/live/start", {"track": "demo"})
+    v = app.post("/api/live/next", {})                           # L1 prescription → proposal
+    v = app.post("/api/live/decide", {"decisions": {a["tool"]: "approve" for a in v["pending"]["actions"]}})
+    v = app.post("/api/live/next", {})                           # D02-0630 reminder
+    due = v["steps"][-1]
+    assert due["type"] == "dose_due" and due["mark"] == "행동" and due["intake"] == {}
+    slot, item = due["gate"]["detail"]["slot"], due["gate"]["detail"]["reminded"][0]
+    opts = v["taken_options"]
+    assert opts["slot"] == slot and item["ref"] in {i["ref"] for i in opts["items"]}
+
+    v = app.post("/api/live/taken", {"slot": slot, "items": [item["ref"]]})   # the button under the reminder
+    taken = v["steps"][-1]
+    assert taken["type"] == "dose_taken" and [i["ref"] for i in taken["taken_items"]] == [item["ref"]]
+    due = next(s for s in v["steps"] if s["key"] == due["key"])
+    assert set(due["intake"]) == {item["ref"]} and due["intake"][item["ref"]]["event_id"] == taken["id"]
+    assert next(i for i in v["taken_options"]["items"] if i["ref"] == item["ref"])["taken_at"]
+    with pytest.raises(ApiError):
+        app.post("/api/live/taken", {"slot": slot, "items": []})           # a checklist with nothing ticked
+
+    v = app.post("/api/live/untake", {"slot": slot, "items": [item["ref"]]})  # 취소 under the reminder
+    due = next(s for s in v["steps"] if s["key"] == due["key"])
+    assert due["intake"] == {} and v["steps"][-1]["mark"] == "되돌림"
+
+
+def test_record_view_names_what_was_taken_and_reminders_marked():
+    v = run_view("runs/demo_haiku_x2/run2")
+    taken = [s for s in v["steps"] if s["type"] == "dose_taken" and s["gate"]["detail"].get("recorded")]
+    assert taken and all(s["taken_items"] and all(i["name"] for i in s["taken_items"]) for s in taken)
+    assert all(i["ref"] for s in taken for i in s["taken_items"])  # from the gate's record, not the typed words
+    marked = [s for s in v["steps"] if s["type"] == "dose_due" and s.get("intake")]
+    assert marked, "a reminder whose item was later recorded as taken"
+    s = marked[0]
+    assert set(s["intake"]) <= {r["ref"] for r in s["gate"]["detail"]["reminded"]}
+
+
+def test_evidence_from_bundled_review_results():
+    rx = {"status": "recorded", "drug": {"name": "씬지로이드정0.1밀리그램"},
+          "conflicts": {"has_specific": True, "summary": [], "note": "",
+                        "items": [{"level": "warn", "ingredient": "철", "title": "철 → 갑상선호르몬", "text": "4시간 띄우기",
+                                   "advice": "간격", "source": "ODS_FE", "source_title": "Iron Fact Sheet"}]}}
+    ev = {"event_type": "stock_low", "stock": {"status": "known", "remaining": 5, "days_left": 5, "last_dose_on": "2026-12-31",
+                                               "visit_by": "2026-12-30", "refills_registered": []}}
+    st = {"tools": [{"name": "review_prescription", "args": {}, "result": json.dumps(rx, ensure_ascii=False)},
+                    {"name": "review_event", "args": {}, "result": json.dumps(ev, ensure_ascii=False)}], "gate": None}
+    out = views.evidence(st)
+    assert out[0]["kind"] == "engine" and out[0]["sources"] == [{"id": "ODS_FE", "title": "Iron Fact Sheet", "publisher": ""}]
+    assert out[1]["kind"] == "stock" and "5개" in out[1]["title"]
+    cut = json.dumps(rx, ensure_ascii=False)[:-5]                    # cut in an old trace: still read
+    old = views.evidence({"tools": [{"name": "review_prescription", "result": cut}], "gate": None})
+    assert old and old[0]["title"] == "철 → 갑상선호르몬" and old[0]["sources"][0]["id"] == "ODS_FE"
+    clean = {"status": "recorded", "drug": {"name": "타이레놀"}, "conflicts": {"items": [], "note": "없음"}}
+    assert views.evidence({"tools": [{"name": "review_prescription", "result": json.dumps(clean)}], "gate": None})[0]["level"] == "none"

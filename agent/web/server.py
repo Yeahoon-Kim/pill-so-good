@@ -11,12 +11,16 @@ import json
 import os
 import sqlite3
 import threading
+import time
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from langchain_core.callbacks import BaseCallbackHandler
+
+from .. import gate
 from ..graph import load_model, model_label
 from ..run import ROOT, Session
 from ..state import StateStore, Trace
@@ -32,8 +36,77 @@ INDEX = Path(__file__).with_name("index.html")
 RUNS = ROOT / "runs"
 
 
+PROGRESS_WHAT = {"/api/live/next": "다음 이벤트", "/api/live/decide": "승인·거절 반영",
+                 "/api/live/prescription": "처방 문자", "/api/live/taken": "먹었어"}
 CORRECTIONS = {"/api/live/untake": "dose_untaken", "/api/live/stock": "stock_set", "/api/live/revert": "revert",
                "/api/live/cancel": "prescription_cancel", "/api/live/supplement": "supplement_set"}
+
+
+class Progress(BaseCallbackHandler):
+    """What the agent is doing right now, from LangChain callbacks during agent.invoke (the trace only gets the tool
+    calls after invoke returns). Read by GET /api/live/progress while the POST that started the work is still running.
+
+    `delay` (seconds, AGENT_WEB_DELAY_MS) slows every model call: only for checking the progress bubble with the
+    instant stub model. Default 0."""
+
+    def __init__(self, delay: float = 0.0):
+        self.delay = delay
+        self.lock = threading.Lock()
+        self.state: dict = {"active": False, "run": 0}
+
+    def begin(self, what: str) -> None:
+        with self.lock:
+            self.state = {"active": True, "run": self.state["run"] + 1, "what": what, "started": time.time(),
+                          "steps": [], "thinking": False, "model_calls": 0, "ended": None}
+
+    def end(self) -> None:
+        with self.lock:
+            self.state.update(active=False, thinking=False, ended=time.time())
+            for st in self.state.get("steps", []):
+                st["done"] = True
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            out = copy.deepcopy(self.state)
+        if out.get("started"):
+            out["elapsed"] = round((out.get("ended") or time.time()) - out.pop("started"), 1)
+            out.pop("ended", None)
+        return out
+
+    # --- callbacks (agent thread) ---
+    def on_chat_model_start(self, serialized, messages, **kw) -> None:
+        with self.lock:
+            if self.state["active"]:
+                self.state["thinking"] = True
+                self.state["model_calls"] += 1
+        if self.delay:
+            time.sleep(self.delay)
+
+    def on_llm_end(self, response, **kw) -> None:
+        names = []
+        for gens in response.generations:
+            for g in gens:
+                msg = getattr(g, "message", None)
+                names += [tc["name"] for tc in (getattr(msg, "tool_calls", None) or [])]
+        with self.lock:
+            if not self.state["active"]:
+                return
+            self.state["thinking"] = False
+            for st in self.state["steps"]:
+                st["done"] = True
+            for n in names:
+                lab = views.step_label(n)
+                if self.state["steps"] and self.state["steps"][-1]["label"] == lab:
+                    continue
+                self.state["steps"].append({"tool": n, "label": lab, "done": False})
+
+    def on_tool_end(self, output, **kw) -> None:
+        name = kw.get("name")
+        with self.lock:
+            for st in self.state.get("steps", []):
+                if not st["done"] and (name is None or st["tool"] == name):
+                    st["done"] = True
+                    break
 
 
 class ApiError(Exception):
@@ -82,6 +155,12 @@ def render(records: list[dict], stores: dict[str, StateStore | None], snapshots:
         tok = (st["final"] or {}).get("tokens") or {"input": 0, "output": 0}
         st["tokens"], st["cost"] = tok, views.cost(tok)
         st["expect"] = ((st["event"] or {}).get("expect") or {}).get("action")
+        st["plain_steps"] = views.plain_steps([t["name"] for t in st["tools"]])
+        if st["type"] == "dose_taken":       # what was taken: what the gate recorded (old runs have no items)
+            d = (st["gate"] or {}).get("detail") or {}
+            got = [{"ref": r["ref"], "name": r["name"]} for r in d.get("recorded", []) + d.get("duplicate", [])]
+            st["taken_items"] = got or [{"ref": None, "name": i} for i in (st["event"] or {}).get("items", [])]
+    views.reminder_intakes(steps, stores)
     states = views.step_states(steps, snapshots)
     final_only = False
     for st in steps:          # no per-step snapshot (CLI replay): the track's state at the end of the run
@@ -99,7 +178,7 @@ def render(records: list[dict], stores: dict[str, StateStore | None], snapshots:
 # --- live mode --------------------------------------------------------------------------------------------------
 
 class Live:
-    def __init__(self, track_id: str, model, label: str, out_dir: Path):
+    def __init__(self, track_id: str, model, label: str, out_dir: Path, progress: Progress | None = None):
         info = tracks().get(track_id)
         if not info:
             raise ApiError(HTTPStatus.NOT_FOUND, f"트랙 {track_id} 없음")
@@ -110,6 +189,8 @@ class Live:
         (self.out / "web_states.jsonl").unlink(missing_ok=True)
         self.trace = Trace(self.out / "trace.jsonl")
         self.session = Session(info["track"], info["persona"], model, self.out, self.trace)
+        if progress is not None:
+            self.session.callbacks.append(progress)
         # The fixture's user_decision events are the simulated user's answers: here a person answers instead.
         self.events = [e for e in info["track"]["events"] if e["type"] != "user_decision"]
         self.i, self.n_user, self.n_dec = 0, 0, 0
@@ -159,10 +240,24 @@ class Live:
             raise ApiError(HTTPStatus.BAD_REQUEST, "처방 문자를 입력해 주세요.")
         self._handle({"id": self._uid(), "type": "prescription_added", "at": (at or self.clock)[:16], "text": text.strip()})
 
-    def taken(self, at: str | None, items: list[str] | None) -> None:
+    def taken(self, at: str | None, items: list[str] | None, slot: str | None = None) -> None:
+        """'먹었어': items = refs or names (empty = everything due at the slot); slot = that dose time (the reminder's,
+        or the checklist's nearest slot). Without a slot the gate picks the nearest one."""
         self._need_no_pending()
-        self._handle({"id": self._uid(), "type": "dose_taken", "at": (at or self.clock)[:16],
-                      "items": [i for i in (items or []) if i.strip()]})
+        items = [i for i in (items or []) if str(i).strip()]
+        event = {"id": self._uid(), "type": "dose_taken", "at": (at or self.clock)[:16], "items": items}
+        if slot:
+            event["slot"] = slot[:16]
+        if slot and not items:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "먹은 항목을 하나 이상 골라 주세요.")
+        self._handle(event)
+
+    def taken_options(self) -> dict | None:
+        """For the bottom '먹었어' checklist: the nearest dose slot to the clock and what is due then."""
+        if not self.clock:
+            return None
+        slot = gate.nearest_slot(self.store, self.clock)
+        return {"slot": slot, "items": gate.due_at(self.store, slot)} if slot else {"slot": None, "items": []}
 
     # --- the person's own corrections (rule gate, no approval): see gate.UNDO ----------------------------------------
     def correct(self, type_: str, fields: dict) -> None:
@@ -217,6 +312,7 @@ class Live:
                 "next_event": nxt and {"id": nxt["id"], "type": views.TYPE_LABEL.get(nxt["type"], nxt["type"]),
                                        "at": (nxt.get("at") or "")[:16]},
                 "remaining": len(self.events) - self.i, "current_state": views.state_view(self.store, self.clock),
+                "taken_options": self.taken_options(),
                 "notify_level": self.store.profile().get("notify_level"), **data}
 
 
@@ -280,6 +376,7 @@ class App:
         self.models: dict[str, object] = {}
         self.live: Live | None = None
         self.lock = threading.Lock()
+        self.progress = Progress(float(os.getenv("AGENT_WEB_DELAY_MS") or 0) / 1000)
 
     def model(self, name: str | None):
         name = name or self.default_model
@@ -303,11 +400,19 @@ class App:
             model = self.model(body.get("model") or None)
             track = body.get("track") or DEFAULT_TRACK
             out = self.out_root / f"web_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{track}"
-            self.live = Live(track, model, model_label(model), out)
+            self.live = Live(track, model, model_label(model), out, self.progress)
             return self.live.view()
         if self.live is None:
             raise ApiError(HTTPStatus.CONFLICT, "실시간 세션이 없습니다. 트랙을 골라 시작해 주세요.")
         live = self.live
+        self.progress.begin(PROGRESS_WHAT.get(path, path.rsplit("/", 1)[-1]))
+        try:
+            self._live_post(live, path, body)
+        finally:
+            self.progress.end()
+        return live.view()
+
+    def _live_post(self, live: Live, path: str, body: dict) -> None:
         if path == "/api/live/next":
             live.next()
         elif path == "/api/live/decide":
@@ -315,7 +420,7 @@ class App:
         elif path == "/api/live/prescription":
             live.prescription(body.get("text", ""), body.get("at"))
         elif path == "/api/live/taken":
-            live.taken(body.get("at"), body.get("items"))
+            live.taken(body.get("at"), body.get("items"), body.get("slot"))
         elif path in CORRECTIONS:
             live.correct(CORRECTIONS[path], body)
         elif path == "/api/live/clock":
@@ -324,11 +429,12 @@ class App:
             live.set_level(body.get("notify_level", ""))
         else:
             raise ApiError(HTTPStatus.NOT_FOUND, path)
-        return live.view()
 
     def get(self, path: str, query: dict) -> dict:
         if path == "/api/meta":
             return self.meta()
+        if path == "/api/live/progress":
+            return self.progress.snapshot()
         if path == "/api/live/view":
             if self.live is None:
                 raise ApiError(HTTPStatus.CONFLICT, "실시간 세션이 없습니다.")
@@ -340,6 +446,7 @@ class App:
 
 def make_handler(app: App):
     class Handler(BaseHTTPRequestHandler):
+        app_ = app        # tests reach the App through the server's handler class
         def log_message(self, fmt, *args):     # quiet: one line per request without bodies
             print(f"[web] {self.command} {self.path.split('?')[0]} {args[1] if len(args) > 1 else ''}")
 
@@ -368,6 +475,8 @@ def make_handler(app: App):
             url = urlparse(self.path)
             if url.path in ("/", "/index.html"):
                 self._send(HTTPStatus.OK, INDEX.read_bytes(), "text/html; charset=utf-8")
+            elif url.path == "/api/live/progress":       # answered while a POST holds the lock
+                self._json(HTTPStatus.OK, app.progress.snapshot())
             elif url.path.startswith("/api/"):
                 self._run(lambda: app.get(url.path, parse_qs(url.query)))
             else:

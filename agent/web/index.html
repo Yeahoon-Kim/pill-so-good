@@ -212,9 +212,35 @@
   .fixer input[type=time] { width: 124px; }
   td.ed { white-space: nowrap; text-align: right; width: 1%; }
   .conf li::before { content: "·"; color: var(--ask); }
-  #busy { position: fixed; inset: 0; background: rgba(244,243,239,.6); display: none; align-items: center;
-          justify-content: center; font-size: 17px; font-weight: 700; z-index: 10; }
-  #busy.show { display: flex; }
+  /* clicks are blocked while the server works; what it is doing shows in the feed (.work), not over the page */
+  #busy { position: fixed; inset: 0; background: transparent; display: none; z-index: 10; cursor: progress; }
+  #busy.show { display: block; }
+  .work { align-self: flex-start; max-width: 92%; background: var(--panel); border: 1px dashed var(--accent); border-radius: 14px;
+          padding: 8px 12px 9px; font-size: 14px; margin: 6px 0 2px; }
+  .work-h { font-weight: 700; color: var(--accent); font-size: 13.5px; display: flex; gap: 8px; align-items: center; }
+  .work-h .el { margin-left: auto; font-weight: 600; color: var(--sub); font-variant-numeric: tabular-nums; }
+  .spin { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--accent-bg); border-top-color: var(--accent);
+          display: inline-block; animation: spin .8s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .wsteps { list-style: none; margin: 5px 0 0; padding: 0; }
+  .wsteps li { display: flex; gap: 7px; align-items: center; padding: 1px 0; color: var(--sub); }
+  .wsteps li.done::before { content: "✓"; color: var(--ok); font-weight: 700; width: 11px; text-align: center; }
+  .wsteps li.run { color: var(--ink); font-weight: 600; }
+  /* dose reminder: one 먹었어 per item */
+  .ritems { align-self: flex-start; max-width: 92%; display: flex; flex-direction: column; gap: 3px; margin: -1px 0 0 8px; }
+  .ritem { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
+  .ritem .rn { color: var(--sub); }
+  .ritem button { font-size: 13px; padding: 1px 11px; border-radius: 14px; }
+  .ritem button.take { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .ritem .got { color: var(--ok); font-weight: 600; font-size: 13px; }
+  .psteps { margin: 2px 0 0; padding-left: 22px; font-size: 14px; color: var(--sub); }
+  .psteps li { padding: 1px 0; }
+  #taken-pick { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fbfbf9; font-size: 14px; }
+  #taken-pick .ph { font-size: 13px; color: var(--sub); margin-bottom: 4px; }
+  #taken-pick label { display: flex; gap: 7px; align-items: center; padding: 2px 0; }
+  #taken-pick label.off { color: var(--faint); }
+  #taken-pick .row { margin-top: 5px; }
 
   @media (max-width: 1000px) {
     main { grid-template-columns: 1fr; overflow-y: auto; padding: 12px; gap: 12px; }
@@ -253,15 +279,16 @@
       <textarea id="rx-text" placeholder="처방 문자 붙여넣기 (예: 씬지로이드정0.1mg 1정 1일 1회 아침 식전 30일분)"></textarea>
       <div class="row"><button id="rx-send">처방 문자 입력</button><button id="taken">먹었어</button>
         <span class="lbl">시각</span><input type="datetime-local" id="clock"></div>
+      <div id="taken-pick" hidden></div>
     </div>
   </section>
   <section id="right" aria-label="비서의 판단"></section>
 </main>
-<div id="busy">비서가 판단하는 중…</div>
+<div id="busy"></div>
 <script>
 "use strict";
 const S = { mode: "record", meta: null, view: null, sel: null, runPath: null, choices: {}, model: "", dev: false,
-            devStep: false, rejMsg: "", lastSel: null, slot: {}, fixStock: null, editSup: null };
+            devStep: false, rejMsg: "", lastSel: null, slot: {}, fixStock: null, editSup: null, pick: null };
 const UNDO_TYPES = ["dose_untaken", "stock_set", "revert", "supplement_set", "prescription_cancel"];
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -286,8 +313,9 @@ const money = (c, tok) => (tok && (tok.input || tok.output)) ? `$${c.toFixed(4)}
 
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-  const busy = body !== undefined && /next|decide|prescription|taken|start|untake|stock|revert|cancel|supplement/.test(path);
-  if (busy) $("busy").classList.add("show");
+  const busy = body !== undefined && path.startsWith("/api/live/");
+  let stop = () => {};
+  if (busy) { $("busy").classList.add("show"); if (!/start$/.test(path)) stop = watchProgress(path); }
   try {
     const r = await fetch(path, opt);
     const data = await r.json();
@@ -295,7 +323,34 @@ async function api(path, body) {
     $("err").textContent = "";
     return data;
   } catch (e) { $("err").textContent = e.message; throw e; }
-  finally { $("busy").classList.remove("show"); }
+  finally { stop(); $("busy").classList.remove("show"); }
+}
+
+// ---------- live progress: what the assistant is doing while the POST runs ----------
+// Nothing shows for the first 350 ms, so rule-gate events (instant) never flicker.
+function watchProgress(path) {
+  const t0 = Date.now(), nx = S.view && S.view.next_event;
+  const opening = /prescription/.test(path) || (/next/.test(path) && nx && nx.type === "새 처방") ? "처방 문자 읽는 중"
+    : /decide/.test(path) ? "승인한 내용 반영 중" : "상황 읽는 중";
+  let el = null, timer = null, last = null, alive = true;
+  const draw = () => {
+    if (!alive) return;
+    if (!el) { el = document.createElement("div"); el.className = "work"; el.setAttribute("role", "status"); $("feed").appendChild(el); }
+    const p = last && last.active ? last : { steps: [], thinking: true };
+    const steps = p.steps || [], running = steps.find((x) => !x.done);
+    const now = !steps.length ? opening : running ? "" : p.thinking ? "결과 보고 다음 할 일 판단 중" : "";
+    const li = steps.map((x) => `<li class="${x.done ? "done" : "run"}">${x.done ? "" : `<span class="spin"></span>`}${esc(x.label)}</li>`).join("")
+      + (now ? `<li class="run"><span class="spin"></span>${esc(now)}…</li>` : "");
+    el.innerHTML = `<div class="work-h">비서가 일하는 중<span class="el">${Math.floor((Date.now() - t0) / 1000)}초</span></div><ol class="wsteps">${li}</ol>`;
+    el.scrollIntoView({ block: "nearest" });
+  };
+  const poll = async () => {
+    try { last = await (await fetch("/api/live/progress")).json(); } catch (e) { /* keep the last picture */ }
+    draw();
+    if (alive) timer = setTimeout(poll, 300);
+  };
+  timer = setTimeout(poll, 350);
+  return () => { alive = false; clearTimeout(timer); if (el) el.remove(); };
 }
 
 // ---------- what each step means for the person ----------
@@ -413,7 +468,10 @@ function targetLabel(id) {
 function undoText(st) {
   const ev = st.event || {}, u = st.undo || {};
   switch (st.type) {
-    case "dose_untaken": return `먹었어 취소${(ev.items || []).length ? ` (${ev.items.join(", ")})` : ""}${ev.slot ? ` · ${md(day(ev.slot))} ${hm(ev.slot)} 회차` : ""}`;
+    case "dose_untaken": {      // names from what the gate removed (items may be refs)
+      const gone = [...new Set((u.changes || []).filter((c) => c.before === "먹음").map((c) => nm(c.what.replace(/ \d+\/\d+ \d\d:\d\d 복용 기록$/, ""))))];
+      const names = gone.length ? gone.join(", ") : (ev.items || []).join(", ");
+      return `먹었어 취소${names ? ` · ${names}` : ""}${ev.slot ? ` · ${md(day(ev.slot))} ${hm(ev.slot)} 회차` : ""}`; }
     case "stock_set": { const w = ((u.changes || [])[0] || {}).what || ""; return `${w.replace(/ 남은 약$/, "") || "약"} 남은 개수 ${ev.count}개로 고침`; }
     case "revert": return `되돌리기 · ${targetLabel(ev.target)}`;
     case "prescription_cancel": return `처방 취소 · ${ev.target ? targetLabel(ev.target) : drug(ev.item_seq || ev.drug)}`;
@@ -445,6 +503,24 @@ function undoActions(st, undone) {     // small controls under a user-originated
   return `<div class="undo-row out">${acts.map(([t, path, body, tip]) => `<button class="mini" data-u="${path}" data-body="${esc(JSON.stringify(body))}" title="${esc(tip)}">${t}</button>`).join("")}</div>`;
 }
 
+const takenNames = (st) => [...new Set((st.taken_items || []).map((x) => x.ref ? nm(x.name, x.ref) : x.name))].join(", ");
+
+function reminderItems(st) {      // under a reminder: 먹었어 per item (live) / which were taken (both modes)
+  const d = (st.gate || {}).detail || {}, got = st.intake || {}, live = S.mode === "live" && S.view && !S.view.pending;
+  const items = d.reminded || [];
+  if (!items.length || (!live && !Object.keys(got).length)) return "";
+  const rows = items.map((x) => {
+    const g = got[x.ref];
+    const right = g ? `<span class="got">✓ 먹음 ${day(g.taken_at) !== day(d.slot) ? esc(md(day(g.taken_at))) + " " : ""}${esc(hm(g.taken_at))}</span>${live ? `<button class="mini" data-untake="${esc(x.ref)}" data-slot="${esc(d.slot)}" title="이 항목의 이 회차 기록을 지웁니다">취소</button>` : ""}`
+      : live ? `<button class="take" data-take="${esc(x.ref)}" data-slot="${esc(d.slot)}">먹었어</button>` : `<span class="muted">기록 없음</span>`;
+    return `<div class="ritem"><span class="rn">${esc(nm(x.name, x.ref))}</span>${right}</div>`;
+  });
+  const left = items.filter((x) => !got[x.ref]).map((x) => x.ref);
+  if (live && items.length > 1 && left.length > 1)
+    rows.push(`<div class="ritem"><button class="take" data-take="${esc(left.join("|"))}" data-slot="${esc(d.slot)}">모두 먹었어</button></div>`);
+  return `<div class="ritems">${rows.join("")}</div>`;
+}
+
 function feedStep(st, undone = {}) {
   const v = S.view, ev = st.event || {}, g = st.gate || {}, d = g.detail || {}, c = st.mark_class;
   const live = S.mode === "live" && v.pending && v.pending.event === st.id;
@@ -465,13 +541,14 @@ function feedStep(st, undone = {}) {
         const names = (d.reminded || []).map((x) => nm(x.name, x.ref));
         const sk = (d.skipped || []).map((x) => `${nm(x.name, x.ref)}: ${noSrc(x.reason)}`);
         B.push(`<div class="noti"><div class="nt">복용 알림 · ${esc(hm(st.at))}</div>${esc(names.join(", ") || first(st.reason))} 드실 시간이에요${sk.length ? `<div class="sub">빼고 알림 — ${esc(sk.join("; "))}</div>` : ""}</div>`);
+        B.push(reminderItems(st));
       } else assistant();
       break;
     case "dose_taken": {
-      const items = (ev.items || []).join(", ");
+      const items = takenNames(st);
       const slotDay = day(ev.slot || (d.slot || ""));
       const late = slotDay && slotDay !== day(st.at) ? ` · ${md(slotDay)} ${hm(ev.slot || d.slot)} 회차` : "";
-      me(`먹었어${items ? ` (${items})` : ""}${late}`);
+      me(`먹었어${items ? ` · ${items}` : ""}${late}`);
       const stock = Object.values(d.stock || {});
       const dup = (d.duplicate || []).length && !(d.recorded || []).length;
       B.push(`<div class="rec">${dup ? "이미 기록된 회차 · 다시 세지 않음" : "✓ 기록함" + (stock.length ? " · " + esc(stock.map(stockLine).join(", ")) : "")}</div>`);
@@ -519,6 +596,14 @@ function renderFeed() {
   el.querySelectorAll("[data-u]").forEach((b) => b.onclick = async (e) => {
     e.stopPropagation();
     setView(await api("/api/live/" + b.dataset.u, JSON.parse(b.dataset.body)), true);
+  });
+  el.querySelectorAll("[data-take]").forEach((b) => b.onclick = async (e) => {
+    e.stopPropagation();
+    setView(await api("/api/live/taken", { slot: b.dataset.slot, items: b.dataset.take.split("|"), at: S.view.clock }), true);
+  });
+  el.querySelectorAll("[data-untake]").forEach((b) => b.onclick = async (e) => {
+    e.stopPropagation();
+    setView(await api("/api/live/untake", { slot: b.dataset.slot, items: [b.dataset.untake] }), true);
   });
   el.querySelectorAll(".step").forEach((b) => {
     b.onclick = (e) => { if (e.target.closest("button, input, summary, details")) return; if (S.sel !== b.dataset.key) { S.sel = b.dataset.key; renderAll(); } };
@@ -616,9 +701,12 @@ function judgeCard(st) {
   if (ev.note && ev.text) h += `<div class="scene">장면 · ${esc(ev.note)}</div>`;
   if (st.type === "prescription_added" && st.text) h += `<div class="input">${esc(st.text)}</div>`;
   else if (st.type === "stock_low" && ev.stock) h += `<div class="input">${esc(stockLine(ev.stock))} · ${esc(md(ev.stock.last_dose_on))}까지 먹을 수 있음${ev.stock.refill_basis ? " · " + esc(ev.stock.refill_basis) : ""}</div>`;
+  else if (st.type === "dose_untaken") h += `<div class="scene">${esc(undoText(st))}</div>`;
+  else if (st.type === "dose_taken") h += `<div class="scene">먹었어${takenNames(st) ? " · " + esc(takenNames(st)) : ""}${(st.event || {}).slot ? ` · ${esc(md(day(st.event.slot)))} ${esc(hm(st.event.slot))} 회차` : ""}</div>`;
   else if (!["dose_due"].includes(st.type) && st.text && st.type !== "setup") h += `<div class="scene">${esc(st.text)}</div>`;
   h += `<div class="verdict k-${k.k}"><span class="badge">${esc(k.badge)}</span>${k.then ? `<span class="then ${k.tc || ""}">${esc(k.then)}</span>` : ""}<span class="who">${esc(deciderTxt)}</span></div>`;
   if (st.reason && st.type !== "profile") h += `<h3>왜</h3><div class="why">${esc(st.reason)}</div>`;
+  if ((st.plain_steps || []).length) h += `<h3>비서가 한 일 (순서대로)</h3><ol class="psteps">${st.plain_steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
   const u = st.undo;
   if (u && (u.changes || []).length) h += `<h3>${st.mark === "고침" ? "고친 것" : "되돌린 것"} (전 → 후)</h3><ul class="changes">` +
     u.changes.map((x) => `<li><b>${esc(x.what)}</b> <s>${esc(x.before)}</s> → <b>${esc(x.after)}</b></li>`).join("") + `</ul>`;
@@ -762,6 +850,7 @@ function renderHeader() {
   $("composer").hidden = !(S.mode === "live" && v) || !!(v && v.pending);   // while a proposal waits, the phone shows only the approval card
   if (S.mode === "live" && v && document.activeElement !== $("clock")) $("clock").value = v.clock || "";
   ["rx-send", "taken"].forEach((id) => $(id).disabled = !!(v && v.pending));
+  renderPick();
   // developer bar
   $("dev").hidden = !S.dev;
   if (S.dev && m) {
@@ -828,7 +917,29 @@ $("devbtn").onclick = () => { S.dev = !S.dev; renderHeader(); };
 $("prev").onclick = () => move(-1);
 $("next").onclick = () => move(1);
 $("rx-send").onclick = async () => { const t = $("rx-text").value; setView(await api("/api/live/prescription", { text: t, at: $("clock").value || null }), true); $("rx-text").value = ""; };
-$("taken").onclick = async () => setView(await api("/api/live/taken", { at: $("clock").value || null }), true);
+// "먹었어" before the reminder: a checklist of what is due in the nearest slot (all ticked), then 기록
+$("taken").onclick = () => { S.pick = S.pick ? null : {}; renderPick(); };
+function renderPick() {
+  const box = $("taken-pick"), v = S.view, o = v && v.taken_options;
+  box.hidden = !(S.mode === "live" && v && !v.pending && S.pick);
+  if (box.hidden) return;
+  if (!o || !o.slot) { box.innerHTML = `<div class="ph">지금 시각 앞뒤 3시간 안에 먹을 것이 없어요.</div><div class="row"><button class="mini" id="pick-close">닫기</button></div>`; }
+  else {
+    const open = o.items.filter((x) => !x.taken_at);
+    box.innerHTML = `<div class="ph">${esc(md(day(o.slot)))} ${esc(hm(o.slot))} 회차 · 먹은 것만 남기고 체크를 빼세요</div>` +
+      o.items.map((x) => x.taken_at ? `<label class="off"><input type="checkbox" disabled checked> ${esc(nm(x.name, x.ref))} · ✓ 이미 기록 ${esc(hm(x.taken_at))}</label>`
+        : `<label><input type="checkbox" data-ref="${esc(x.ref)}" ${S.pick[x.ref] === false ? "" : "checked"}> ${esc(nm(x.name, x.ref))}</label>`).join("") +
+      `<div class="row"><button class="primary" id="pick-save" ${open.length ? "" : "disabled"}>기록</button><button class="mini" id="pick-close">닫기</button></div>`;
+    box.querySelectorAll("input[data-ref]").forEach((c) => c.onchange = () => { S.pick[c.dataset.ref] = c.checked; });
+    if ($("pick-save")) $("pick-save").onclick = async () => {
+      const items = open.map((x) => x.ref).filter((r) => S.pick[r] !== false);
+      if (!items.length) { $("err").textContent = "먹은 항목을 하나 이상 골라 주세요."; return; }
+      const nv = await api("/api/live/taken", { slot: o.slot, items, at: $("clock").value || null });
+      S.pick = null; setView(nv, true);
+    };
+  }
+  $("pick-close").onclick = () => { S.pick = null; renderPick(); };
+}
 $("clock").onchange = async () => setView(await api("/api/live/clock", { at: $("clock").value }), false);
 document.addEventListener("keydown", (e) => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;

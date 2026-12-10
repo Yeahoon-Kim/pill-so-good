@@ -21,10 +21,44 @@ TYPE_LABEL = {"prescription_added": "새 처방", "prescription_ended": "처방 
               "user_decision": "승인/거절", "setup": "시작 상태", "profile": "설정 변경",
               "dose_untaken": "먹었어 취소", "stock_set": "남은 개수 고침", "revert": "되돌리기",
               "supplement_set": "영양제 직접 바꿈", "prescription_cancel": "처방 취소"}
+# What the assistant is doing, in plain Korean, per tool call (live progress bubble and the record-mode step list).
+STEP_LABEL = {"review_prescription": "처방 읽고 약 찾기 · 영양제와 부딪히는지 점검", "review_event": "상황 점검",
+              "review_stock": "남은 약·진료 예약 점검", "review_end": "끝난 처방 점검",
+              "get_context": "지금 먹는 약·영양제 확인", "get_state": "지금 먹는 약·영양제 확인",
+              "find_drug": "약 찾기", "check_conflicts": "영양제와 부딪히는지 점검",
+              "timing_rules": "먹는 간격 규칙 확인", "was_notified": "전에 알린 적 있는지 확인",
+              "draft_schedule": "시간표 수정안 만들기", "draft_restore": "원래 시간표로 돌릴 안 만들기",
+              "stock_status": "남은 약 개수 확인", "record_prescription": "처방 기록",
+              "conclude": "판단 정리", "update_schedule": "시간표 변경 제안 작성", "pause_supplement": "영양제 쉬기 제안 작성",
+              "resume_supplement": "영양제 다시 먹기 제안 작성", "notify": "알림 문구 작성",
+              "create_refill_reminder": "재처방 준비 알림 작성", "write_todos": "할 일 정리", "task": "도우미에게 맡김"}
+STEP_PREFIX = [("review_", "점검"), ("draft_", "안 만들기"), ("get_", "확인"), ("check_", "점검"), ("find_", "찾기")]
+
+
+def step_label(name: str) -> str:
+    if name in STEP_LABEL:
+        return STEP_LABEL[name]
+    for pre, word in STEP_PREFIX:       # new tool names still read sensibly
+        if name.startswith(pre):
+            return f"{word} ({name[len(pre):]})"
+    return f"확인 작업 ({name})"
+
+
+def plain_steps(names: list[str]) -> list[str]:
+    """Tool names in call order → plain-language steps, consecutive repeats merged."""
+    out: list[str] = []
+    for n in names:
+        lab = step_label(n)
+        if not out or out[-1] != lab:
+            out.append(lab)
+    return out
+
+
 LEVEL_LABEL = {"include_info": "안내까지", "warning_only": "경고만"}
 SOURCE_RE = re.compile(r'"source": \{"id": "([^"]+)", "title": "([^"]*)", "publisher": "([^"]*)"')
-ITEM_RE = re.compile(r'"level": "(\w+)", "kind": "[^"]*", "certainty": "[^"]*", "ingredient": (?:"([^"]*)"|null), '
+ITEM_RE = re.compile(r'"level": "(\w+)", (?:"kind": "[^"]*", "certainty": "[^"]*", )?"ingredient": (?:"([^"]*)"|null), '
                      r'"title": "([^"]*)", "text": "([^"]*)"')
+SOURCE2_RE = re.compile(r'"source": "([^"]+)"(?:, "source_title": "([^"]*))?')
 
 
 def _json(text: str):
@@ -192,34 +226,68 @@ def _label(st: dict) -> None:
 
 # --- details for the middle panel ------------------------------------------------------------------------------
 
+def _engine_items(drug: str, data: dict) -> list[dict]:
+    """check_conflicts result, or review_prescription's `conflicts` (items carry source id + source_title)."""
+    if not data.get("items"):
+        return [{"kind": "engine", "level": "none", "title": f"{drug}: 이 약과 직접 관련된 주의 없음",
+                 "text": data.get("note", ""), "sources": []}]
+    out = []
+    for it in data["items"]:
+        s = it.get("source")
+        if isinstance(s, str):
+            s = {"id": s, "title": it.get("source_title") or "", "publisher": ""}
+        out.append({"kind": "engine", "level": it["level"], "title": it["title"], "text": it["text"],
+                    "advice": it.get("advice"), "sources": [s] if s else []})
+    return out
+
+
+def _stock_ev(d: dict) -> dict:
+    return {"kind": "stock", "level": "info", "title": f"남은 개수: {_stock_text(d)}",
+            "text": "; ".join(f"이미 등록됨: {r.get('kind')} {r.get('date') or ''} {r.get('note') or ''}"
+                              for r in d.get("refills_registered", [])) or "등록된 재처방 없음", "sources": []}
+
+
+def _restore_ev(d: dict) -> dict | None:
+    if not d or d.get("error"):
+        return None
+    ch = d.get("changes") or []
+    paused = ", ".join(p.get("name", "") for p in d.get("paused_by_this_prescription") or [])
+    return {"kind": "restore", "level": "info",
+            "title": "처방 전 시간표로 되돌릴 안: " + ("; ".join(f"{c.get('name')} {', '.join(c.get('from') or []) or '-'} → "
+                                                     f"{', '.join(c.get('to') or []) or '-'}" for c in ch) or "바꿀 것 없음"),
+            "text": f"이 처방 때문에 쉬던 영양제: {paused}" if paused else "", "sources": []}
+
+
 def evidence(st: dict) -> list[dict]:
-    """Engine findings with source ids/titles (check_conflicts), stock numbers (stock_status), restore plan."""
+    """Engine findings with source ids/titles (check_conflicts / review_prescription), stock numbers (stock_status /
+    review_event), restore plan (draft_restore / review_event)."""
     out = []
     for c in st["tools"]:
         res = c.get("result") or ""
-        if c["name"] == "check_conflicts":
+        if c["name"] in ("check_conflicts", "review_prescription"):
             data = _json(res)
-            if data and "items" in data:
-                drug = data.get("drug", {}).get("name", "")
-                if not data["items"]:
-                    out.append({"kind": "engine", "level": "none", "title": f"{drug}: 이 약과 직접 관련된 주의 없음",
-                                "text": data.get("note", ""), "sources": []})
-                for it in data["items"]:
-                    s = it.get("source") or {}
-                    out.append({"kind": "engine", "level": it["level"], "title": it["title"], "text": it["text"],
-                                "advice": it.get("advice"), "sources": [s] if s else []})
-            else:      # result cut at 4000 chars in the trace: read what is there
+            if data and c["name"] == "review_prescription":
+                if data.get("conflicts") is not None:
+                    out += _engine_items((data.get("drug") or {}).get("name", ""), data["conflicts"])
+            elif data and "items" in data:
+                out += _engine_items(data.get("drug", {}).get("name", ""), data)
+            elif not data:      # result cut in the trace: read what is there
                 srcs = [{"id": a, "title": b, "publisher": c_} for a, b, c_ in SOURCE_RE.findall(res)]
+                srcs = srcs or [{"id": a, "title": b, "publisher": ""} for a, b in SOURCE2_RE.findall(res)]
                 for n, (lvl, _ing, title, text) in enumerate(ITEM_RE.findall(res)):
                     out.append({"kind": "engine", "level": lvl, "title": title, "text": text,
                                 "sources": srcs[n:n + 1]})
-        elif c["name"] == "stock_status":
+        elif c["name"] in ("stock_status", "review_event", "review_stock"):
             d = _json(res) or {}
+            if c["name"] != "stock_status":
+                d = d.get("stock") or {}
             if d.get("status"):
-                out.append({"kind": "stock", "level": "info", "title": f"남은 개수: {_stock_text(d)}",
-                            "text": "; ".join(f"이미 등록됨: {r.get('kind')} {r.get('date') or ''} {r.get('note') or ''}"
-                                              for r in d.get("refills_registered", [])) or "등록된 재처방 없음",
-                            "sources": []})
+                out.append(_stock_ev(d))
+        if c["name"] in ("draft_restore", "review_event", "review_end"):
+            d = _json(res) or {}
+            ev = _restore_ev(d if c["name"] == "draft_restore" else d.get("restore") or {})
+            if ev:
+                out.append(ev)
     g = st["gate"] or {}
     if g.get("route") == "skip" and g.get("detail"):
         d = g["detail"]
@@ -327,6 +395,34 @@ def state_view(store: StateStore, now: str | None) -> dict:
             "stock": stock,
             "refills": _safe(lambda: [{k: r[k] for k in ("item_seq", "kind", "date", "note", "event_id")}
                                       for r in store.refills()], [])}
+
+
+def reminder_intakes(steps: list[dict], stores: dict) -> None:
+    """For each dose reminder, which reminded items have an intake for that slot (st['intake'] = {ref: {taken_at,
+    event_id}}): from the state DB when there is one (live: the current store), else from the trace's '먹었어' steps."""
+    from_trace: dict[tuple, dict] = {}
+    for st in steps:
+        d = (st.get("gate") or {}).get("detail") or {}
+        if st["type"] == "dose_taken":
+            for r in d.get("recorded", []):
+                from_trace[(st["track"], r["ref"], d.get("slot"))] = {"taken_at": st["at"], "event_id": st["id"]}
+        elif st["type"] == "dose_untaken":
+            for r in d.get("removed", []):
+                from_trace.pop((st["track"], r["ref"], r["slot_time"]), None)
+    for st in steps:
+        d = (st.get("gate") or {}).get("detail") or {}
+        if st["type"] != "dose_due" or not d.get("reminded"):
+            continue
+        store, slot, got = stores.get(st["track"]), d.get("slot"), {}
+        for r in d["reminded"]:
+            rec = _safe(lambda: store.intake_for(r["ref"], slot), False) if store is not None else False
+            if rec is False:            # no DB (or an old schema): what the trace says
+                hit = from_trace.get((st["track"], r["ref"], slot))
+            else:
+                hit = rec and {"taken_at": rec["taken_at"][:16], "event_id": rec["event_id"]}
+            if hit:
+                got[r["ref"]] = hit
+        st["intake"] = got
 
 
 def step_states(steps: list[dict], snapshots: list[dict]) -> dict:

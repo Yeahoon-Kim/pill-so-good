@@ -113,6 +113,7 @@ class Session:
         self.trace = trace
         self.pending: dict | None = None
         self.rows: list[dict] = []
+        self.callbacks: list = []        # LangChain callback handlers for agent calls (web screen: live progress)
         self._setup(persona, track.get("profile", {}))
         self._seed(track.get("setup", {}))
 
@@ -209,8 +210,12 @@ class Session:
                   "metadata": {"track": self.track_id, "event_id": event["id"], "event_type": event["type"]}}
         row["config"], row["seen"] = config, 0
         with self.store.acting(event["id"], "write"):      # writes run only after approval (interrupt_on)
-            result = self.agent.invoke({"messages": [{"role": "user", "content": self._message(event, verdict)}]}, config)
+            result = self.agent.invoke({"messages": [{"role": "user", "content": self._message(event, verdict)}]},
+                                       self._config(config))
         self._after_invoke(row, result)
+
+    def _config(self, config: dict) -> dict:
+        return {**config, "callbacks": list(self.callbacks)} if self.callbacks else config
 
     def _after_invoke(self, row: dict, result: dict) -> None:
         self._log_messages(row)
@@ -289,7 +294,7 @@ class Session:
                                args=action["args"], decision=choice, message=msg, by=by)
             self.pending = None
             with self.store.acting(origin["event"], "write"):
-                result = self.agent.invoke(Command(resume={"decisions": decisions}), origin["config"])
+                result = self.agent.invoke(Command(resume={"decisions": decisions}), self._config(origin["config"]))
             self._after_invoke(origin, result)
 
     def _log_messages(self, row: dict) -> None:
@@ -307,7 +312,7 @@ class Session:
                     self.trace.log("agent_text", track=self.track_id, event_id=row["event"], text=m.text)
             elif isinstance(m, ToolMessage):
                 self.trace.log("tool_result", track=self.track_id, event_id=row["event"], name=m.name,
-                               content=str(m.content)[:4000])
+                               content=str(m.content)[:12000])
         row["seen"] = len(msgs)
 
     def _finish(self, row: dict, gate_action: str = "skip") -> None:

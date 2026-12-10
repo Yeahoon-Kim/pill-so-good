@@ -153,28 +153,43 @@ def _matches(entry: dict, wanted: list[str], store: StateStore) -> bool:
     return any(w and any(w in h or h in w for h in hay if h) for w in wanted)
 
 
+def nearest_slot(store: StateStore, at: str, wanted: list[str] | None = None) -> str | None:
+    """The scheduled dose time (YYYY-MM-DDTHH:MM) closest to `at` within TAKEN_WINDOW_MIN, among matching entries."""
+    t = datetime.fromisoformat(at[:16])
+    best = None
+    for e in store.schedule():
+        if not _matches(e, wanted or [], store):
+            continue
+        for d in (-1, 0, 1):
+            cand = datetime.fromisoformat(f"{(t + timedelta(days=d)).date().isoformat()}T{e['time']}")
+            if _not_due(e, store, cand.date().isoformat()):
+                continue
+            gap = abs((cand - t).total_seconds()) / 60
+            if gap <= TAKEN_WINDOW_MIN and (best is None or gap < best[0]):
+                best = (gap, cand)
+    return best[1].isoformat(timespec="minutes") if best else None
+
+
+def due_at(store: StateStore, slot: str) -> list[dict]:
+    """Schedule entries due at that slot (what a '먹었어' for it can record), with any intake already recorded."""
+    day, hm = slot[:10], slot[11:16]
+    out = []
+    for e in store.schedule():
+        if e["time"] != hm or _not_due(e, store, day):
+            continue
+        rec = store.intake_for(e["ref"], slot)
+        out.append({"kind": e["kind"], "ref": e["ref"], "name": e["name"],
+                    "taken_at": rec["taken_at"][:16] if rec else None, "event_id": rec["event_id"] if rec else None})
+    return out
+
+
 def _dose_taken(event: dict, store: StateStore) -> GateResult:
     at = event["at"][:16]
     wanted = [w.strip() for w in event.get("items", []) if w.strip()]
-    if event.get("slot"):
-        slot = event["slot"][:16]
-    else:
-        t = datetime.fromisoformat(at)
-        best = None
-        for e in store.schedule():
-            if not _matches(e, wanted, store):
-                continue
-            for d in (-1, 0, 1):
-                cand = datetime.fromisoformat(f"{(t + timedelta(days=d)).date().isoformat()}T{e['time']}")
-                if _not_due(e, store, cand.date().isoformat()):
-                    continue
-                gap = abs((cand - t).total_seconds()) / 60
-                if gap <= TAKEN_WINDOW_MIN and (best is None or gap < best[0]):
-                    best = (gap, cand)
-        if not best:
-            return GateResult("skip", f"{at[11:16]} 근처({TAKEN_WINDOW_MIN // 60}시간 안)에 예정된 복용이 없어 기록하지 않음",
-                              {"recorded": []})
-        slot = best[1].isoformat(timespec="minutes")
+    slot = event["slot"][:16] if event.get("slot") else nearest_slot(store, at, wanted)
+    if not slot:
+        return GateResult("skip", f"{at[11:16]} 근처({TAKEN_WINDOW_MIN // 60}시간 안)에 예정된 복용이 없어 기록하지 않음",
+                          {"recorded": []})
     day, hm = slot[:10], slot[11:16]
     recorded, dup, not_due = [], [], []
     for e in store.schedule():
