@@ -27,6 +27,8 @@ def load_model(name: str | None = None) -> BaseChatModel:
     # The project's .env wins over variables inherited from whatever launched us
     # (e.g. an IDE/preview that carries its own ANTHROPIC_API_KEY).
     load_dotenv(override=True)
+    if os.getenv("AGENT_NO_TRACE"):          # tests: never send traces to LangSmith, whatever .env says
+        os.environ["LANGSMITH_TRACING"] = "false"
     name = name or os.getenv("AGENT_MODEL") or DEFAULT_MODEL
     if name == "stub":
         from .stub_model import RuleBasedChatModel

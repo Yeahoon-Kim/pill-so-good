@@ -14,6 +14,7 @@ from pathlib import Path
 
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.types import Command
+from langsmith import traceable
 
 from . import gate
 from .graph import build_agent, load_model, model_label
@@ -158,7 +159,7 @@ class Session:
         before = self._before(event)
         self.trace.log("event", track=self.track_id, event=event)
         with self.store.acting(event["id"], "gate"):       # every state change is logged under its event (undo)
-            verdict = gate.decide(event, self.store)
+            verdict = self._gate(event)
         if verdict.route == "agent" and self.pending:
             self._resolve(None)          # no answer came: hold (reject) before the agent takes the next event
         self.trace.log("gate", track=self.track_id, event_id=event["id"], route=verdict.route, reason=verdict.reason,
@@ -201,6 +202,22 @@ class Session:
                            f"이 처방 때 시간표를 바꿈: {'예' if d.get('schedule_changed') else '아니오'}. "
                            "관문이 이미 시간표에서 이 약을 뺐다.")
         return head + json.dumps(event, ensure_ascii=False)
+
+    def _gate(self, event: dict):
+        """The rule gate, also sent to LangSmith (when tracing is on) so silent / rule-handled events are visible next
+        to the agent's runs: same tags (track, event id) and the reason it decided."""
+        out = {}
+
+        @traceable(name=f"rule-gate · {event['type']}", run_type="chain",
+                   tags=["rule-gate", self.track_id, event["id"]],
+                   metadata={"track": self.track_id, "event_id": event["id"], "event_type": event["type"]})
+        def rule_gate(event: dict) -> dict:
+            v = out["v"] = gate.decide(event, self.store)
+            return {"route": v.route, "action": v.action if v.route == "skip" else None, "reason": v.reason,
+                    "followups": [f["type"] for f in v.followups]}
+
+        rule_gate(event)
+        return out["v"]
 
     def _run_agent(self, event: dict, row: dict, verdict) -> None:
         detail = verdict.detail if event["type"] != "stock_low" else {**verdict.detail, "item_seq": event.get("item_seq")}
