@@ -225,8 +225,115 @@ def build_restore(ctx: Context) -> dict:
     return plan
 
 
+def _norm_drug(text: str) -> str:
+    """Name + strength + form for matching: no spaces, no '(ingredient)', mg/밀리그램/밀리그람/㎎ → 'mg'."""
+    t = re.sub(r"\(.*?\)|\(.*$|\s+", "", text)
+    return re.sub(r"밀리그램|밀리그람|㎎", "mg", t).lower()
+
+
+def pick_drug(kb, drug_text: str) -> tuple[dict | None, list[dict]]:
+    """(the one clear match, candidates). Clear = exactly one candidate whose name+strength+form equals the text's,
+    or a single candidate whose name contains the text. Otherwise (None, candidates) and the caller must choose."""
+    hits = lookup_drug(kb, drug_text)
+    q = _norm_drug(drug_text)
+    same = [h for h in hits if _norm_drug(h["name"]) == q]
+    if len(same) == 1:
+        return same[0], hits
+    if len(hits) == 1 and q and q in _norm_drug(hits[0]["name"]):
+        return hits[0], hits
+    return None, hits
+
+
+def state_brief(store: StateStore) -> dict:
+    """What every procedure needs from get_state, compact."""
+    p = store.profile()
+    return {"notify_level": p.get("notify_level"), "life": p.get("life"),
+            "supplements": [{k: s[k] for k in ("id", "slot", "name", "active", "paused_reason")}
+                            for s in store.supplements()],
+            "prescriptions": [{k: r[k] for k in ("item_seq", "name", "atc", "times", "days", "start", "end")}
+                              for r in store.prescriptions()],
+            "schedule": [f"{e['time']} {e['name']}" + (" (처방)" if e["kind"] == "medicine" else "")
+                         for e in store.schedule()],
+            "rejected": [{"tool": d["tool"], "args": json.loads(d["args"] or "{}"), "event": d["event_id"],
+                          "message": d["message"]} for d in store.decisions() if d["decision"] == "reject"]}
+
+
+def review_rx(ctx: Context, drug_text: str, slots: list[str], days: int, start: str = "", per_dose: float = 1.0,
+              item_seq: str = "") -> dict:
+    """New prescription in one step: find the drug, record it, was_notified, check_conflicts, draft when spacing.
+    Ambiguous or unknown drug → candidates only, nothing recorded."""
+    store, kb = ctx.store, ctx.kb
+    if item_seq:
+        row = kb.execute("select item_seq, name, atc from drugs where item_seq = ?", (item_seq,)).fetchone()
+        if not row:
+            return {"status": "not_found", "error": f"item_seq {item_seq} 없음"}
+        drug = {"item_seq": row[0], "name": row[1], "atc": row[2]}
+    else:
+        drug, hits = pick_drug(kb, drug_text)
+        if not drug:
+            return {"status": "ambiguous" if hits else "not_found",
+                    "candidates": [{k: h[k] for k in ("item_seq", "name", "atc")} for h in hits],
+                    "note": ("기록하지 않음. 처방 문자의 함량·제형과 맞는 후보의 item_seq로 다시 부르세요." if hits else
+                             "허가 의약품에서 찾지 못함. 이름을 줄여 다시 부르거나 conclude(silent)로 판단 보류.")}
+    ings = [i for (i,) in kb.execute("select name from drug_ingredients where item_seq = ?", (drug["item_seq"],))]
+    rx = store.add_prescription(event_id=ctx.event_id or "", item_seq=drug["item_seq"], name=drug["name"],
+                                atc=drug["atc"], ingredients=ings, per_dose=per_dose, slots=slots, days=days,
+                                start=start or None, raw_text="", received_at=ctx.event_at)
+    handled = [{k: h[k] for k in ("kind", "status", "event_id")} for h in store.handled(drug["atc"])] \
+        if drug["atc"] else []
+    c = conflicts(ctx, drug["item_seq"])
+    items = [{k: it[k] for k in ("level", "ingredient", "title", "text", "advice")} | {
+        "source": (it["source"] or {}).get("id"), "source_title": (it["source"] or {}).get("title")}
+        for it in c["items"]]
+    out = {"status": "recorded", "drug": c["drug"],
+           "recorded": {k: rx[k] for k in ("slots", "times", "days", "start", "end")},
+           "already_handled": handled,
+           "conflicts": {"has_specific": c["has_specific"], "summary": c["summary"], "items": items, "note": c["note"]},
+           "draft": None,
+           "state": state_brief(store)}
+    if any(g["resolution"] == "spacing" for g in c["summary"]):
+        plan = build_draft(ctx)
+        out["draft"] = {k: plan[k] for k in ("draft_id", "changes", "cannot_fix")} | {
+            "violations_after": [v.get("text") for v in plan["violations_after"]]}
+    return out
+
+
+def review_ev(ctx: Context) -> dict:
+    """stock_low: state + stock numbers. prescription_ended: state + restore draft."""
+    store = ctx.store
+    out: dict = {"event_type": ctx.event_type}
+    if ctx.event_type == "stock_low":
+        seq = ctx.detail.get("item_seq", "")
+        st = store.stock(seq, ctx.event_at or "") if seq else None
+        out["stock"] = ({**st, "refills_registered": [{k: r[k] for k in ("kind", "date", "note")}
+                                                      for r in store.refills(seq)]}
+                        if st else {"error": f"진행 중 처방에 item_seq {seq!r} 없음"})
+    elif ctx.event_type == "prescription_ended":
+        out["restore"] = build_restore(ctx)
+    out["state"] = state_brief(store)
+    return out
+
+
 def make_tools(ctx: Context) -> list[StructuredTool]:
     store, kb = ctx.store, ctx.kb
+
+    # --- bundled (one call instead of 3~4 sequential ones; the single tools below stay as fallback) ------------
+    def review_prescription(drug_text: str, slots: list[str], days: int, start: str = "", per_dose: float = 1.0,
+                            item_seq: str = "") -> str:
+        """새 처방을 한 번에 점검한다: 약 찾기 → 처방 기록 → 이미 처리했는지 → 기존 엔진 충돌 점검 →
+        (resolution=spacing 항목이 있으면) 시간표 수정안까지. 현재 상태(state: notify_level, 생활 시간, 영양제 id,
+        시간표, 지난 거절)도 함께 준다. drug_text: 처방 문자의 약 이름 그대로(예: '씬지로이드정0.1mg').
+        slots: 복용 시점 목록(예: ['아침 식전'], ['아침 식후','저녁 식후']). days: 처방 일수. start: 시작일 YYYY-MM-DD.
+        status=ambiguous면 아무것도 기록하지 않고 candidates를 준다: 함량·제형이 맞는 후보의 item_seq를 넣어 다시 부른다.
+        반환: drug, recorded, already_handled(was_notified), conflicts(has_specific, summary, items),
+        draft(draft_id, changes, cannot_fix; 간격 항목이 없으면 null), state."""
+        return _dump(review_rx(ctx, drug_text, slots, days, start, per_dose, item_seq))
+
+    def review_event() -> str:
+        """재고 부족(stock_low)·처방 종료(prescription_ended) 이벤트를 한 번에 본다. 현재 상태(state)와 함께
+        stock_low면 stock(stock_status와 같음: remaining, last_dose_on, runs_out_on, visit_by, refills_registered),
+        prescription_ended면 restore(draft_restore와 같음: draft_id, changes, paused_by_this_prescription)를 준다."""
+        return _dump(review_ev(ctx))
 
     # --- read ------------------------------------------------------------------------------------------------
     def find_drug(name: str) -> str:
@@ -317,7 +424,7 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
             store.mark(atc, kind, "approved", ctx.event_id, detail)
 
     def update_schedule(draft_id: str, summary: str) -> str:
-        """[승인 필요] draft_schedule 수정안을 시간표·알림 일정에 반영한다. summary: 바뀌는 시각을 사람 말로."""
+        """[승인 필요] 시간표 수정안(review_prescription의 draft, review_event의 restore, draft_schedule)을 시간표·알림 일정에 반영한다. summary: 바뀌는 시각을 사람 말로."""
         plan = store.draft(draft_id)
         if not plan:
             return _dump({"error": f"draft {draft_id} 없음"})
@@ -327,7 +434,7 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
 
     def pause_supplement(supplement_id: int, reason: str) -> str:
         """[승인 필요] 영양제를 잠시 쉬게 한다(상담 전까지 함께 먹지 않기를 권할 때, 짧은 처방 기간 동안).
-        supplement_id: get_state의 영양제 id(정수). check_conflicts summary의 supplement_ids에도 있다."""
+        supplement_id: state.supplements의 영양제 id(정수). 충돌 summary의 supplement_ids에도 있다."""
         s = store.supplement(supplement_id)
         if not s:
             return _dump({"error": f"영양제 id {supplement_id!r} 없음. get_state의 supplements[].id를 쓰세요."})
@@ -336,7 +443,7 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
         return _dump({"paused": s["name"]})
 
     def resume_supplement(supplement_id: int) -> str:
-        """[승인 필요] 쉬던 영양제를 다시 먹도록 되돌린다. supplement_id: get_state의 영양제 id(정수)."""
+        """[승인 필요] 쉬던 영양제를 다시 먹도록 되돌린다. supplement_id: state.supplements의 영양제 id(정수)."""
         s = store.supplement(supplement_id)
         if not s:
             return _dump({"error": f"영양제 id {supplement_id!r} 없음. get_state의 supplements[].id를 쓰세요."})
@@ -359,7 +466,7 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
         rid = store.add_refill(seq, "reminder", date, note, ctx.event_id)
         return _dump({"created": rid, "date": date})
 
-    fns = [find_drug, get_state, check_conflicts, timing_rules, was_notified, draft_schedule, record_prescription,
+    fns = [review_prescription, review_event, find_drug, get_state, check_conflicts, timing_rules, was_notified, draft_schedule, record_prescription,
            stock_status, draft_restore, conclude, update_schedule, pause_supplement, resume_supplement, notify,
            create_refill_reminder]
     # conclude ends the run (return_direct): the user never reads a closing summary, and skipping it saves a

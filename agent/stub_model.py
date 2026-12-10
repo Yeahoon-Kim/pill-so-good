@@ -61,23 +61,25 @@ class RuleBasedChatModel(BaseChatModel):
                     results[m.name] = m.content
         if "conclude" in results:
             return AIMessage(content="처리 끝.")
+        self._unbundle(results)
         if "(stock_low)" in event_text:
+            if "review_event" not in results:
+                return AIMessage(content="", tool_calls=[self._call("review_event")])
             return self._stock_low(results)
         if "(prescription_ended)" in event_text:
+            if "review_event" not in results:
+                return AIMessage(content="", tool_calls=[self._call("review_event")])
             return self._ended(results)
-        if "find_drug" not in results:
-            rx = parse_prescription(event_text.split("처방 문자:", 1)[-1])
-            return AIMessage(content="", tool_calls=[self._call("get_state"), self._call("find_drug", name=rx["drug"])])
-        hits = results["find_drug"]
-        if not hits:
+        rx = parse_prescription(event_text.split("처방 문자:", 1)[-1])
+        review = results.get("review_prescription")
+        if review is None or review.get("status") == "ambiguous":
+            args = dict(drug_text=rx["drug"], slots=rx["slots"], days=rx["days"], start=rx["start"])
+            if review:              # the bundled tool recorded nothing: pick the first candidate (shortest name)
+                args["item_seq"] = review["candidates"][0]["item_seq"]
+            return AIMessage(content="", tool_calls=[self._call("review_prescription", **args)])
+        if review.get("status") != "recorded":
             return AIMessage(content="", tool_calls=[self._call("conclude", action="silent", reason="약을 찾지 못해 판단 보류")])
-        drug = hits[0]
-        if "check_conflicts" not in results:
-            rx = parse_prescription(event_text.split("처방 문자:", 1)[-1])
-            return AIMessage(content="", tool_calls=[
-                self._call("record_prescription", item_seq=drug["item_seq"], slots=rx["slots"], days=rx["days"],
-                           start=rx["start"]),
-                self._call("check_conflicts", item_seq=drug["item_seq"])])
+        drug = review["drug"]
         check = results["check_conflicts"]
         if not check.get("has_specific"):
             return AIMessage(content="", tool_calls=[self._call(
@@ -124,10 +126,26 @@ class RuleBasedChatModel(BaseChatModel):
         return AIMessage(content="", tool_calls=[self._call("conclude", action=action, reason=f"{drug['name']}: {', '.join(done) or '변경 필요 없음'}")])
 
 
+    @staticmethod
+    def _unbundle(results: dict) -> None:
+        """Bundled read results under the single tools' names, so the rules below read them the same way."""
+        review = results.get("review_prescription")
+        if review and review.get("status") == "recorded":
+            results["check_conflicts"] = review["conflicts"]
+            if review.get("draft"):
+                results["draft_schedule"] = review["draft"]
+        ev = results.get("review_event")
+        if ev:
+            if "stock" in ev:
+                results["stock_status"] = ev["stock"]
+            if "restore" in ev:
+                results["draft_restore"] = ev["restore"]
+        for r in (review, ev):
+            if r and r.get("state"):
+                results["get_state"] = {"profile": {"notify_level": r["state"].get("notify_level")}}
+
     # --- step 2 --------------------------------------------------------------------------------------------------
     def _stock_low(self, results: dict) -> AIMessage:
-        if "stock_status" not in results:
-            return AIMessage(content="", tool_calls=[self._call("get_state"), self._call("stock_status")])
         st = results["stock_status"]
         if st.get("refills_registered"):
             r = st["refills_registered"][0]
@@ -142,8 +160,6 @@ class RuleBasedChatModel(BaseChatModel):
                                                             reason=f"{st['name']}: 재처방 준비 알림 {st['visit_by']}")])
 
     def _ended(self, results: dict) -> AIMessage:
-        if "draft_restore" not in results:
-            return AIMessage(content="", tool_calls=[self._call("get_state"), self._call("draft_restore")])
         plan = results["draft_restore"]
         writes = {"resume_supplement", "update_schedule", "notify"}
         if not writes & results.keys():
