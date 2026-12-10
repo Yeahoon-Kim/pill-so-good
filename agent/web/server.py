@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, urlparse
 from langchain_core.callbacks import BaseCallbackHandler
 
 from .. import gate
-from ..graph import load_model, model_label
+from ..graph import MissingKeyError, load_model, model_label
 from ..run import ROOT, Session
 from ..state import StateStore, Trace
 from . import views
@@ -382,8 +382,9 @@ class App:
         name = name or self.default_model
         key = name or "default"
         if key not in self.models:
-            model = load_model(name)
-            if name != "stub" and "anthropic" in model_label(model) and not os.getenv("ANTHROPIC_API_KEY"):
+            try:
+                model = load_model(name)
+            except MissingKeyError:
                 raise ApiError(HTTPStatus.BAD_REQUEST, "ANTHROPIC_API_KEY가 없습니다(.env). 키 없이 보려면 모델을 stub으로 고르세요.")
             self.models[key] = model
         return self.models[key]

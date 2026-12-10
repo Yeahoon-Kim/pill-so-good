@@ -17,7 +17,7 @@ from langgraph.types import Command
 from langsmith import traceable
 
 from . import gate
-from .graph import build_agent, load_model, model_label
+from .graph import MissingKeyError, build_agent, load_model, model_label
 from .state import StateStore, Trace, minutes
 from .tools import Context, open_kb
 
@@ -458,7 +458,11 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     fixture = json.loads(Path(args.replay).read_text(encoding="utf-8"))
-    model = load_model(args.model)
+    try:
+        model = load_model(args.model)
+    except MissingKeyError as e:
+        print(f"오류: {e}", file=sys.stderr)
+        return 2
     label = model_label(model)
     base = Path(args.out) if args.out else ROOT / "runs" / datetime.now().strftime("%Y%m%d_%H%M%S")
     all_runs, total = [], {"input": 0, "output": 0}

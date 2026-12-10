@@ -19,6 +19,10 @@ DEFAULT_MODEL = "anthropic:claude-haiku-5-5"
 EXCLUDED = frozenset({"ls", "read_file", "write_file", "edit_file", "glob", "grep", "execute"})
 
 
+class MissingKeyError(RuntimeError):
+    """The chosen model needs an API key that is not set (message says what to do)."""
+
+
 def load_model(name: str | None = None) -> BaseChatModel:
     """AGENT_MODEL env (default Haiku). 'stub' = the offline rule-based model (no API key, used by tests).
 
@@ -33,6 +37,11 @@ def load_model(name: str | None = None) -> BaseChatModel:
     if name == "stub":
         from .stub_model import RuleBasedChatModel
         return RuleBasedChatModel()
+    if name.startswith(("anthropic:", "claude")) and not os.getenv("ANTHROPIC_API_KEY"):
+        raise MissingKeyError(
+            f"모델 '{name}'에는 ANTHROPIC_API_KEY가 필요한데 없습니다. 키 없이 돌리려면 --model stub 을 붙이세요"
+            "(규칙 모델, 같은 시나리오·같은 판정 형식). 실제 모델을 쓰려면 .env.example 을 .env 로 복사하고 "
+            "ANTHROPIC_API_KEY= 뒤에 키를 적으세요.")
     return init_chat_model(name, max_tokens=4096)
 
 
