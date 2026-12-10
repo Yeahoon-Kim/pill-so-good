@@ -125,6 +125,7 @@
   .choice button { padding: 3px 12px; font-size: 14px; }
   .ask-f { padding: 9px 12px 11px; border-top: 1px solid var(--line2); background: #fffdf8; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .ask-f input { flex: 1 1 100%; font-size: 14px; }
+  .ask-hint { font-size: 13px; color: var(--muted, #5f6368); margin-left: 4px; }
 
   #composer { border-top: 1px solid var(--line2); background: var(--panel); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
   #composer textarea { width: 100%; height: 54px; resize: vertical; font-size: 14px; }
@@ -371,9 +372,8 @@ function askCard(st, live) {
       ${line ? `<div class="act-l">${esc(line)}</div>` : ""}${actChanges(a)}${actMore(a)}</div>`;
   }
   if (live) {
-    const asked = actions.filter((a) => !a.blocked), ready = asked.every((a) => S.choices[a.tool]);
     h += `<div class="ask-f"><button class="approve" id="all-ok">모두 승인</button><button class="reject" id="all-no">모두 거절</button>
-      <button id="send" ${ready ? "" : "disabled"}>선택대로 보내기</button>
+      <span class="ask-hint">항목마다 고르면 마지막 선택에서 바로 보냄</span>
       <input id="rej-msg" placeholder="거절 이유 (선택, 기록에 남음)" value="${esc(S.rejMsg)}"></div>`;
   }
   return h + `</div>`;
@@ -459,9 +459,13 @@ function bindApproval() {
   const all = (c) => Object.fromEntries(asked.map((a) => [a.tool, c]));
   $("all-ok").onclick = () => decide(all("approve"));
   $("all-no").onclick = () => decide(all("reject"));
-  $("send").onclick = () => decide({ ...S.choices });
   $("rej-msg").oninput = (e) => S.rejMsg = e.target.value;
-  $("feed").querySelectorAll(".ask .choice button").forEach((b) => b.onclick = () => { S.choices[b.dataset.tool] = b.dataset.c; renderFeed(); });
+  // Each per-action choice is kept; once every asked action has one, the decisions go out right away.
+  $("feed").querySelectorAll(".ask .choice button").forEach((b) => b.onclick = () => {
+    S.choices[b.dataset.tool] = b.dataset.c;
+    if (asked.every((a) => S.choices[a.tool])) decide(Object.fromEntries(asked.map((a) => [a.tool, S.choices[a.tool]])));
+    else renderFeed();
+  });
 }
 
 async function decide(map) {
