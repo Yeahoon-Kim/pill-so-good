@@ -21,7 +21,8 @@
 | 4주 데모 이야기 (`fixtures/scenario_demo.json`, 57개) | 완료. Haiku 2회 전부 통과 |
 | 재처방 알림은 계속 먹는 약만 (ATC 화이트리스트 57개 묶음 + 28일분·재처방 안전망) | 완료. 의약품 DB 전수조사 `docs/chronic_survey.md`. 데모 60개 Haiku 2회 전부 통과 |
 | LangSmith 추적 (에이전트 실행 + 규칙 관문, 프로젝트 supplement-assistant) | 완료. step1 Haiku 8/8, 업로드 확인 |
-| 깨끗한 환경 설치 시험, 설명서·영상 대본 | 다음 할 일 |
+| 깨끗한 환경 설치 시험 | 완료(7565765). 새 clone, 키 없이 pytest 108·stub 재현·비교·화면 통과. Python 3.12 고정 |
+| 설명서·영상 대본 초안 | 초안 완료 `submission/`. 문서 페이지 https://claude.ai/artifact/BR5EYLihLYoCLmqspRCnRh. 사용자 검토 대기 |
 | 팀 구성 (형 참여 여부) | 사용자 결정 예정, 팀 병합 마감 12/14 20:00 |
 
 ## 결과
