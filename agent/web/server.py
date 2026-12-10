@@ -26,10 +26,14 @@ TRACK_NOTE = {"main": "새 처방 S1→S7: 시간 조정 제안·경고·침묵�
               "P1": "S1과 같은 처방, 알림 수준 '경고만' (개인화)"}
 # demo first: the long story is what the screen opens on (live mode's default track)
 FIXTURES = [ROOT / "fixtures" / "scenario_demo.json", ROOT / "fixtures" / "scenario_step1.json",
-            ROOT / "fixtures" / "scenario_step2.json"]
+            ROOT / "fixtures" / "scenario_step2.json", ROOT / "fixtures" / "scenario_undo.json"]
 DEFAULT_TRACK = "demo"
 INDEX = Path(__file__).with_name("index.html")
 RUNS = ROOT / "runs"
+
+
+CORRECTIONS = {"/api/live/untake": "dose_untaken", "/api/live/stock": "stock_set", "/api/live/revert": "revert",
+               "/api/live/cancel": "prescription_cancel", "/api/live/supplement": "supplement_set"}
 
 
 class ApiError(Exception):
@@ -159,6 +163,20 @@ class Live:
         self._need_no_pending()
         self._handle({"id": self._uid(), "type": "dose_taken", "at": (at or self.clock)[:16],
                       "items": [i for i in (items or []) if i.strip()]})
+
+    # --- the person's own corrections (rule gate, no approval): see gate.UNDO ----------------------------------------
+    def correct(self, type_: str, fields: dict) -> None:
+        self._need_no_pending()
+        allowed = {"dose_untaken": ("ref", "slot", "items"), "stock_set": ("item_seq", "count"),
+                   "revert": ("target",), "prescription_cancel": ("target", "item_seq"),
+                   "supplement_set": ("supplement", "active", "time")}[type_]
+        event = {"id": self._uid(), "type": type_, "at": (fields.get("at") or self.clock)[:16],
+                 **{k: fields[k] for k in allowed if fields.get(k) not in (None, "", [])}}
+        if type_ == "stock_set" and "count" not in event:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "남은 개수를 입력해 주세요.")
+        if type_ in ("revert",) and not event.get("target"):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "되돌릴 항목(target)이 없습니다.")
+        self._handle(event)
 
     def decide(self, decisions: dict[str, str], message: str | None) -> None:
         if not self.session.pending:
@@ -298,6 +316,8 @@ class App:
             live.prescription(body.get("text", ""), body.get("at"))
         elif path == "/api/live/taken":
             live.taken(body.get("at"), body.get("items"))
+        elif path in CORRECTIONS:
+            live.correct(CORRECTIONS[path], body)
         elif path == "/api/live/clock":
             live.set_clock(body.get("at", live.clock))
         elif path == "/api/live/profile":

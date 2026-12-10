@@ -198,6 +198,20 @@
   .made summary { cursor: pointer; }
   .made ol { margin: 4px 0 0; padding-left: 20px; color: var(--sub); }
   .empty { color: var(--faint); font-size: 14px; padding: 12px 4px; }
+  /* ---------- undo / correction (small, calm) ---------- */
+  button.mini { font-size: 12.5px; padding: 0 9px; border-radius: 7px; color: var(--sub); line-height: 1.7; }
+  button.mini:hover:not(:disabled) { color: var(--ink); }
+  .undo-row { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--faint); }
+  .undo-row.out { align-self: flex-end; }
+  .undo-row.in { align-self: flex-start; }
+  .undone { font-size: 12.5px; color: var(--faint); }
+  .rec.back { color: var(--accent); }
+  .k-undo { background: var(--accent-bg); } .k-undo .badge { background: var(--accent); } .k-undo .then { color: var(--accent); }
+  .fixer { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .fixer input { width: 84px; padding: 2px 6px; font-size: 13.5px; }
+  .fixer input[type=time] { width: 124px; }
+  td.ed { white-space: nowrap; text-align: right; width: 1%; }
+  .conf li::before { content: "·"; color: var(--ask); }
   #busy { position: fixed; inset: 0; background: rgba(244,243,239,.6); display: none; align-items: center;
           justify-content: center; font-size: 17px; font-weight: 700; z-index: 10; }
   #busy.show { display: flex; }
@@ -247,7 +261,8 @@
 <script>
 "use strict";
 const S = { mode: "record", meta: null, view: null, sel: null, runPath: null, choices: {}, model: "", dev: false,
-            devStep: false, rejMsg: "", lastSel: null, slot: {} };
+            devStep: false, rejMsg: "", lastSel: null, slot: {}, fixStock: null, editSup: null };
+const UNDO_TYPES = ["dose_untaken", "stock_set", "revert", "supplement_set", "prescription_cancel"];
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LEVEL = { include_info: "안내까지", warning_only: "경고만" };
@@ -271,7 +286,7 @@ const money = (c, tok) => (tok && (tok.input || tok.output)) ? `$${c.toFixed(4)}
 
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-  const busy = body !== undefined && /next|decide|prescription|taken|start/.test(path);
+  const busy = body !== undefined && /next|decide|prescription|taken|start|untake|stock|revert|cancel|supplement/.test(path);
   if (busy) $("busy").classList.add("show");
   try {
     const r = await fetch(path, opt);
@@ -288,6 +303,7 @@ function kindOf(st) {      // the decision, in the viewer's words
   const c = st.mark_class;
   if (st.type === "user_decision") return { k: "user", badge: "사용자 결정", then: st.mark, tc: c === "reject" ? "rej" : "ok" };
   if (st.type === "profile" || st.type === "setup") return { k: "user", badge: st.type === "setup" ? "시작 상태" : "설정 변경", then: "" };
+  if (c === "undo") return { k: "undo", badge: st.mark, then: st.mark === "고침" ? "사용자가 직접 고친 대로 반영" : "사용자가 되돌린 대로 반영" };
   if (c === "act") return { k: "notify", badge: "알림", then: "복용 알림을 보냄" };
   if (c === "skip") return ["dose_taken", "refill_registered"].includes(st.type)
     ? { k: "rec", badge: "기록함", then: "알릴 것 없이 기록만" } : { k: "quiet", badge: "조용히", then: "알리지 않고 넘김" };
@@ -379,7 +395,57 @@ function askCard(st, live) {
   return h + `</div>`;
 }
 
-function feedStep(st) {
+// ---------- undo / correction ----------
+function undoneMap() {        // earlier event id → the step that took it back
+  const m = {};
+  for (const s of (S.view ? S.view.steps : [])) {
+    if (s.mark_class !== "undo") continue;
+    const ev = s.event || {}, d = (s.gate || {}).detail || {};
+    if (s.type === "revert" || s.type === "prescription_cancel") { const t = ev.target || (s.undo || {}).target; if (t && !m[t]) m[t] = s; }
+    if (s.type === "dose_untaken") for (const r of d.removed || []) if (!m[r.event_id]) m[r.event_id] = s;
+  }
+  return m;
+}
+function targetLabel(id) {
+  const t = (S.view ? S.view.steps : []).find((s) => s.id === id);
+  return t ? `${md(day(t.at))} ${hm(t.at)} ${t.type_label}` : id;
+}
+function undoText(st) {
+  const ev = st.event || {}, u = st.undo || {};
+  switch (st.type) {
+    case "dose_untaken": return `먹었어 취소${(ev.items || []).length ? ` (${ev.items.join(", ")})` : ""}${ev.slot ? ` · ${md(day(ev.slot))} ${hm(ev.slot)} 회차` : ""}`;
+    case "stock_set": { const w = ((u.changes || [])[0] || {}).what || ""; return `${w.replace(/ 남은 약$/, "") || "약"} 남은 개수 ${ev.count}개로 고침`; }
+    case "revert": return `되돌리기 · ${targetLabel(ev.target)}`;
+    case "prescription_cancel": return `처방 취소 · ${ev.target ? targetLabel(ev.target) : drug(ev.item_seq || ev.drug)}`;
+    case "supplement_set": {
+      const who = S.slot[ev.supplement] || ev.supplement;
+      const bits = [ev.active === true ? "다시 먹기" : ev.active === false ? "쉬기" : "", ev.time ? `시간 ${[].concat(ev.time).join(", ")}` : ""].filter(Boolean);
+      return `${who} ${bits.join(" · ")}`; }
+  }
+  return st.type_label;
+}
+function undoSummary(u) {
+  const ch = u.changes || [];
+  return ch.slice(0, 3).map((c) => `${c.what} ${c.before} → ${c.after}`).join(" · ") + (ch.length > 3 ? ` 외 ${ch.length - 3}개` : "")
+    + ((u.conflicts || []).length ? " · 뒤에 바뀐 것은 그대로 둠" : "") + (u.sent_notifications ? " · 보낸 알림은 취소 못 함" : "");
+}
+function undoActions(st, undone) {     // small controls under a user-originated item (live only)
+  const by = undone[st.id];
+  if (by) return `<div class="undo-row out"><span class="undone">↩ ${by.type === "prescription_cancel" ? "처방 취소함" : by.type === "dose_untaken" ? "취소함" : "되돌림"} · ${esc(hm(by.at))}</span></div>`;
+  const v = S.view;
+  if (S.mode !== "live" || !v || v.pending) return "";
+  const d = (st.gate || {}).detail || {}, acts = [];
+  const approved = st.decisions.some((x) => !x.origin && x.by === "user" && x.decision === "approve");
+  if (st.type === "dose_taken" && (d.recorded || []).length) acts.push(["취소", "untake", { ref: st.id }, "이 ‘먹었어’ 기록을 지웁니다"]);
+  if (approved) acts.push(["되돌리기", "revert", { target: st.id }, "승인해서 바뀐 시간표·쉬기·재처방 알림을 원래대로 (보낸 알림은 취소 못 함)"]);
+  if (st.type === "prescription_added" && (st.final || (st.gate || {}).route === "skip")) acts.push(["처방 취소", "cancel", { target: st.id }, "잘못 입력한 처방: 처방·시간표·복용 기록에서 빼고 이 처방 때 바꾼 것도 되돌립니다"]);
+  const ownInput = st.type === "refill_registered" || (UNDO_TYPES.includes(st.type) && st.type !== "revert" && st.mark_class === "undo");
+  if (ownInput && !approved) acts.push(["되돌리기", "revert", { target: st.id }, "이 입력 전으로 되돌립니다"]);
+  if (!acts.length) return "";
+  return `<div class="undo-row out">${acts.map(([t, path, body, tip]) => `<button class="mini" data-u="${path}" data-body="${esc(JSON.stringify(body))}" title="${esc(tip)}">${t}</button>`).join("")}</div>`;
+}
+
+function feedStep(st, undone = {}) {
   const v = S.view, ev = st.event || {}, g = st.gate || {}, d = g.detail || {}, c = st.mark_class;
   const live = S.mode === "live" && v.pending && v.pending.event === st.id;
   const B = [];
@@ -427,8 +493,14 @@ function feedStep(st) {
       break;
     case "prescription_ended":
       B.push(`<div class="sys">처방 기간 끝 · ${esc(first(st.text, 50))}</div>`); assistant(); break;
+    case "dose_untaken": case "stock_set": case "revert": case "supplement_set": case "prescription_cancel":
+      me(undoText(st));
+      if (c === "undo") B.push(`<div class="rec back">↩ ${esc(undoSummary(st.undo || {}))}</div>`);
+      else quiet(first(String(st.reason || "").replace(/^[^:]+:\s*/, ""), 60));
+      break;
     default: B.push(`<div class="sys">${esc(st.type_label)} · ${esc(first(st.text, 60))}</div>`); assistant();
   }
+  B.push(undoActions(st, undone));
   return `<div class="step ${S.sel === st.key ? "sel" : ""}" data-key="${esc(st.key)}" tabindex="0"><div class="t">${esc(hm(st.at))}</div>${B.join("")}</div>`;
 }
 
@@ -437,12 +509,17 @@ function renderFeed() {
   if (!v) { el.innerHTML = `<div class="empty">${S.mode === "live" ? "위에서 트랙을 고르고 [새로 시작]을 누르세요." : "기록을 불러오는 중…"}</div>`; return; }
   if (!v.steps.length) { el.innerHTML = `<div class="empty">아직 들어온 일이 없습니다. [다음 이벤트]를 누르거나 아래에 처방 문자를 넣어 보세요.</div>`; return; }
   let html = "", last = null;
+  const undone = undoneMap();
   for (const st of v.steps) {
     const dd = day(st.at) || last;
     if (dd && dd !== last) { html += `<div class="date"><span>${esc(fmtDay(dd))}</span></div>`; last = dd; }
-    html += feedStep(st);
+    html += feedStep(st, undone);
   }
   el.innerHTML = html;
+  el.querySelectorAll("[data-u]").forEach((b) => b.onclick = async (e) => {
+    e.stopPropagation();
+    setView(await api("/api/live/" + b.dataset.u, JSON.parse(b.dataset.body)), true);
+  });
   el.querySelectorAll(".step").forEach((b) => {
     b.onclick = (e) => { if (e.target.closest("button, input, summary, details")) return; if (S.sel !== b.dataset.key) { S.sel = b.dataset.key; renderAll(); } };
     b.onkeydown = (e) => { if (e.key === "Enter") { S.sel = b.dataset.key; renderAll(); } };
@@ -503,8 +580,12 @@ function diffStates(a, b, only) {
     else if (o.status !== s.status && s.status === "unknown") out.push(`<b>${esc(drug(s.name))}</b> 남은 개수 → 모름 (빠진 회차)`);
     else if (o.remaining !== s.remaining && s.remaining != null) out.push(`<b>${esc(drug(s.name))}</b> 남은 약 <s>${o.remaining != null ? +o.remaining : "모름"}</s> → <b>${+s.remaining}개</b>`);
   }
-  const ra = new Set((a.refills || []).map((r) => r.event_id + r.date + r.kind));
-  for (const r of b.refills || []) if (!ra.has(r.event_id + r.date + r.kind)) out.push(`${r.kind === "registered" ? "진료 예약 저장" : "재처방 준비 알림 저장"} · ${esc(md(r.date))} ${esc(r.note ? first(r.note, 40) : "")}`);
+  const kb = new Set((b.stock || []).map((s) => s.item_seq));
+  for (const s of a.stock || []) if (!kb.has(s.item_seq)) out.push(`<b>${esc(drug(s.name))}</b> 남은 약 목록에서 뺌 (처방 끝·취소)`);
+  const rk = (r) => r.event_id + r.date + r.kind, ra = new Set((a.refills || []).map(rk)), rb = new Set((b.refills || []).map(rk));
+  const rl = (r) => r.kind === "appointment" || r.kind === "registered" ? "진료 예약" : "재처방 준비 알림";
+  for (const r of b.refills || []) if (!ra.has(rk(r))) out.push(`${rl(r)} 저장 · ${esc(md(r.date))} ${esc(r.note ? first(r.note, 40) : "")}`);
+  for (const r of a.refills || []) if (!rb.has(rk(r))) out.push(`${rl(r)} 지움 · ${esc(md(r.date))}`);
   if (a.notify_level !== b.notify_level) out.push(`알림 수준 <s>${esc(LEVEL[a.notify_level] || "-")}</s> → <b>${esc(LEVEL[b.notify_level] || b.notify_level)}</b>`);
   return out;
 }
@@ -538,10 +619,16 @@ function judgeCard(st) {
   else if (!["dose_due"].includes(st.type) && st.text && st.type !== "setup") h += `<div class="scene">${esc(st.text)}</div>`;
   h += `<div class="verdict k-${k.k}"><span class="badge">${esc(k.badge)}</span>${k.then ? `<span class="then ${k.tc || ""}">${esc(k.then)}</span>` : ""}<span class="who">${esc(deciderTxt)}</span></div>`;
   if (st.reason && st.type !== "profile") h += `<h3>왜</h3><div class="why">${esc(st.reason)}</div>`;
+  const u = st.undo;
+  if (u && (u.changes || []).length) h += `<h3>${st.mark === "고침" ? "고친 것" : "되돌린 것"} (전 → 후)</h3><ul class="changes">` +
+    u.changes.map((x) => `<li><b>${esc(x.what)}</b> <s>${esc(x.before)}</s> → <b>${esc(x.after)}</b></li>`).join("") + `</ul>`;
+  if (u && (u.conflicts || []).length) h += `<h3>그대로 둔 것</h3><ul class="changes conf">` +
+    u.conflicts.map((x) => `<li><b>${esc(x.what)}</b> — 뒤의 ${esc(targetLabel(x.changed_by))}에서 다시 바뀌어 덮어쓰지 않음</li>`).join("") + `</ul>`;
+  if (u && u.sent_notifications) h += `<div class="none">이미 보낸 알림 ${u.sent_notifications}건은 취소할 수 없습니다 (받은 알림은 그대로).</div>`;
   const live = S.mode === "live" && S.view.pending && S.view.pending.event === st.id;
   if (st.cards.length || live) h += `<h3>제안한 일</h3><div class="none">${live ? "왼쪽 화면의 승인 요청에서 하나씩 승인·거절할 수 있습니다. 승인 전에는 아무것도 바뀌지 않습니다." : "왼쪽 화면의 승인 요청 카드 · 사용자가 승인한 것만 실행됩니다."}</div>`;
   const g = st.gate || {}, only = new Set([...Object.keys((g.detail || {}).stock || {}), (st.event || {}).item_seq, (g.detail || {}).item_seq].filter(Boolean));
-  const diff = diffStates(prevState(st), stateOf(st), only);
+  const diff = u && (u.changes || []).length ? null : diffStates(prevState(st), stateOf(st), only);   // undo: listed above
   if (diff) h += `<h3>바뀐 것</h3>` + (diff.length ? `<ul class="changes">${diff.map((x) => `<li>${x}</li>`).join("")}</ul>`
     : `<div class="none">${st.mark_class === "pending" ? "아직 없음 — 사용자의 답을 기다리는 중" : st.cards.length ? "승인한 뒤에 바뀜 — 바로 다음 ‘사용자 결정’ 항목에서 보입니다" : "바뀐 것 없음"}</div>`);
   const evH = (e) => `<div class="ev ${esc(e.level)}"><b>${esc(e.title)}</b>
@@ -556,19 +643,28 @@ function sidePanels(st) {
   const v = S.view, state = stateOf(st);
   if (!state) return `<div class="panel"><div class="empty">이 기록에는 상태 정보가 없습니다.</div></div>`;
   const sup = Object.fromEntries((state.supplements || []).map((s) => [s.report_no, s]));
+  // correction controls act on the current state: live, nothing waiting, the latest item selected
+  const canEdit = S.mode === "live" && !v.pending && (!st || st === v.steps[v.steps.length - 1]);
   let h = `<div class="panel"><h4>이 시점의 시간표<span>${esc(md(day(state.at)))} ${esc(hm(state.at))} · 알림 ${esc(LEVEL[state.notify_level] || "-")}</span></h4>`;
   if (state.final_only) h += `<div class="kind">이 기록에는 단계별 상태가 없어 끝난 시점 상태입니다.</div>`;
   h += `<table class="sched">` + (state.schedule || []).map((e) => {
     const s = e.kind === "supplement" ? sup[e.ref] : null, paused = s && !s.active;
     const name = s ? `${esc(s.slot)}` : `${esc(drug(e.name))} <span class="kind">처방약</span>`;
     const tag = paused ? `<span class="tag paused" title="${esc(s.paused_reason || "")}">쉬는 중</span>` : e.taken ? `<span class="tag taken">먹음</span>` : e.off ? `<span class="tag" title="${esc(e.off)}">오늘 없음</span>` : "";
-    return `<tr><td class="tm">${esc(e.time)}</td><td class="${paused || e.off ? "offr" : ""}">${name}</td><td class="tg">${tag}</td></tr>`;
+    const key = `${e.ref}|${e.time}`;
+    const ed = canEdit ? `<td class="ed">${s ? `<button class="mini" data-sup="${esc(key)}" title="시간을 바꾸거나 쉬기·다시 먹기">바꾸기</button>` : ""}</td>` : "";
+    let row = `<tr><td class="tm">${esc(e.time)}</td><td class="${paused || e.off ? "offr" : ""}">${name}</td><td class="tg">${tag}</td>${ed}</tr>`;
+    if (canEdit && s && S.editSup === key) row += `<tr><td colspan="4"><div class="fixer"><input type="time" id="sup-time" value="${esc(e.time)}" aria-label="${esc(s.slot)} 시간">
+      <button class="mini" id="sup-save">시간 저장</button><button class="mini" id="sup-toggle">${s.active ? "쉬기" : "다시 먹기"}</button><button class="mini" id="sup-close">닫기</button></div></td></tr>`;
+    return row;
   }).join("") + `</table></div>`;
   h += `<div class="panel"><h4>남은 약</h4>` + ((state.stock || []).map((s) => {
     const low = s.days_left != null && s.days_left <= 5;
-    return `<div class="stock"><b>${esc(drug(s.name))}</b> <span class="sm">${s.start ? `${esc(md(s.start))}~${esc(md(s.end || ""))}` : ""}</span><br>` +
-      (s.status === "known" ? `<span class="n ${low ? "low" : ""}">${+s.remaining}개</span> <span class="sm">${+s.days_left}일분 · ${esc(md(s.visit_by))}까지 방문 권장</span>`
-        : `<span class="unknown">모름</span> <span class="sm">빠진 회차가 있어 추정 안 함</span>`) + `</div>`;
+    const fix = canEdit ? ` <button class="mini" data-fix="${esc(s.item_seq)}" title="약 봉투를 세어 본 개수로 바꿈">개수 고치기</button>` : "";
+    return `<div class="stock"><b>${esc(drug(s.name))}</b> <span class="sm">${s.start ? `${esc(md(s.start))}~${esc(md(s.end || ""))}` : ""}</span>${fix}<br>` +
+      (s.status === "known" ? `<span class="n ${low ? "low" : ""}">${+s.remaining}개</span> <span class="sm">${+s.days_left}일분 · ${esc(md(s.visit_by))}까지 방문 권장${s.adjusted ? ` · ${esc(md(day(s.adjusted.at)))} 직접 센 ${+s.adjusted.count}개 기준` : ""}</span>`
+        : `<span class="unknown">모름</span> <span class="sm">빠진 회차가 있어 추정 안 함${canEdit ? " · 세어 보고 고칠 수 있음" : ""}</span>`) +
+      (canEdit && S.fixStock === s.item_seq ? `<div class="fixer"><input type="number" min="0" step="1" id="fix-n" placeholder="센 개수" aria-label="지금 남은 개수"><button class="mini" id="fix-save">저장</button><button class="mini" id="fix-close">닫기</button></div>` : "") + `</div>`;
   }).join("") || `<div class="none">진행 중 처방 없음</div>`) + `</div>`;
   const o = v.outputs || {}, upto = st ? new Set(v.steps.slice(0, v.steps.indexOf(st) + 1).map((s) => s.id)) : null;
   const vis = (arr) => (arr || []).filter((x) => !upto || upto.has(x.event));
@@ -588,6 +684,30 @@ function renderRight() {
   el.innerHTML = `<div class="rgrid">${st ? judgeCard(st) : `<div class="card"><div class="empty">왼쪽에서 항목을 누르면 비서의 판단이 여기 나옵니다.</div></div>`}<div class="side">${sidePanels(st)}</div></div>`;
   el.scrollTop = keepTop;
   const d = $("devstep"); if (d) d.ontoggle = () => S.devStep = d.open;
+  bindFixers(el);
+}
+
+function bindFixers(el) {
+  const post = async (path, body) => { S.fixStock = S.editSup = null; setView(await api(path, body), true); };
+  el.querySelectorAll("[data-fix]").forEach((b) => b.onclick = () => { S.fixStock = S.fixStock === b.dataset.fix ? null : b.dataset.fix; S.editSup = null; renderRight(); const n = $("fix-n"); if (n) n.focus(); });
+  el.querySelectorAll("[data-sup]").forEach((b) => b.onclick = () => { S.editSup = S.editSup === b.dataset.sup ? null : b.dataset.sup; S.fixStock = null; renderRight(); });
+  if ($("fix-save")) {
+    const save = () => { const n = $("fix-n").value; if (n === "" || +n < 0) { $("err").textContent = "남은 개수를 0 이상으로 입력해 주세요."; return; } post("/api/live/stock", { item_seq: S.fixStock, count: +n }); };
+    $("fix-save").onclick = save;
+    $("fix-n").onkeydown = (e) => { if (e.key === "Enter") save(); };
+    $("fix-close").onclick = () => { S.fixStock = null; renderRight(); };
+  }
+  if ($("sup-save")) {
+    const [ref, old] = S.editSup.split("|"), cur = stateOf(S.view.steps.find((s) => s.key === S.sel)) || S.view.current_state;
+    const sup = (cur.supplements || []).find((s) => s.report_no === ref) || {};
+    $("sup-save").onclick = () => {
+      const t = $("sup-time").value; if (!t) return;
+      const times = cur.schedule.filter((x) => x.kind === "supplement" && x.ref === ref).map((x) => x.time === old ? t : x.time);
+      post("/api/live/supplement", { supplement: ref, time: times });
+    };
+    $("sup-toggle").onclick = () => post("/api/live/supplement", { supplement: ref, active: !sup.active });
+    $("sup-close").onclick = () => { S.editSup = null; renderRight(); };
+  }
 }
 
 // ---------- top bar ----------

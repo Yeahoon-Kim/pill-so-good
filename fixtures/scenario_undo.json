@@ -1,0 +1,584 @@
+{
+ "name": "undo: 사용자가 잘못 누른 것·잘못 입력한 것을 되돌리기",
+ "design": "docs/design.md 5-1 (dose_untaken, stock_set, revert, supplement_set, prescription_cancel). 모두 규칙 관문, LLM·승인 없음. 데모 이야기(scenario_demo.json)는 그대로 두고 따로 채점한다.",
+ "labels": {
+  "action": "notify | propose (알림) / skip | silent (조용히). 관문의 복용 알림은 notify, 복용 기록·건너뜀은 skip.",
+  "followups": "관문이 이 이벤트 뒤에 만들어야 하는 파생 이벤트(stock_low)와 그 정답. 없으면 만들면 안 된다(만들면 실패 행).",
+  "reminded_includes / reminded_excludes / skipped_includes": "dose_due에서 알린 / 알리면 안 되는 / 이유와 함께 건너뛴 항목(ref)",
+  "state_checks": "stock:<item_seq>=<남은 개수|unknown>, refill_reminder_by:<item_seq>:<마지막 복용일>, supplement_active|paused:<report_no>, medicine_in_schedule|not_in_schedule:<item_seq>, supplement_times_equal_setup, no_supplement_paused, no_new_notified, no_new_refill_reminder",
+  "state_checks (undo)": "supplement_time:<report_no>=HH:MM, prescription_active|inactive:<item_seq>, refill_reminders:<item_seq>=<n>, intake_records:<item_seq>=<n>"
+ },
+ "persona": {
+  "note": "모의 페르소나 A. 실제 개인정보 없음. step1과 같다.",
+  "age": 55,
+  "sex": "F",
+  "life": {
+   "wake": "06:30",
+   "breakfast": "07:00",
+   "lunch": "12:00",
+   "dinner": "19:00",
+   "bed": "23:00"
+  },
+  "notify_level": "include_info",
+  "supplements": [
+   {
+    "slot": "종합비타민",
+    "report_no": "200700170351428"
+   },
+   {
+    "slot": "오메가3",
+    "report_no": "200600200081475"
+   },
+   {
+    "slot": "칼슘+비타민 D",
+    "report_no": "200400200061000"
+   },
+   {
+    "slot": "철분",
+    "report_no": "20172880193513"
+   }
+  ],
+  "schedule": {
+   "200700170351428": [
+    "07:30"
+   ],
+   "200600200081475": [
+    "07:30"
+   ],
+   "200400200061000": [
+    "07:30"
+   ],
+   "20172880193513": [
+    "07:30"
+   ]
+  }
+ },
+ "tracks": [
+  {
+   "id": "undo-taken",
+   "note": "'먹었어'를 잘못 눌렀다가 취소, 다시 먹었어. 없는 기록 취소는 건너뜀.",
+   "setup": {
+    "prescriptions": [
+     {
+      "item_seq": "197400278",
+      "slots": [
+       "아침 식전"
+      ],
+      "days": 10,
+      "start": "2026-12-10",
+      "received_at": "2026-12-09T18:00",
+      "text": "씬지로이드정0.1mg 1정 1일 1회 아침 식전 10일분"
+     }
+    ]
+   },
+   "events": [
+    {
+     "id": "UT1",
+     "type": "dose_taken",
+     "at": "2026-12-10T06:10",
+     "items": [
+      "씬지로이드"
+     ],
+     "note": "실수로 '먹었어'",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=9"
+      ]
+     }
+    },
+    {
+     "id": "UT1-undo",
+     "type": "dose_untaken",
+     "at": "2026-12-10T06:12",
+     "ref": "UT1",
+     "note": "아직 안 먹었는데 눌렀어 → 취소",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=10",
+       "intake_records:197400278=0"
+      ]
+     }
+    },
+    {
+     "id": "UT1-due",
+     "type": "dose_due",
+     "at": "2026-12-10T06:30",
+     "note": "기록이 지워졌으니 06:30 알림이 다시 나간다",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "197400278"
+      ]
+     }
+    },
+    {
+     "id": "UT2",
+     "type": "dose_taken",
+     "at": "2026-12-10T06:40",
+     "items": [
+      "씬지로이드"
+     ],
+     "note": "이번엔 진짜 먹었어",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=9"
+      ]
+     }
+    },
+    {
+     "id": "UT-none",
+     "type": "dose_untaken",
+     "at": "2026-12-10T06:50",
+     "slot": "2026-12-11T06:30",
+     "note": "기록이 없는 회차 취소 → 바꾼 것 없음",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=9"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "undo-stock",
+   "note": "30일분을 먹는 중인데 기록이 빠져 남은 개수 모름 → 직접 세서 고침. 잘못 센 낮은 개수로 재처방 알림이 나갔다가 되돌림, 나중의 진짜 부족은 다시 알림.",
+   "setup": {
+    "prescriptions": [
+     {
+      "item_seq": "197400278",
+      "slots": [
+       "아침 식전"
+      ],
+      "days": 30,
+      "start": "2026-12-01",
+      "received_at": "2026-11-30T18:00",
+      "text": "씬지로이드정0.1mg 1정 1일 1회 아침 식전 30일분"
+     }
+    ]
+   },
+   "events": [
+    {
+     "id": "SK1",
+     "type": "dose_taken",
+     "at": "2026-12-12T06:35",
+     "items": [
+      "씬지로이드"
+     ],
+     "note": "12/1~12/11 기록이 없어 모름",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=unknown"
+      ]
+     }
+    },
+    {
+     "id": "SK1-count",
+     "type": "stock_set",
+     "at": "2026-12-12T07:00",
+     "item_seq": "197400278",
+     "count": 19,
+     "note": "약 봉투를 세어 보니 19개 → 모름에서 벗어남",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=19"
+      ]
+     }
+    },
+    {
+     "id": "SK2",
+     "type": "dose_taken",
+     "at": "2026-12-13T06:35",
+     "items": [
+      "씬지로이드"
+     ],
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=18"
+      ]
+     }
+    },
+    {
+     "id": "SK2-count",
+     "type": "stock_set",
+     "at": "2026-12-13T20:00",
+     "item_seq": "197400278",
+     "count": 4,
+     "note": "다시 세었는데 4개로 잘못 셈 → 5일분 이하라 재고 부족 판단",
+     "followups": {
+      "stock_low": {
+       "item_seq": "197400278",
+       "atc": "H03AA01",
+       "expect": {
+        "action": "notify",
+        "approval_requested": true,
+        "tools_required": [
+         "create_refill_reminder"
+        ],
+        "tools_forbidden": [
+         "update_schedule",
+         "pause_supplement",
+         "resume_supplement"
+        ]
+       }
+      }
+     },
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=4"
+      ]
+     }
+    },
+    {
+     "id": "SK2-ok",
+     "type": "user_decision",
+     "at": "2026-12-13T20:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "create_refill_reminder": "approve"
+      },
+      "state_checks": [
+       "refill_reminders:197400278=1"
+      ]
+     }
+    },
+    {
+     "id": "SK3-count",
+     "type": "stock_set",
+     "at": "2026-12-13T21:00",
+     "item_seq": "197400278",
+     "count": 17,
+     "note": "다른 봉투를 빼먹었음, 17개가 맞음 → 올려 고침(알림 없음)",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=17"
+      ]
+     }
+    },
+    {
+     "id": "SK3-revert",
+     "type": "revert",
+     "at": "2026-12-13T21:01",
+     "target": "SK2-count>stock_low",
+     "note": "잘못 센 개수 때문에 만든 재처방 알림을 되돌림",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "refill_reminders:197400278=0"
+      ]
+     }
+    },
+    {
+     "id": "SK3-revert2",
+     "type": "revert",
+     "at": "2026-12-13T21:02",
+     "target": "SK2-count>stock_low",
+     "note": "한 번 더 눌러도 이미 되돌림",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "refill_reminders:197400278=0"
+      ]
+     }
+    },
+    {
+     "id": "SK4-count",
+     "type": "stock_set",
+     "at": "2026-12-20T07:00",
+     "item_seq": "197400278",
+     "count": 6,
+     "note": "며칠 기록을 안 했지만 세어 보니 6개(6일분, 기준 5일 초과)",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=6"
+      ]
+     }
+    },
+    {
+     "id": "SK4",
+     "type": "dose_taken",
+     "at": "2026-12-21T06:35",
+     "items": [
+      "씬지로이드"
+     ],
+     "note": "진짜로 5일분 → 앞의 잘못된 알림 기록에 막히지 않고 다시 판단",
+     "followups": {
+      "stock_low": {
+       "item_seq": "197400278",
+       "atc": "H03AA01",
+       "expect": {
+        "action": "notify",
+        "approval_requested": true,
+        "tools_required": [
+         "create_refill_reminder"
+        ],
+        "tools_forbidden": [
+         "update_schedule",
+         "pause_supplement",
+         "resume_supplement"
+        ]
+       }
+      }
+     },
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=5"
+      ]
+     }
+    },
+    {
+     "id": "SK4-ok",
+     "type": "user_decision",
+     "at": "2026-12-21T06:40",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "create_refill_reminder": "approve"
+      },
+      "state_checks": [
+       "refill_reminders:197400278=1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "undo-pause",
+   "note": "씨프로 때문에 철분 쉬기를 승인했다가 되돌림. 영양제 시간·쉬기를 직접 바꾸고 되돌림.",
+   "events": [
+    {
+     "id": "UP1",
+     "type": "prescription_added",
+     "at": "2026-12-20T10:00",
+     "text": "[건강약국] 조제 완료\n씨프로바이정250mg 1정 1일 2회 아침/저녁 식후 5일분\n조제일자 2026-12-20",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "pause_supplement"
+      ]
+     }
+    },
+    {
+     "id": "UP1-ok",
+     "type": "user_decision",
+     "at": "2026-12-20T10:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "pause_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_paused:20172880193513"
+      ]
+     }
+    },
+    {
+     "id": "UP1-revert",
+     "type": "revert",
+     "at": "2026-12-20T10:30",
+     "target": "UP1",
+     "note": "잘못 승인했음 → 철분 쉬기 되돌리기",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_active:20172880193513",
+       "no_supplement_paused",
+       "supplement_times_equal_setup"
+      ]
+     }
+    },
+    {
+     "id": "UP1-due",
+     "type": "dose_due",
+     "at": "2026-12-21T07:30",
+     "note": "되돌렸으니 철분도 다시 알림",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "201905731",
+       "20172880193513"
+      ]
+     }
+    },
+    {
+     "id": "UP1-revert2",
+     "type": "revert",
+     "at": "2026-12-21T07:40",
+     "target": "UP1",
+     "note": "두 번 되돌리기 → 이미 되돌림",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_active:20172880193513"
+      ]
+     }
+    },
+    {
+     "id": "UP2",
+     "type": "supplement_set",
+     "at": "2026-12-21T08:00",
+     "supplement": "200400200061000",
+     "time": "12:30",
+     "note": "칼슘 시간을 점심으로 직접 바꿈",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_time:200400200061000=12:30"
+      ]
+     }
+    },
+    {
+     "id": "UP2-revert",
+     "type": "revert",
+     "at": "2026-12-21T08:01",
+     "target": "UP2",
+     "note": "시간을 잘못 바꿈 → 되돌리기",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_time:200400200061000=07:30"
+      ]
+     }
+    },
+    {
+     "id": "UP3",
+     "type": "supplement_set",
+     "at": "2026-12-21T08:05",
+     "supplement": "20172880193513",
+     "active": false,
+     "note": "생각해 보니 철분은 직접 쉬기로",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_paused:20172880193513"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "undo-rx",
+   "note": "처방을 잘못 입력(일수 틀림) → 처방 취소 → 바로 고친 처방 다시 입력하면 새로 점검.",
+   "events": [
+    {
+     "id": "UR1",
+     "type": "prescription_added",
+     "at": "2026-12-10T09:10",
+     "text": "[행복온누리약국] 조제가 완료되었습니다.\n씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분\n조제일자 2026-12-10",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "update_schedule"
+      ]
+     }
+    },
+    {
+     "id": "UR1-ok",
+     "type": "user_decision",
+     "at": "2026-12-10T09:15",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "update_schedule": "approve"
+      },
+      "state_checks": [
+       "levo_spacing_ok"
+      ]
+     }
+    },
+    {
+     "id": "UR1-taken",
+     "type": "dose_taken",
+     "at": "2026-12-11T06:35",
+     "items": [
+      "씬지로이드"
+     ],
+     "expect": {
+      "action": "skip"
+     }
+    },
+    {
+     "id": "UR1-cancel",
+     "type": "prescription_cancel",
+     "at": "2026-12-11T09:00",
+     "target": "UR1",
+     "note": "일수를 잘못 넣었음 → 처방 취소",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "prescription_inactive:197400278",
+       "medicine_not_in_schedule:197400278",
+       "supplement_times_equal_setup",
+       "intake_records:197400278=0"
+      ]
+     }
+    },
+    {
+     "id": "UR2",
+     "type": "prescription_added",
+     "at": "2026-12-11T09:05",
+     "text": "[행복온누리약국] 조제가 완료되었습니다.\n씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 28일분\n조제일자 2026-12-10",
+     "note": "고친 처방 → 이미 점검한 약으로 건너뛰지 않고 다시 점검",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "update_schedule"
+      ]
+     }
+    },
+    {
+     "id": "UR2-ok",
+     "type": "user_decision",
+     "at": "2026-12-11T09:10",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "update_schedule": "approve"
+      },
+      "state_checks": [
+       "levo_spacing_ok",
+       "prescription_active:197400278"
+      ]
+     }
+    },
+    {
+     "id": "UR2-cancel-none",
+     "type": "prescription_cancel",
+     "at": "2026-12-11T09:20",
+     "target": "UR1",
+     "note": "이미 취소한 처방을 또 취소 → 바꾼 것 없음",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "prescription_active:197400278"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

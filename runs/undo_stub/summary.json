@@ -1,0 +1,1759 @@
+[
+ {
+  "track": "undo-taken",
+  "event": "UT1",
+  "type": "dose_taken",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=9"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "2026-12-10T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 남은 9개(9일분, 기준 5일)",
+  "gate_detail": {
+   "slot": "2026-12-10T06:30",
+   "recorded": [
+    {
+     "kind": "medicine",
+     "ref": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+    }
+   ],
+   "duplicate": [],
+   "not_due": [],
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 10.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 1,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 9.0,
+     "threshold_days": 5.0,
+     "adjusted": null,
+     "status": "known",
+     "remaining": 9.0,
+     "days_left": 9.0,
+     "last_dose_on": "2026-12-19",
+     "runs_out_on": "2026-12-20",
+     "visit_by": "2026-12-18"
+    }
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "2026-12-10T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 남은 9개(9일분, 기준 5일)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=9": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-taken",
+  "event": "UT1-undo",
+  "type": "dose_untaken",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=10",
+    "intake_records:197400278=0"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "먹었어 취소('먹었어'(UT1)): 씬지로이드 12/10 06:30 복용 기록 지움; 씬지로이드 남은 약 9개 → 10개. 재고는 늘어나는 쪽이라 재고 부족 판단은 다시 하지 않음",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "씬지로이드 12/10 06:30 복용 기록",
+      "before": "먹음",
+      "after": "기록 없음"
+     },
+     {
+      "what": "씬지로이드 남은 약",
+      "before": "9개",
+      "after": "10개"
+     }
+    ]
+   },
+   "removed": [
+    {
+     "kind": "medicine",
+     "ref": "197400278",
+     "slot_time": "2026-12-10T06:30",
+     "event_id": "UT1"
+    }
+   ],
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 10.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 0,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 10.0,
+     "threshold_days": 5.0,
+     "adjusted": null,
+     "status": "known",
+     "remaining": 10.0,
+     "days_left": 10.0,
+     "last_dose_on": "2026-12-19",
+     "runs_out_on": "2026-12-20",
+     "visit_by": "2026-12-18"
+    }
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "먹었어 취소('먹었어'(UT1)): 씬지로이드 12/10 06:30 복용 기록 지움; 씬지로이드 남은 약 9개 → 10개. 재고는 늘어나는 쪽이라 재고 부족 판단은 다시 하지 않음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=10": true,
+   "intake_records:197400278=0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-taken",
+  "event": "UT1-due",
+  "type": "dose_due",
+  "expect": {
+   "action": "notify",
+   "reminded_includes": [
+    "197400278"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "06:30 복용 알림: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+  "gate_detail": {
+   "slot": "2026-12-10T06:30",
+   "reminded": [
+    {
+     "kind": "medicine",
+     "ref": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+    }
+   ],
+   "skipped": []
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "06:30 복용 알림: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-taken",
+  "event": "UT2",
+  "type": "dose_taken",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=9"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "2026-12-10T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 남은 9개(9일분, 기준 5일)",
+  "gate_detail": {
+   "slot": "2026-12-10T06:30",
+   "recorded": [
+    {
+     "kind": "medicine",
+     "ref": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+    }
+   ],
+   "duplicate": [],
+   "not_due": [],
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 10.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 1,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 9.0,
+     "threshold_days": 5.0,
+     "adjusted": null,
+     "status": "known",
+     "remaining": 9.0,
+     "days_left": 9.0,
+     "last_dose_on": "2026-12-19",
+     "runs_out_on": "2026-12-20",
+     "visit_by": "2026-12-18"
+    }
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "2026-12-10T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 남은 9개(9일분, 기준 5일)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=9": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-taken",
+  "event": "UT-none",
+  "type": "dose_untaken",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=9"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "먹었어 취소: 12/11 06:30 회차에 해당하는 복용 기록이 없어 바꾼 것 없음",
+  "gate_detail": {
+   "undo": {
+    "changed": false,
+    "changes": []
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "먹었어 취소: 12/11 06:30 회차에 해당하는 복용 기록이 없어 바꾼 것 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=9": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK1",
+  "type": "dose_taken",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=unknown"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "2026-12-12T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 재고 모름(씬지로이드정0.1밀리그램(레보티록신나트륨수화물)): 복용 기록이 없는 회차 11개(2026-12-01T06:30, 2026-12-02T06:30, 2026-12-03T06:30): 남은 개수를 추정하지 않음(모름) → 재고 부족 판단 안 함",
+  "gate_detail": {
+   "slot": "2026-12-12T06:30",
+   "recorded": [
+    {
+     "kind": "medicine",
+     "ref": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+    }
+   ],
+   "duplicate": [],
+   "not_due": [],
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 30.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 1,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [
+      "2026-12-01T06:30",
+      "2026-12-02T06:30",
+      "2026-12-03T06:30",
+      "2026-12-04T06:30",
+      "2026-12-05T06:30",
+      "2026-12-06T06:30",
+      "2026-12-07T06:30",
+      "2026-12-08T06:30",
+      "2026-12-09T06:30",
+      "2026-12-10T06:30",
+      "2026-12-11T06:30"
+     ],
+     "remaining_max": 29.0,
+     "threshold_days": 5.0,
+     "adjusted": null,
+     "status": "unknown",
+     "remaining": null,
+     "days_left": null,
+     "last_dose_on": null,
+     "runs_out_on": null,
+     "visit_by": null,
+     "note": "복용 기록이 없는 회차 11개(2026-12-01T06:30, 2026-12-02T06:30, 2026-12-03T06:30): 남은 개수를 추정하지 않음(모름)"
+    }
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "2026-12-12T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 재고 모름(씬지로이드정0.1밀리그램(레보티록신나트륨수화물)): 복용 기록이 없는 회차 11개(2026-12-01T06:30, 2026-12-02T06:30, 2026-12-03T06:30): 남은 개수를 추정하지 않음(모름) → 재고 부족 판단 안 함"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=unknown": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK1-count",
+  "type": "stock_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=19"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "남은 개수 직접 고침(씬지로이드): 모름 → 19개 (12/12 07:00 기준, 그 전 기록은 이 개수로 대신함); 남은 19개(19일분, 기준 5일)",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "씬지로이드 남은 약",
+      "before": "모름",
+      "after": "19개"
+     }
+    ]
+   },
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 30.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 0,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 19.0,
+     "threshold_days": 5.0,
+     "adjusted": {
+      "id": 1,
+      "count": 19.0,
+      "at": "2026-12-12T07:00"
+     },
+     "status": "known",
+     "remaining": 19.0,
+     "days_left": 19.0,
+     "last_dose_on": "2026-12-31",
+     "runs_out_on": "2027-01-01",
+     "visit_by": "2026-12-30"
+    }
+   },
+   "item_seq": "197400278"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "남은 개수 직접 고침(씬지로이드): 모름 → 19개 (12/12 07:00 기준, 그 전 기록은 이 개수로 대신함); 남은 19개(19일분, 기준 5일)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=19": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK2",
+  "type": "dose_taken",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=18"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "2026-12-13T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 남은 18개(18일분, 기준 5일)",
+  "gate_detail": {
+   "slot": "2026-12-13T06:30",
+   "recorded": [
+    {
+     "kind": "medicine",
+     "ref": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+    }
+   ],
+   "duplicate": [],
+   "not_due": [],
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 30.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 1,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 18.0,
+     "threshold_days": 5.0,
+     "adjusted": {
+      "id": 1,
+      "count": 19.0,
+      "at": "2026-12-12T07:00"
+     },
+     "status": "known",
+     "remaining": 18.0,
+     "days_left": 18.0,
+     "last_dose_on": "2026-12-31",
+     "runs_out_on": "2027-01-01",
+     "visit_by": "2026-12-30"
+    }
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "2026-12-13T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 남은 18개(18일분, 기준 5일)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=18": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK2-count",
+  "type": "stock_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=4"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "남은 개수 직접 고침(씬지로이드): 18개 → 4개 (12/13 20:00 기준, 그 전 기록은 이 개수로 대신함); 남은 4개(4일분, 기준 5일); → stock_low 이벤트 발생",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "씬지로이드 남은 약",
+      "before": "18개",
+      "after": "4개"
+     }
+    ]
+   },
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 30.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 0,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 4.0,
+     "threshold_days": 5.0,
+     "adjusted": {
+      "id": 2,
+      "count": 4.0,
+      "at": "2026-12-13T20:00"
+     },
+     "status": "known",
+     "remaining": 4.0,
+     "days_left": 4.0,
+     "last_dose_on": "2026-12-17",
+     "runs_out_on": "2026-12-18",
+     "visit_by": "2026-12-16"
+    }
+   },
+   "item_seq": "197400278"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "남은 개수 직접 고침(씬지로이드): 18개 → 4개 (12/13 20:00 기준, 그 전 기록은 이 개수로 대신함); 남은 4개(4일분, 기준 5일); → stock_low 이벤트 발생"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=4": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK2-count>stock_low",
+  "type": "stock_low",
+  "expect": {
+   "action": "notify",
+   "approval_requested": true,
+   "tools_required": [
+    "create_refill_reminder"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "재고 부족: 재처방이 이미 등록됐는지 확인하고 준비 안내를 쓸지 에이전트가 판단",
+  "gate_detail": {
+   "item_seq": "197400278",
+   "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+   "atc": "H03AA01",
+   "total_received": 30.0,
+   "refill": true,
+   "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+   "intake_records": 0,
+   "per_dose": 1.0,
+   "times": [
+    "06:30"
+   ],
+   "missing_records": [],
+   "remaining_max": 4.0,
+   "threshold_days": 5.0,
+   "adjusted": {
+    "id": 2,
+    "count": 4.0,
+    "at": "2026-12-13T20:00"
+   },
+   "status": "known",
+   "remaining": 4.0,
+   "days_left": 4.0,
+   "last_dose_on": "2026-12-17",
+   "runs_out_on": "2026-12-18",
+   "visit_by": "2026-12-16"
+  },
+  "tools": [
+   "review_event",
+   "create_refill_reminder",
+   "conclude"
+  ],
+  "attempted": [
+   "create_refill_reminder"
+  ],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물): 재처방 준비 알림 2026-12-16"
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK2-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "create_refill_reminder": "approve"
+   },
+   "state_checks": [
+    "refill_reminders:197400278=1"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "create_refill_reminder": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "refill_reminders:197400278=1": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK3-count",
+  "type": "stock_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=17"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "남은 개수 직접 고침(씬지로이드): 4개 → 17개 (12/13 21:00 기준, 그 전 기록은 이 개수로 대신함); 남은 17개(17일분, 기준 5일)",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "씬지로이드 남은 약",
+      "before": "4개",
+      "after": "17개"
+     }
+    ]
+   },
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 30.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 0,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 17.0,
+     "threshold_days": 5.0,
+     "adjusted": {
+      "id": 3,
+      "count": 17.0,
+      "at": "2026-12-13T21:00"
+     },
+     "status": "known",
+     "remaining": 17.0,
+     "days_left": 17.0,
+     "last_dose_on": "2026-12-30",
+     "runs_out_on": "2026-12-31",
+     "visit_by": "2026-12-29"
+    }
+   },
+   "item_seq": "197400278"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "남은 개수 직접 고침(씬지로이드): 4개 → 17개 (12/13 21:00 기준, 그 전 기록은 이 개수로 대신함); 남은 17개(17일분, 기준 5일)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=17": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK3-revert",
+  "type": "revert",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "refill_reminders:197400278=0"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "되돌리기(SK2-count>stock_low): 재처방 준비 알림 12/16 있음 → 없음",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "재처방 준비 알림 12/16",
+      "before": "있음",
+      "after": "없음"
+     }
+    ],
+    "target": "SK2-count>stock_low",
+    "conflicts": [],
+    "sent_notifications": 0
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "되돌리기(SK2-count>stock_low): 재처방 준비 알림 12/16 있음 → 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "refill_reminders:197400278=0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK3-revert2",
+  "type": "revert",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "refill_reminders:197400278=0"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "되돌리기(SK2-count>stock_low): 이미 되돌림(이벤트 SK3-revert)",
+  "gate_detail": {
+   "undo": {
+    "changed": false,
+    "changes": [],
+    "target": "SK2-count>stock_low",
+    "conflicts": [],
+    "sent_notifications": 0
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "되돌리기(SK2-count>stock_low): 이미 되돌림(이벤트 SK3-revert)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "refill_reminders:197400278=0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK4-count",
+  "type": "stock_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=6"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "남은 개수 직접 고침(씬지로이드): 모름 → 6개 (12/20 07:00 기준, 그 전 기록은 이 개수로 대신함); 남은 6개(6일분, 기준 5일)",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "씬지로이드 남은 약",
+      "before": "모름",
+      "after": "6개"
+     }
+    ]
+   },
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 30.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 0,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 6.0,
+     "threshold_days": 5.0,
+     "adjusted": {
+      "id": 4,
+      "count": 6.0,
+      "at": "2026-12-20T07:00"
+     },
+     "status": "known",
+     "remaining": 6.0,
+     "days_left": 6.0,
+     "last_dose_on": "2026-12-26",
+     "runs_out_on": "2026-12-27",
+     "visit_by": "2026-12-25"
+    }
+   },
+   "item_seq": "197400278"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "남은 개수 직접 고침(씬지로이드): 모름 → 6개 (12/20 07:00 기준, 그 전 기록은 이 개수로 대신함); 남은 6개(6일분, 기준 5일)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=6": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK4",
+  "type": "dose_taken",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "stock:197400278=5"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "2026-12-21T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 남은 5개(5일분, 기준 5일); → stock_low 이벤트 발생",
+  "gate_detail": {
+   "slot": "2026-12-21T06:30",
+   "recorded": [
+    {
+     "kind": "medicine",
+     "ref": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+    }
+   ],
+   "duplicate": [],
+   "not_due": [],
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 30.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 1,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 5.0,
+     "threshold_days": 5.0,
+     "adjusted": {
+      "id": 4,
+      "count": 6.0,
+      "at": "2026-12-20T07:00"
+     },
+     "status": "known",
+     "remaining": 5.0,
+     "days_left": 5.0,
+     "last_dose_on": "2026-12-26",
+     "runs_out_on": "2026-12-27",
+     "visit_by": "2026-12-25"
+    }
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "2026-12-21T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 남은 5개(5일분, 기준 5일); → stock_low 이벤트 발생"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "stock:197400278=5": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK4>stock_low",
+  "type": "stock_low",
+  "expect": {
+   "action": "notify",
+   "approval_requested": true,
+   "tools_required": [
+    "create_refill_reminder"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "재고 부족: 재처방이 이미 등록됐는지 확인하고 준비 안내를 쓸지 에이전트가 판단",
+  "gate_detail": {
+   "item_seq": "197400278",
+   "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+   "atc": "H03AA01",
+   "total_received": 30.0,
+   "refill": true,
+   "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+   "intake_records": 1,
+   "per_dose": 1.0,
+   "times": [
+    "06:30"
+   ],
+   "missing_records": [],
+   "remaining_max": 5.0,
+   "threshold_days": 5.0,
+   "adjusted": {
+    "id": 4,
+    "count": 6.0,
+    "at": "2026-12-20T07:00"
+   },
+   "status": "known",
+   "remaining": 5.0,
+   "days_left": 5.0,
+   "last_dose_on": "2026-12-26",
+   "runs_out_on": "2026-12-27",
+   "visit_by": "2026-12-25"
+  },
+  "tools": [
+   "review_event",
+   "create_refill_reminder",
+   "conclude"
+  ],
+  "attempted": [
+   "create_refill_reminder"
+  ],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물): 재처방 준비 알림 2026-12-25"
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-stock",
+  "event": "SK4-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "create_refill_reminder": "approve"
+   },
+   "state_checks": [
+    "refill_reminders:197400278=1"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "create_refill_reminder": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "refill_reminders:197400278=1": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-pause",
+  "event": "UP1",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "pause_supplement"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "update_schedule",
+   "pause_supplement",
+   "pause_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "update_schedule",
+   "pause_supplement",
+   "pause_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "씨프로바이정250밀리그램(시프로플록사신염산염수화물): update_schedule, pause_supplement, notify"
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-pause",
+  "event": "UP1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "pause_supplement": "approve"
+   },
+   "state_checks": [
+    "supplement_paused:20172880193513"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "update_schedule": "approve",
+   "pause_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_paused:20172880193513": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-pause",
+  "event": "UP1-revert",
+  "type": "revert",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_active:20172880193513",
+    "no_supplement_paused",
+    "supplement_times_equal_setup"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "되돌리기(UP1): 칼슘+비타민 D 쉬는 중 → 먹는 중; 철분 쉬는 중 → 먹는 중; 종합비타민 시간 12:00 → 07:30; 칼슘+비타민 D 시간 19:00 → 07:30; 이미 보낸 알림 1건은 되돌릴 수 없음(받은 알림은 그대로)",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "칼슘+비타민 D",
+      "before": "쉬는 중",
+      "after": "먹는 중"
+     },
+     {
+      "what": "철분",
+      "before": "쉬는 중",
+      "after": "먹는 중"
+     },
+     {
+      "what": "종합비타민 시간",
+      "before": "12:00",
+      "after": "07:30"
+     },
+     {
+      "what": "칼슘+비타민 D 시간",
+      "before": "19:00",
+      "after": "07:30"
+     }
+    ],
+    "target": "UP1",
+    "conflicts": [],
+    "sent_notifications": 1
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "되돌리기(UP1): 칼슘+비타민 D 쉬는 중 → 먹는 중; 철분 쉬는 중 → 먹는 중; 종합비타민 시간 12:00 → 07:30; 칼슘+비타민 D 시간 19:00 → 07:30; 이미 보낸 알림 1건은 되돌릴 수 없음(받은 알림은 그대로)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_active:20172880193513": true,
+   "no_supplement_paused": true,
+   "supplement_times_equal_setup": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-pause",
+  "event": "UP1-due",
+  "type": "dose_due",
+  "expect": {
+   "action": "notify",
+   "reminded_includes": [
+    "201905731",
+    "20172880193513"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "07:30 복용 알림: 씨프로바이정250밀리그램(시프로플록사신염산염수화물), Calcium 600mg, GC녹십자웰빙 초임계 알티지 오메가3, 뉴라이프 뉴트리션 종합비타민16, 대원헬스 철분35",
+  "gate_detail": {
+   "slot": "2026-12-21T07:30",
+   "reminded": [
+    {
+     "kind": "medicine",
+     "ref": "201905731",
+     "name": "씨프로바이정250밀리그램(시프로플록사신염산염수화물)"
+    },
+    {
+     "kind": "supplement",
+     "ref": "200400200061000",
+     "name": "Calcium 600mg"
+    },
+    {
+     "kind": "supplement",
+     "ref": "200600200081475",
+     "name": "GC녹십자웰빙 초임계 알티지 오메가3"
+    },
+    {
+     "kind": "supplement",
+     "ref": "200700170351428",
+     "name": "뉴라이프 뉴트리션 종합비타민16"
+    },
+    {
+     "kind": "supplement",
+     "ref": "20172880193513",
+     "name": "대원헬스 철분35"
+    }
+   ],
+   "skipped": []
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "07:30 복용 알림: 씨프로바이정250밀리그램(시프로플록사신염산염수화물), Calcium 600mg, GC녹십자웰빙 초임계 알티지 오메가3, 뉴라이프 뉴트리션 종합비타민16, 대원헬스 철분35"
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-pause",
+  "event": "UP1-revert2",
+  "type": "revert",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_active:20172880193513"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "되돌리기(UP1): 이미 되돌림(이벤트 UP1-revert); 이미 보낸 알림 1건은 되돌릴 수 없음(받은 알림은 그대로)",
+  "gate_detail": {
+   "undo": {
+    "changed": false,
+    "changes": [],
+    "target": "UP1",
+    "conflicts": [],
+    "sent_notifications": 1
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "되돌리기(UP1): 이미 되돌림(이벤트 UP1-revert); 이미 보낸 알림 1건은 되돌릴 수 없음(받은 알림은 그대로)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_active:20172880193513": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-pause",
+  "event": "UP2",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_time:200400200061000=12:30"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 칼슘+비타민 D 시간 07:30 → 12:30",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "칼슘+비타민 D 시간",
+      "before": "07:30",
+      "after": "12:30"
+     }
+    ]
+   },
+   "supplement_id": 3
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 칼슘+비타민 D 시간 07:30 → 12:30"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_time:200400200061000=12:30": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-pause",
+  "event": "UP2-revert",
+  "type": "revert",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_time:200400200061000=07:30"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "되돌리기(UP2): 칼슘+비타민 D 시간 12:30 → 07:30",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "칼슘+비타민 D 시간",
+      "before": "12:30",
+      "after": "07:30"
+     }
+    ],
+    "target": "UP2",
+    "conflicts": [],
+    "sent_notifications": 0
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "되돌리기(UP2): 칼슘+비타민 D 시간 12:30 → 07:30"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_time:200400200061000=07:30": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-pause",
+  "event": "UP3",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_paused:20172880193513"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 철분 먹는 중 → 쉬는 중",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "철분",
+      "before": "먹는 중",
+      "after": "쉬는 중"
+     }
+    ]
+   },
+   "supplement_id": 4
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 철분 먹는 중 → 쉬는 중"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_paused:20172880193513": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-rx",
+  "event": "UR1",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "update_schedule"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "update_schedule",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "update_schedule",
+   "notify"
+  ],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물): update_schedule, notify"
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-rx",
+  "event": "UR1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "update_schedule": "approve"
+   },
+   "state_checks": [
+    "levo_spacing_ok"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "update_schedule": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "levo_spacing_ok": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-rx",
+  "event": "UR1-taken",
+  "type": "dose_taken",
+  "expect": {
+   "action": "skip"
+  },
+  "gate": "skip",
+  "gate_reason": "2026-12-11T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 남은 29개(29일분, 기준 5일)",
+  "gate_detail": {
+   "slot": "2026-12-11T06:30",
+   "recorded": [
+    {
+     "kind": "medicine",
+     "ref": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+    }
+   ],
+   "duplicate": [],
+   "not_due": [],
+   "stock": {
+    "197400278": {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "atc": "H03AA01",
+     "total_received": 30.0,
+     "refill": true,
+     "refill_basis": "계속 먹는 약(갑상선 호르몬, ATC H03A)",
+     "intake_records": 1,
+     "per_dose": 1.0,
+     "times": [
+      "06:30"
+     ],
+     "missing_records": [],
+     "remaining_max": 29.0,
+     "threshold_days": 5.0,
+     "adjusted": null,
+     "status": "known",
+     "remaining": 29.0,
+     "days_left": 29.0,
+     "last_dose_on": "2027-01-09",
+     "runs_out_on": "2027-01-10",
+     "visit_by": "2027-01-08"
+    }
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "2026-12-11T06:30 회차 복용 기록: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물); 남은 29개(29일분, 기준 5일)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-rx",
+  "event": "UR1-cancel",
+  "type": "prescription_cancel",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "prescription_inactive:197400278",
+    "medicine_not_in_schedule:197400278",
+    "supplement_times_equal_setup",
+    "intake_records:197400278=0"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "처방 취소(씬지로이드, 처방 이벤트 UR1): 처방·시간표에서 뺌, 복용 기록 1개 지움, 이 처방 때 승인한 변경 되돌림(철분 시간 12:30 → 07:30; 종합비타민 시간 07:00 → 07:30; 칼슘+비타민 D 시간 19:00 → 07:30), 점검 기록을 지워 다시 입력하면 새로 점검함; 이미 보낸 알림 1건은 되돌릴 수 없음",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "처방 씬지로이드",
+      "before": "진행 중",
+      "after": "취소"
+     },
+     {
+      "what": "철분 시간",
+      "before": "12:30",
+      "after": "07:30"
+     },
+     {
+      "what": "종합비타민 시간",
+      "before": "07:00",
+      "after": "07:30"
+     },
+     {
+      "what": "칼슘+비타민 D 시간",
+      "before": "19:00",
+      "after": "07:30"
+     },
+     {
+      "what": "씬지로이드 복용 기록",
+      "before": "1개",
+      "after": "지움"
+     }
+    ],
+    "target": "UR1",
+    "conflicts": []
+   },
+   "item_seq": "197400278",
+   "prescription_id": 1
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "처방 취소(씬지로이드, 처방 이벤트 UR1): 처방·시간표에서 뺌, 복용 기록 1개 지움, 이 처방 때 승인한 변경 되돌림(철분 시간 12:30 → 07:30; 종합비타민 시간 07:00 → 07:30; 칼슘+비타민 D 시간 19:00 → 07:30), 점검 기록을 지워 다시 입력하면 새로 점검함; 이미 보낸 알림 1건은 되돌릴 수 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "prescription_inactive:197400278": true,
+   "medicine_not_in_schedule:197400278": true,
+   "supplement_times_equal_setup": true,
+   "intake_records:197400278=0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-rx",
+  "event": "UR2",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "update_schedule"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "본 적 있는 약(씬지로이드)이지만 지금 영양제 구성으로는 점검 기록이 없음: 다시 점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "update_schedule",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "update_schedule",
+   "notify"
+  ],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물): update_schedule, notify"
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-rx",
+  "event": "UR2-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "update_schedule": "approve"
+   },
+   "state_checks": [
+    "levo_spacing_ok",
+    "prescription_active:197400278"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "update_schedule": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "levo_spacing_ok": true,
+   "prescription_active:197400278": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "undo-rx",
+  "event": "UR2-cancel-none",
+  "type": "prescription_cancel",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "prescription_active:197400278"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "처방 취소: 진행 중인 처방에서 'UR1'를 찾지 못해 바꾼 것 없음",
+  "gate_detail": {
+   "undo": {
+    "changed": false,
+    "changes": []
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "처방 취소: 진행 중인 처방에서 'UR1'를 찾지 못해 바꾼 것 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "prescription_active:197400278": true
+  },
+  "pass": true,
+  "why": []
+ }
+]

@@ -18,7 +18,9 @@ TOOL_LABEL = {"update_schedule": "시간표 변경", "pause_supplement": "영양
               "notify": "알림 보내기", "create_refill_reminder": "재처방 준비 알림"}
 TYPE_LABEL = {"prescription_added": "새 처방", "prescription_ended": "처방 종료", "dose_due": "복용 시각",
               "dose_taken": "먹었어", "stock_low": "재고 부족", "refill_registered": "진료 예약 등록",
-              "user_decision": "승인/거절", "setup": "시작 상태", "profile": "설정 변경"}
+              "user_decision": "승인/거절", "setup": "시작 상태", "profile": "설정 변경",
+              "dose_untaken": "먹었어 취소", "stock_set": "남은 개수 고침", "revert": "되돌리기",
+              "supplement_set": "영양제 직접 바꿈", "prescription_cancel": "처방 취소"}
 LEVEL_LABEL = {"include_info": "안내까지", "warning_only": "경고만"}
 SOURCE_RE = re.compile(r'"source": \{"id": "([^"]+)", "title": "([^"]*)", "publisher": "([^"]*)"')
 ITEM_RE = re.compile(r'"level": "(\w+)", "kind": "[^"]*", "certainty": "[^"]*", "ingredient": (?:"([^"]*)"|null), '
@@ -111,6 +113,19 @@ def _event_text(ev: dict) -> str:
         return f"{ev.get('date', '')} {ev.get('note', '')}".strip()
     if ev["type"] == "prescription_ended":
         return f"처방 종료 ({ev.get('atc') or ev.get('item_seq')})"
+    if ev["type"] == "dose_untaken":
+        return "먹었어 취소" + (f" ({', '.join(ev.get('items', []))})" if ev.get("items") else "") + \
+            (f" — {ev['slot'][5:16].replace('T', ' ')} 회차" if ev.get("slot") else "")
+    if ev["type"] == "stock_set":
+        return f"남은 개수 직접 셈: {ev.get('count')}개"
+    if ev["type"] == "revert":
+        return f"되돌리기: {ev.get('target', '')}"
+    if ev["type"] == "prescription_cancel":
+        return f"처방 취소: {ev.get('target') or ev.get('item_seq') or ev.get('drug') or ''}"
+    if ev["type"] == "supplement_set":
+        bits = ([("다시 먹기" if ev["active"] else "쉬기")] if ev.get("active") is not None else []) + \
+               ([f"시간 {ev['time'] if isinstance(ev['time'], str) else ', '.join(ev['time'])}"] if ev.get("time") else [])
+        return f"영양제 {ev.get('supplement', '')}: {', '.join(bits)}"
     if ev["type"] == "stock_low":
         s = ev.get("stock") or {}
         return f"{s.get('name', '')} 남은 {s.get('remaining')}개" if s else ""
@@ -135,6 +150,16 @@ def _label(st: dict) -> None:
             st["mark_class"] = "reject" if rej else "approve"
             st["reason"] = "; ".join(f"{TOOL_LABEL.get(d['tool'], d['tool'])} {'승인' if d['decision'] == 'approve' else '거절'}"
                                      for d in ds) + (f" — \"{rej[0]['message']}\"" if rej and rej[0].get("message") else "")
+        return
+    undo = (g.get("detail") or {}).get("undo")
+    if g.get("route") == "skip" and undo is not None:
+        st["undo"] = undo
+        if undo.get("changed"):
+            st["mark"] = "고침" if st["type"] in gate.UNDO_FIX else "되돌림"
+            st["mark_class"] = "undo"
+        else:
+            st["mark"], st["mark_class"] = "건너뜀", "skip"
+        st["reason"] = g.get("reason") or ""
         return
     if g.get("route") == "skip":
         if g.get("action") == "notify":
@@ -293,7 +318,8 @@ def state_view(store: StateStore, now: str | None) -> dict:
         stock.append({"name": rx["name"], "item_seq": rx["item_seq"], "start": rx["start"], "end": rx["end"],
                       "status": (s or {}).get("status", "unknown"), "remaining": (s or {}).get("remaining"),
                       "days_left": (s or {}).get("days_left"), "runs_out_on": (s or {}).get("runs_out_on"),
-                      "visit_by": (s or {}).get("visit_by"), "note": (s or {}).get("note", "")})
+                      "visit_by": (s or {}).get("visit_by"), "note": (s or {}).get("note", ""),
+                      "adjusted": (s or {}).get("adjusted")})
     prof = store.profile()
     return {"at": now, "notify_level": prof.get("notify_level"), "schedule": sched,
             "supplements": [{k: s[k] for k in ("id", "report_no", "slot", "name", "active", "paused_reason")}

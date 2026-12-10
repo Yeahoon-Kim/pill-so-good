@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import sqlite3
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,7 @@ create table if not exists prescriptions (
     id integer primary key, event_id text, item_seq text not null, name text not null, match_name text not null,
     atc text, ingredients text, per_dose real, slots text, times text, days integer, start text, end text,
     total_count real, raw_text text, active integer not null default 1, received_at text,
-    schedule_before integer);
+    schedule_before integer, canceled integer not null default 0);
 create table if not exists schedule (
     id integer primary key, kind text not null, ref text not null, name text not null, time text not null,
     label text, version integer not null);
@@ -42,7 +43,15 @@ create table if not exists refills (
     id integer primary key, item_seq text not null, kind text not null, date text, note text, event_id text,
     created text not null);
 create table if not exists drafts (id text primary key, event_id text, plan text not null, created text not null);
+create table if not exists stock_adjust (
+    id integer primary key, item_seq text not null, count real not null, at text not null, event_id text,
+    active integer not null default 1, created text not null);
+create table if not exists changes (
+    id integer primary key, event_id text, why text, kind text not null, target text not null, before text,
+    after text, reverted_by text, created text not null);
 """
+# Rows of these tables are logged in `changes` (before/after) so any event's changes can be undone generically.
+ROW_TABLES = ("supplements", "refills", "intake_log", "stock_adjust", "prescriptions")
 
 
 MEAL_KEYS = {"아침": "breakfast", "점심": "lunch", "저녁": "dinner"}
@@ -102,6 +111,114 @@ class StateStore:
         self.db = sqlite3.connect(self.path, check_same_thread=False)  # tools run in worker threads
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        try:                                   # state DBs written before undo support
+            self.db.execute("alter table prescriptions add column canceled integer not null default 0")
+        except sqlite3.OperationalError:
+            pass
+        self.actor: str | None = None          # event whose handling is writing right now (see acting)
+        self.why = "gate"                      # gate | write (approved tool) | user (undo/fix) | rx (prescription bookkeeping)
+
+    # --- change log (undo) -----------------------------------------------------------------------------------
+    @contextmanager
+    def acting(self, event_id: str | None, why: str):
+        """Every state change inside is logged in `changes` under this event, so it can be reverted later."""
+        saved = (self.actor, self.why)
+        self.actor, self.why = event_id, why
+        try:
+            yield
+        finally:
+            self.actor, self.why = saved
+
+    def _log_change(self, kind: str, target: str, before, after) -> None:
+        if before == after:
+            return
+        self.db.execute("insert into changes (event_id, why, kind, target, before, after, created) values (?,?,?,?,?,?,?)",
+                        (self.actor, self.why, kind, str(target), json.dumps(before, ensure_ascii=False),
+                         json.dumps(after, ensure_ascii=False), now_iso()))
+
+    def changes(self, event_id: str | None = None) -> list[dict]:
+        q, args = "select * from changes", ()
+        if event_id is not None:
+            q, args = q + " where event_id = ?", (event_id,)
+        out = []
+        for r in self.db.execute(q + " order by id", args):
+            d = dict(r)
+            d["before"], d["after"] = json.loads(d["before"]), json.loads(d["after"])
+            out.append(d)
+        return out
+
+    def _row(self, table: str, rid) -> dict | None:
+        assert table in ROW_TABLES
+        r = self.db.execute(f"select * from {table} where id = ?", (rid,)).fetchone()
+        return dict(r) if r else None
+
+    def _write_row(self, table: str, rid, row: dict | None) -> None:
+        """Set a row to `row` (None = delete), logging before/after."""
+        assert table in ROW_TABLES
+        before = self._row(table, rid)
+        if row is None:
+            self.db.execute(f"delete from {table} where id = ?", (rid,))
+        else:
+            cols = list(row)
+            self.db.execute(f"insert or replace into {table} ({', '.join(cols)}) values ({', '.join('?' * len(cols))})",
+                            [row[c] for c in cols])
+        self._log_change(table, rid, before, self._row(table, rid))
+        self.db.commit()
+
+    def _logged_insert(self, table: str, sql: str, args: tuple) -> int:
+        cur = self.db.execute(sql, args)
+        self._log_change(table, cur.lastrowid, None, self._row(table, cur.lastrowid))
+        self.db.commit()
+        return cur.lastrowid
+
+    def revert_event(self, target: str) -> dict:
+        """Undo what event `target` changed (not its prescription bookkeeping, see prescription_cancel).
+
+        Rule: a change is undone only if the thing still looks exactly as that event left it. If a later event changed
+        it again, it is left alone and reported as a conflict (by which event), never silently overwritten.
+        If a later event already put it back as it was before, that counts as done ("same"), not a conflict.
+        Returns {"undone": [...], "conflicts": [...], "same": [...], "already": [...]} with the change rows."""
+        rows = [c for c in self.changes(target) if c["why"] != "rx"]
+        out = {"undone": [], "conflicts": [], "same": [], "already": [c for c in rows if c["reverted_by"]]}
+        pending = [c for c in rows if not c["reverted_by"]]
+        if not pending:
+            return out
+        current = self.schedule()
+        sched = {}
+        for e in current:
+            sched.setdefault(f"{e['kind']}|{e['ref']}", []).append(e)
+        new_sched, sched_dirty = dict(sched), False
+        for c in reversed(pending):
+            if c["kind"] == "schedule":
+                now = sorted(e["time"] for e in new_sched.get(c["target"], []))
+                ok = now == sorted(e["time"] for e in (c["after"] or []))
+                same = now == sorted(e["time"] for e in (c["before"] or []))
+                if ok:
+                    new_sched[c["target"]] = c["before"] or []
+                    sched_dirty = True
+            else:
+                now = self._row(c["kind"], c["target"])
+                ok, same = now == c["after"], now == c["before"]
+                if ok:
+                    self._write_row(c["kind"], c["target"], c["before"])
+            if same and not ok:          # a later event already put it back as it was: nothing to undo, no conflict
+                out["same"].append(c)
+                self.db.execute("update changes set reverted_by = ? where id = ?", (self.actor, c["id"]))
+                continue
+            if ok:
+                out["undone"].append(c)
+                self.db.execute("update changes set reverted_by = ? where id = ?", (self.actor, c["id"]))
+            else:
+                later = self.db.execute("select event_id from changes where kind = ? and target = ? and id > ?"
+                                        " order by id desc limit 1", (c["kind"], c["target"], c["id"])).fetchone()
+                out["conflicts"].append({**c, "changed_by": later[0] if later else None})
+        if sched_dirty:
+            self.set_schedule([{**e, "kind": k.split("|", 1)[0], "ref": k.split("|", 1)[1]}
+                               for k, es in new_sched.items() for e in es])
+        self.db.execute("update notified set status = 'reverted' where event_id = ? and status = 'approved'"
+                        " and kind in ('schedule', 'pause', 'resume')", (target,))
+        self.db.commit()
+        return out
 
     # --- profile ---------------------------------------------------------------------------------------------
     def set_profile(self, **values: Any) -> None:
@@ -143,9 +260,9 @@ class StateStore:
         return dict(row) if row else None
 
     def set_supplement_active(self, sid: int, active: bool, reason: str | None = None, event_id: str | None = None):
-        self.db.execute("update supplements set active = ?, paused_reason = ?, paused_event = ? where id = ?",
-                        (1 if active else 0, None if active else reason, None if active else event_id, sid))
-        self.db.commit()
+        row = self._row("supplements", sid)
+        self._write_row("supplements", sid, {**row, "active": 1 if active else 0, "paused_reason": None if active else reason,
+                                             "paused_event": None if active else event_id})
 
     def supp_hash(self) -> str:
         """Identity of the active supplement set: a dedupe key part (a new or paused supplement changes it)."""
@@ -165,6 +282,12 @@ class StateStore:
             end = (date.fromisoformat(start[:10]) + timedelta(days=int(days) - 1)).isoformat()
         total = (per_dose or 1) * len(slots) * days if days and slots else None
         before = self.schedule_version()
+        with self.acting(self.actor, "rx"):
+            return self._add_prescription(event_id, item_seq, name, atc, ingredients, per_dose, slots, times, days,
+                                          start, end, total, raw_text, match_name, received_at, before)
+
+    def _add_prescription(self, event_id, item_seq, name, atc, ingredients, per_dose, slots, times, days, start, end,
+                          total, raw_text, match_name, received_at, before) -> dict:
         cur = self.db.execute(
             "insert into prescriptions (event_id, item_seq, name, match_name, atc, ingredients, per_dose, slots, times,"
             " days, start, end, total_count, raw_text, received_at, schedule_before)"
@@ -172,6 +295,7 @@ class StateStore:
             (event_id, item_seq, name, match_name or match_name_of(name), atc, json.dumps(ingredients, ensure_ascii=False),
              per_dose, json.dumps(slots, ensure_ascii=False), json.dumps(times), days, start, end, total, raw_text,
              (received_at or "")[:16] or None, before))
+        self._log_change("prescriptions", cur.lastrowid, None, self._row("prescriptions", cur.lastrowid))
         self.db.commit()
         current = self.schedule()
         have = {(e["kind"], e["ref"], e["time"]) for e in current}
@@ -183,9 +307,13 @@ class StateStore:
 
     def end_prescription(self, pid: int) -> dict:
         """Mark ended and take its dose times out of the schedule (unless another active fill of the same drug)."""
+        with self.acting(self.actor, "rx"):
+            return self._end_prescription(pid)
+
+    def _end_prescription(self, pid: int, canceled: bool = False) -> dict:
         rx = self.prescription(pid)
-        self.db.execute("update prescriptions set active = 0 where id = ?", (pid,))
-        self.db.commit()
+        self._write_row("prescriptions", pid, {**self._row("prescriptions", pid), "active": 0,
+                                               **({"canceled": 1} if canceled else {})})
         if not any(r["item_seq"] == rx["item_seq"] for r in self.prescriptions()):
             current = self.schedule()
             kept = [e for e in current if not (e["kind"] == "medicine" and e["ref"] == rx["item_seq"])]
@@ -229,6 +357,16 @@ class StateStore:
 
     def set_schedule(self, entries: list[dict]) -> int:
         """entries: {kind: 'supplement'|'medicine', ref, name, time, label}. Writes a new version (history stays)."""
+        old: dict[str, list] = {}
+        new: dict[str, list] = {}
+        for src, dst in ((self.schedule(), old), (entries, new)):
+            for e in src:
+                dst.setdefault(f"{e['kind']}|{e['ref']}", []).append(
+                    {"name": e["name"], "time": e["time"], "label": e.get("label", "")})
+        for key in sorted(old.keys() | new.keys()):
+            a, b = old.get(key), new.get(key)
+            if sorted(x["time"] for x in a or []) != sorted(x["time"] for x in b or []):
+                self._log_change("schedule", key, a, b)
         v = self.schedule_version() + 1
         self.db.executemany("insert into schedule (kind, ref, name, time, label, version) values (?,?,?,?,?,?)",
                             [(e["kind"], e["ref"], e["name"], e["time"], e.get("label", ""), v) for e in entries])
@@ -283,9 +421,25 @@ class StateStore:
     # --- intake and stock (step 2) ----------------------------------------------------------------------------
     def log_intake(self, kind: str, ref: str, taken_at: str, slot_time: str | None = None,
                    event_id: str | None = None) -> None:
-        self.db.execute("insert into intake_log (kind, ref, taken_at, slot_time, event_id) values (?,?,?,?,?)",
-                        (kind, ref, taken_at, slot_time, event_id))
-        self.db.commit()
+        self._logged_insert("intake_log", "insert into intake_log (kind, ref, taken_at, slot_time, event_id)"
+                            " values (?,?,?,?,?)", (kind, ref, taken_at, slot_time, event_id))
+
+    def delete_intake(self, rid: int) -> None:
+        self._write_row("intake_log", rid, None)
+
+    # --- stock adjustments (the person counted the pills) ------------------------------------------------------
+    def add_stock_adjust(self, item_seq: str, count: float, at: str, event_id: str | None) -> int:
+        return self._logged_insert("stock_adjust", "insert into stock_adjust (item_seq, count, at, event_id, created)"
+                                   " values (?,?,?,?,?)", (item_seq, float(count), at[:16], event_id, now_iso()))
+
+    def stock_adjustment(self, item_seq: str, now: str) -> dict | None:
+        """The latest count the person entered at or before `now` (it replaces the history before it)."""
+        try:
+            r = self.db.execute("select * from stock_adjust where item_seq = ? and active = 1 and at <= ?"
+                                " order by at desc, id desc limit 1", (item_seq, now[:16])).fetchone()
+        except sqlite3.OperationalError:       # read-only DB from before undo support
+            return None
+        return dict(r) if r else None
 
     def intake_for(self, ref: str, slot_time: str) -> dict | None:
         row = self.db.execute("select * from intake_log where ref = ? and slot_time = ?", (ref, slot_time)).fetchone()
@@ -311,8 +465,18 @@ class StateStore:
         per_dose = float(rxs[-1]["per_dose"] or 1)
         times = sorted(rxs[-1]["times"])
         total = sum(float(rx["total_count"] or 0) for rx in rxs)
-        records = self.intakes(item_seq)
-        taken_slots = {r["slot_time"] for r in records}
+        all_records = self.intakes(item_seq)
+        taken_slots = {r["slot_time"] for r in all_records}
+        records = all_records
+        adj = self.stock_adjustment(item_seq, now)
+        base = total
+        if adj:
+            # The person's count at adj.at replaces everything before it: fills received later are added, and only
+            # doses taken after the count are subtracted (a dose's moment = the earlier of record time and slot, so
+            # an early "먹었어" or a late "어제 것도 먹었어" for a slot before the count is not subtracted twice).
+            base = adj["count"] + sum(float(rx["total_count"] or 0) for rx in rxs
+                                      if (rx["received_at"] or f"{rx['start'] or ''}T00:00") > adj["at"])
+            records = [r for r in all_records if min(r["taken_at"][:16], (r["slot_time"] or r["taken_at"])[:16]) > adj["at"]]
         due = set()
         for rx in rxs:
             if not rx["start"]:
@@ -321,17 +485,20 @@ class StateStore:
             while day <= last:
                 for t in rx["times"]:
                     slot = f"{day.isoformat()}T{t}"
-                    if (not rx["received_at"] or slot >= rx["received_at"]) and slot <= cutoff:
+                    if (not rx["received_at"] or slot >= rx["received_at"]) and slot <= cutoff \
+                            and (not adj or slot > adj["at"]):
                         due.add(slot)
                 day += timedelta(days=1)
         missing = sorted(due - taken_slots)
-        remaining_max = total - len(records) * per_dose
-        fills = sum(1 for rx in self.prescriptions(active_only=False) if rx["item_seq"] == item_seq)
+        remaining_max = base - len(records) * per_dose
+        fills = sum(1 for rx in self.prescriptions(active_only=False) if rx["item_seq"] == item_seq
+                    and not rx.get("canceled"))
         refill, refill_why = refill_basis(rxs[-1]["atc"], rxs[-1]["days"], fills)
         out = {"item_seq": item_seq, "name": rxs[-1]["name"], "atc": rxs[-1]["atc"], "total_received": total,
                "refill": refill, "refill_basis": refill_why,
                "intake_records": len(records), "per_dose": per_dose, "times": times, "missing_records": missing,
-               "remaining_max": remaining_max, "threshold_days": self.stock_threshold()}
+               "remaining_max": remaining_max, "threshold_days": self.stock_threshold(),
+               "adjusted": {"id": adj["id"], "count": adj["count"], "at": adj["at"]} if adj else None}
         if missing:
             return {**out, "status": "unknown", "remaining": None, "days_left": None, "last_dose_on": None,
                     "runs_out_on": None, "visit_by": None,
@@ -361,10 +528,8 @@ class StateStore:
     # --- refills ---------------------------------------------------------------------------------------------
     def add_refill(self, item_seq: str, kind: str, date_: str | None, note: str, event_id: str | None) -> int:
         """kind: appointment (user registered a visit/refill) | reminder (the assistant's approved refill reminder)."""
-        cur = self.db.execute("insert into refills (item_seq, kind, date, note, event_id, created) values (?,?,?,?,?,?)",
-                              (item_seq, kind, date_, note, event_id, now_iso()))
-        self.db.commit()
-        return cur.lastrowid
+        return self._logged_insert("refills", "insert into refills (item_seq, kind, date, note, event_id, created)"
+                                   " values (?,?,?,?,?,?)", (item_seq, kind, date_, note, event_id, now_iso()))
 
     def refills(self, item_seq: str | None = None) -> list[dict]:
         q, args = "select * from refills", ()

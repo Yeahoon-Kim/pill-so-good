@@ -74,6 +74,20 @@ def state_check(name: str, store: StateStore, before: dict) -> bool:
         return any(e["kind"] == "medicine" and e["ref"] == name.split(":", 1)[1] for e in store.schedule())
     if name.startswith("medicine_not_in_schedule:"):
         return not any(e["kind"] == "medicine" and e["ref"] == name.split(":", 1)[1] for e in store.schedule())
+    # undo (fixtures/scenario_undo.json)
+    if name.startswith("supplement_time:"):                          # supplement_time:<report_no>=HH:MM[,HH:MM]
+        ref, want = name.split(":", 1)[1].split("=")
+        return sorted(store.supplement_times().get(ref, [])) == sorted(want.split(","))
+    if name.startswith("prescription_active:"):
+        return any(rx["item_seq"] == name.split(":", 1)[1] for rx in store.prescriptions())
+    if name.startswith("prescription_inactive:"):
+        return not any(rx["item_seq"] == name.split(":", 1)[1] for rx in store.prescriptions())
+    if name.startswith("refill_reminders:"):                         # refill_reminders:<item_seq>=<n>
+        seq, n = name.split(":", 1)[1].split("=")
+        return len([r for r in store.refills(seq) if r["kind"] == "reminder"]) == int(n)
+    if name.startswith("intake_records:"):                           # intake_records:<item_seq>=<n>
+        seq, n = name.split(":", 1)[1].split("=")
+        return len(store.intakes(seq)) == int(n)
     if name.startswith("supplement_times_equal_setup"):              # the persona's original supplement times
         return store.supplement_times() == {k: sorted(v) for k, v in before["setup_times"].items()} or \
             {k: sorted(v) for k, v in store.supplement_times().items()} == \
@@ -142,7 +156,8 @@ class Session:
             return
         before = self._before(event)
         self.trace.log("event", track=self.track_id, event=event)
-        verdict = gate.decide(event, self.store)
+        with self.store.acting(event["id"], "gate"):       # every state change is logged under its event (undo)
+            verdict = gate.decide(event, self.store)
         if verdict.route == "agent" and self.pending:
             self._resolve(None)          # no answer came: hold (reject) before the agent takes the next event
         self.trace.log("gate", track=self.track_id, event_id=event["id"], route=verdict.route, reason=verdict.reason,
@@ -193,7 +208,8 @@ class Session:
                   "tags": ["replay", self.track_id, event["id"]],
                   "metadata": {"track": self.track_id, "event_id": event["id"], "event_type": event["type"]}}
         row["config"], row["seen"] = config, 0
-        result = self.agent.invoke({"messages": [{"role": "user", "content": self._message(event, verdict)}]}, config)
+        with self.store.acting(event["id"], "write"):      # writes run only after approval (interrupt_on)
+            result = self.agent.invoke({"messages": [{"role": "user", "content": self._message(event, verdict)}]}, config)
         self._after_invoke(row, result)
 
     def _after_invoke(self, row: dict, result: dict) -> None:
@@ -272,7 +288,8 @@ class Session:
                                decided_by_event=event["id"] if event else None, tool=action["name"],
                                args=action["args"], decision=choice, message=msg, by=by)
             self.pending = None
-            result = self.agent.invoke(Command(resume={"decisions": decisions}), origin["config"])
+            with self.store.acting(origin["event"], "write"):
+                result = self.agent.invoke(Command(resume={"decisions": decisions}), origin["config"])
             self._after_invoke(origin, result)
 
     def _log_messages(self, row: dict) -> None:

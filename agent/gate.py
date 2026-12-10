@@ -17,6 +17,16 @@ Step 2 rules (same answer every time, no LLM):
 - `prescription_ended`: mark ended, take its dose times out of the schedule; if a supplement was paused or the schedule
   changed because of that prescription → agent (resume / restore proposal, S11); otherwise silent with the reason.
 
+User corrections (undo; the person's own action, so no LLM and no approval; docs/design.md section 5-1):
+- `dose_untaken`: take back a "먹었어" (by `ref` = that event id, `slot`, or the latest press); stock is recomputed.
+- `stock_set`: the person counted the pills; the count replaces the history before it (also the way out of "모름").
+  stock_low is re-evaluated with the key stock_low|item|total|adj<id>: a new count is a new basis, fires at most once.
+- `revert`: undo what one earlier event changed (schedule, supplement pause/resume, refill reminders, records), only
+  where nothing later changed the same thing (otherwise a conflict is reported). Sent notifications cannot be unsent.
+- `supplement_set`: set one supplement active / paused and/or its time directly.
+- `prescription_cancel`: a mistaken prescription: deactivate it, take it out of the schedule, drop its records, revert
+  its approved changes and forget that it was checked, so a corrected re-entry is checked again.
+
 Gate `action` uses the scored vocabulary: notify (a reminder was sent) or skip (handled quietly).
 """
 from __future__ import annotations
@@ -45,7 +55,8 @@ def decide(event: dict, store: StateStore) -> GateResult:
     kind = event["type"]
     if kind == "prescription_added":
         return _prescription(event, store)
-    if kind in ("dose_due", "dose_taken", "refill_registered", "prescription_ended") and not event.get("at"):
+    if kind in ("dose_due", "dose_taken", "refill_registered", "prescription_ended", "dose_untaken", "stock_set") \
+            and not event.get("at"):
         return GateResult("skip", f"{kind}: 시각(at)이 없어 처리하지 않음")
     if kind == "dose_due":
         return _dose_due(event, store)
@@ -55,6 +66,9 @@ def decide(event: dict, store: StateStore) -> GateResult:
         return _refill_registered(event, store)
     if kind == "prescription_ended":
         return _prescription_ended(event, store)
+    if kind in UNDO:
+        with store.acting(event["id"], "user"):
+            return UNDO[kind](event, store)
     if kind == "stock_low":
         return GateResult("agent", "재고 부족: 재처방이 이미 등록됐는지 확인하고 준비 안내를 쓸지 에이전트가 판단", event.get("stock", {}))
     return GateResult("agent", f"{kind}: 규칙으로 정할 수 없어 에이전트가 판단")
@@ -181,32 +195,41 @@ def _dose_taken(event: dict, store: StateStore) -> GateResult:
     if not_due:
         parts.append("기록 안 함: " + "; ".join(f"{r['name']} — {r['reason']}" for r in not_due))
     stocks, followups = {}, []
-    threshold = store.stock_threshold()
     for r in recorded:
-        if r["kind"] != "medicine":
-            continue
-        st = store.stock(r["ref"], at)
-        if not st:
-            continue
-        stocks[r["ref"]] = st
-        if st["status"] == "unknown":
-            parts.append(f"재고 모름({st['name']}): {st['note']} → 재고 부족 판단 안 함")
-            continue
-        parts.append(f"남은 {st['remaining']:g}개({st['days_left']:g}일분, 기준 {threshold:g}일)")
-        key = f"stock_low|{r['ref']}|{st['total_received']:g}"
-        if not st.get("refill"):
-            parts.append(f"재처방 대상 아님({st['refill_basis']}) → 재고 부족 판단 안 함")
-            continue
-        if st["days_left"] <= threshold:
-            if store.has_key(key):
-                parts.append("재고 부족 알림은 이번 처방분에 이미 처리함 → 다시 안 함")
-            else:
-                store.mark_key(key, st["atc"], "stock_low", "fired", event["id"], st)
-                followups.append({"id": f"{event['id']}>stock_low", "type": "stock_low", "at": event["at"],
-                                  "item_seq": r["ref"], "atc": st["atc"], "stock": st})
-                parts.append("→ stock_low 이벤트 발생")
+        if r["kind"] == "medicine":
+            _stock_check(store, r["ref"], event, parts, stocks, followups)
     return GateResult("skip", "; ".join(parts), {"slot": slot, "recorded": recorded, "duplicate": dup,
                                                 "not_due": not_due, "stock": stocks}, followups=followups)
+
+
+def stock_low_key(st: dict) -> str:
+    """Once per fill (total received); after the person corrects the count, once per correction (a new basis)."""
+    key = f"stock_low|{st['item_seq']}|{st['total_received']:g}"
+    return key + (f"|adj{st['adjusted']['id']}" if st.get("adjusted") else "")
+
+
+def _stock_check(store: StateStore, ref: str, event: dict, parts: list, stocks: dict, followups: list) -> None:
+    st = store.stock(ref, event["at"][:16])
+    if not st:
+        return
+    stocks[ref] = st
+    threshold = store.stock_threshold()
+    if st["status"] == "unknown":
+        parts.append(f"재고 모름({st['name']}): {st['note']} → 재고 부족 판단 안 함")
+        return
+    parts.append(f"남은 {st['remaining']:g}개({st['days_left']:g}일분, 기준 {threshold:g}일)")
+    key = stock_low_key(st)
+    if not st.get("refill"):
+        parts.append(f"재처방 대상 아님({st['refill_basis']}) → 재고 부족 판단 안 함")
+        return
+    if st["days_left"] <= threshold:
+        if store.has_key(key):
+            parts.append("재고 부족 알림은 이번 처방분에 이미 처리함 → 다시 안 함")
+        else:
+            store.mark_key(key, st["atc"], "stock_low", "fired", event["id"], st)
+            followups.append({"id": f"{event['id']}>stock_low", "type": "stock_low", "at": event["at"],
+                              "item_seq": ref, "atc": st["atc"], "stock": st})
+            parts.append("→ stock_low 이벤트 발생")
 
 
 def _refill_registered(event: dict, store: StateStore) -> GateResult:
@@ -236,3 +259,237 @@ def _prescription_ended(event: dict, store: StateStore) -> GateResult:
     what = ([f"쉬는 영양제 {', '.join(p['name'] for p in paused)}"] if paused else []) + \
            (["이 처방 때 바꾼 시간표"] if changed else [])
     return GateResult("agent", f"처방 종료({rx['match_name']}): {' / '.join(what)} → 재개·복원 제안을 에이전트가 작성", detail)
+
+
+# --- user corrections (undo) -----------------------------------------------------------------------------------------
+
+def _undo(reason: str, changes: list[dict], extra: dict | None = None, **detail) -> GateResult:
+    """changes: [{what, before, after}] in words, for the screen. Nothing changed → an ordinary skip with the reason."""
+    return GateResult("skip", reason, {"undo": {"changed": bool(changes), "changes": changes, **detail}, **(extra or {})})
+
+
+def _thing_name(store: StateStore, kind: str, ref: str) -> str:
+    if kind == "supplement":
+        s = store.supplement(ref)
+        return (s["slot"] or s["name"]) if s else ref
+    rx = next((r for r in reversed(store.prescriptions(active_only=False)) if r["item_seq"] == ref), None)
+    return rx["match_name"] if rx else ref
+
+
+def _rec_matches(rec: dict, wanted: list[str], store: StateStore) -> bool:
+    if not wanted:
+        return True
+    hay = [rec["ref"], _thing_name(store, rec["kind"], rec["ref"])]
+    return any(w and any(w in h or h in w for h in hay if h) for w in wanted)
+
+
+def _slot(s: str | None) -> str:
+    """'2026-12-11T06:30' → '12/11 06:30'"""
+    return f"{int(s[5:7])}/{int(s[8:10])} {s[11:16]}" if s and len(s) >= 16 else (s or "")
+
+
+def _stock_words(st: dict | None) -> str:
+    if not st:
+        return "-"
+    return "모름" if st["status"] == "unknown" else f"{st['remaining']:g}개"
+
+
+def _dose_untaken(event: dict, store: StateStore) -> GateResult:
+    at = event["at"][:16]
+    wanted = [w.strip() for w in event.get("items", []) if w.strip()]
+    recs = [r for r in store.intakes() if _rec_matches(r, wanted, store)]
+    if event.get("ref"):
+        recs, how = [r for r in recs if r["event_id"] == event["ref"]], f"'먹었어'({event['ref']})"
+    elif event.get("slot"):
+        recs, how = [r for r in recs if r["slot_time"] == event["slot"][:16]], f"{_slot(event['slot'][:16])} 회차"
+    else:
+        recs = [r for r in recs if r["taken_at"][:16] <= at]
+        last = recs[-1]["event_id"] if recs else None
+        recs, how = [r for r in recs if r["event_id"] == last], "마지막 '먹었어'"
+    if not recs:
+        return _undo(f"먹었어 취소: {how}에 해당하는 복용 기록이 없어 바꾼 것 없음", [])
+    meds = sorted({r["ref"] for r in recs if r["kind"] == "medicine"})
+    before = {ref: store.stock(ref, at) for ref in meds}
+    for r in recs:
+        store.delete_intake(r["id"])
+    changes = [{"what": f"{_thing_name(store, r['kind'], r['ref'])} {_slot(r['slot_time'])} 복용 기록", "before": "먹음",
+                "after": "기록 없음"} for r in recs]
+    stocks = {}
+    for ref in meds:
+        stocks[ref] = st = store.stock(ref, at)
+        changes.append({"what": f"{_thing_name(store, 'medicine', ref)} 남은 약", "before": _stock_words(before[ref]),
+                        "after": _stock_words(st)})
+    names = ", ".join(c["what"] for c in changes if c["before"] == "먹음")
+    stock_txt = "; ".join(f"{c['what']} {c['before']} → {c['after']}" for c in changes if c["before"] != "먹음")
+    return _undo(f"먹었어 취소({how}): {names} 지움" + (f"; {stock_txt}" if stock_txt else "") +
+                 ". 재고는 늘어나는 쪽이라 재고 부족 판단은 다시 하지 않음", changes,
+                 extra={"removed": [{k: r[k] for k in ("kind", "ref", "slot_time", "event_id")} for r in recs],
+                        "stock": stocks})
+
+
+def _stock_set(event: dict, store: StateStore) -> GateResult:
+    rx = store.find_prescription(event.get("item_seq") or event.get("drug") or "")
+    if not rx:
+        return _undo("남은 개수 고치기: 진행 중인 처방에서 약을 찾지 못해 바꾼 것 없음", [])
+    try:
+        count = float(event.get("count"))
+    except (TypeError, ValueError):
+        count = -1
+    if count < 0:
+        return _undo(f"남은 개수 고치기: 개수가 올바르지 않음({event.get('count')!r}) → 바꾼 것 없음", [])
+    at = event["at"][:16]
+    before = store.stock(rx["item_seq"], at)
+    store.add_stock_adjust(rx["item_seq"], count, at, event["id"])
+    parts = [f"남은 개수 직접 고침({rx['match_name']}): {_stock_words(before)} → {count:g}개 ({_slot(at)} 기준, 그 전 기록은 이 개수로 대신함)"]
+    stocks, followups = {}, []
+    _stock_check(store, rx["item_seq"], event, parts, stocks, followups)
+    res = _undo("; ".join(parts), [{"what": f"{rx['match_name']} 남은 약", "before": _stock_words(before),
+                                    "after": _stock_words(stocks.get(rx["item_seq"]))}],
+                extra={"stock": stocks, "item_seq": rx["item_seq"]})
+    res.followups = followups
+    return res
+
+
+def _describe(store: StateStore, c: dict, undone: bool = True) -> dict:
+    """A change row in words. undone: describe going back (after → before) instead of the original change."""
+    a, b = (c["after"], c["before"]) if undone else (c["before"], c["after"])
+    if c["kind"] == "schedule":
+        kind, ref = c["target"].split("|", 1)
+        times = lambda x: ", ".join(sorted(e["time"] for e in x)) if x else "없음"
+        return {"what": f"{_thing_name(store, kind, ref)} 시간", "before": times(a), "after": times(b)}
+    if c["kind"] == "supplements":
+        row = a or b
+        st = lambda x: "-" if not x else "먹는 중" if x["active"] else "쉬는 중"
+        return {"what": row["slot"] or row["name"], "before": st(a), "after": st(b)}
+    if c["kind"] == "refills":
+        row = a or b
+        d = row["date"] or ""
+        what = ("재처방 준비 알림" if row["kind"] == "reminder" else "진료 예약") + (f" {int(d[5:7])}/{int(d[8:10])}" if len(d) >= 10 else "")
+        return {"what": what, "before": "있음" if a else "없음", "after": "있음" if b else "없음"}
+    if c["kind"] == "intake_log":
+        row = a or b
+        return {"what": f"{_thing_name(store, row['kind'], row['ref'])} {_slot(row['slot_time'])} 복용 기록",
+                "before": "먹음" if a else "기록 없음", "after": "먹음" if b else "기록 없음"}
+    if c["kind"] == "stock_adjust":
+        row = a or b
+        on = lambda x: bool(x and x["active"])
+        return {"what": f"직접 센 개수 {row['count']:g}개({_slot(row['at'])})", "before": "적용" if on(a) else "없음",
+                "after": "적용" if on(b) else "없음"}
+    if c["kind"] == "prescriptions":
+        row = a or b
+        on = lambda x: "진행 중" if x and x["active"] else "취소·종료" if x else "없음"
+        return {"what": f"처방 {row['match_name']}", "before": on(a), "after": on(b)}
+    return {"what": f"{c['kind']} {c['target']}", "before": "-", "after": "-"}
+
+
+def _revert_core(target: str, store: StateStore) -> tuple[list, list, list, list]:
+    res = store.revert_event(target)
+    sent = [d for d in store.decisions() if d["event_id"] == target and d["tool"] == "notify" and d["decision"] == "approve"]
+    undone = [_describe(store, c) for c in res["undone"]]
+    conflicts = [{**_describe(store, c, undone=False), "changed_by": c["changed_by"]} for c in res["conflicts"]]
+    return undone, conflicts, res["already"], sent
+
+
+def _conflict_text(conflicts: list) -> str:
+    return "; ".join(f"{c['what']}: 뒤의 이벤트 {c['changed_by'] or '?'}에서 다시 바뀌어 그대로 둠" for c in conflicts)
+
+
+def _revert(event: dict, store: StateStore) -> GateResult:
+    target = event.get("target") or ""
+    undone, conflicts, already, sent = _revert_core(target, store)
+    notes = []
+    if sent:
+        notes.append(f"이미 보낸 알림 {len(sent)}건은 되돌릴 수 없음(받은 알림은 그대로)")
+    if conflicts:
+        notes.append(_conflict_text(conflicts))
+    tail = ("; " + "; ".join(notes)) if notes else ""
+    if undone:
+        return _undo(f"되돌리기({target}): " + "; ".join(f"{c['what']} {c['before']} → {c['after']}" for c in undone) + tail,
+                     undone, target=target, conflicts=conflicts, sent_notifications=len(sent))
+    if already and not conflicts:
+        why = f"이미 되돌림(이벤트 {already[0]['reverted_by']})"
+    elif conflicts:
+        why = "되돌릴 수 있는 것이 없음"
+    else:
+        decided = [d for d in store.decisions() if d["event_id"] == target]
+        if decided and all(d["decision"] == "reject" for d in decided):
+            why = "거절한 제안이라 바뀐 것이 없음"
+        elif sent:
+            why = "상태를 바꾼 것이 없음"
+        elif not any(c for c in store.changes(target)):
+            why = "이 이벤트로 바뀐 상태가 없음(없는 이벤트이거나 기록·알림만 한 이벤트)"
+        else:
+            why = "처방 기록 자체는 되돌리기가 아니라 처방 취소로 지움"
+    return _undo(f"되돌리기({target}): {why}{tail}", [], target=target, conflicts=conflicts, sent_notifications=len(sent))
+
+
+def _supplement_set(event: dict, store: StateStore) -> GateResult:
+    s = store.supplement(event.get("supplement") if event.get("supplement") is not None else "")
+    if not s:
+        return _undo(f"영양제 바꾸기: 영양제 {event.get('supplement')!r}를 찾지 못해 바꾼 것 없음", [])
+    changes = []
+    if event.get("active") is not None and bool(event["active"]) != bool(s["active"]):
+        changes.append({"what": s["slot"] or s["name"], "before": "먹는 중" if s["active"] else "쉬는 중",
+                        "after": "먹는 중" if event["active"] else "쉬는 중"})
+        store.set_supplement_active(s["id"], bool(event["active"]), "사용자가 직접 쉬기", event["id"])
+    if event.get("time"):
+        want = event["time"] if isinstance(event["time"], list) else [event["time"]]
+        want = sorted({t.strip()[:5] for t in want if re.fullmatch(r"\d{2}:\d{2}", t.strip()[:5])})
+        cur = store.schedule()
+        old = sorted(e["time"] for e in cur if e["kind"] == "supplement" and e["ref"] == s["report_no"])
+        if want and want != old:
+            label = next((e["label"] for e in cur if e["kind"] == "supplement" and e["ref"] == s["report_no"]), "")
+            store.set_schedule([e for e in cur if not (e["kind"] == "supplement" and e["ref"] == s["report_no"])] +
+                               [{"kind": "supplement", "ref": s["report_no"], "name": s["name"], "time": t,
+                                 "label": label or "사용자가 고침"} for t in want])
+            changes.append({"what": f"{s['slot'] or s['name']} 시간", "before": ", ".join(old) or "없음",
+                            "after": ", ".join(want)})
+    if not changes:
+        return _undo(f"영양제 바꾸기({s['slot'] or s['name']}): 이미 그 상태라 바꾼 것 없음", [])
+    return _undo(f"영양제 직접 고침: " + "; ".join(f"{c['what']} {c['before']} → {c['after']}" for c in changes), changes,
+                 extra={"supplement_id": s["id"]})
+
+
+def _prescription_cancel(event: dict, store: StateStore) -> GateResult:
+    target = event.get("target")
+    rx = None
+    if target:
+        rx = next((r for r in reversed(store.prescriptions()) if r["event_id"] == target), None)
+    if rx is None and (event.get("item_seq") or event.get("drug")):
+        rx = store.find_prescription(event.get("item_seq") or event.get("drug"))
+    if rx is None:
+        return _undo(f"처방 취소: 진행 중인 처방에서 {target or event.get('item_seq') or event.get('drug')!r}를 찾지 못해 바꾼 것 없음", [])
+    undone, conflicts, notes = [], [], []
+    if rx["event_id"] and rx["event_id"] != "setup":
+        undone, conflicts, _, sent = _revert_core(rx["event_id"], store)
+        if sent:
+            notes.append(f"이미 보낸 알림 {len(sent)}건은 되돌릴 수 없음")
+        if conflicts:
+            notes.append(_conflict_text(conflicts))
+    others = [r for r in store.prescriptions() if r["item_seq"] == rx["item_seq"] and r["id"] != rx["id"]]
+    removed = 0
+    if not others:                     # this was the only fill: its "먹었어" records and counts go with it
+        for r in store.intakes(rx["item_seq"]):
+            store.delete_intake(r["id"])
+            removed += 1
+        for a in store.db.execute("select id from stock_adjust where item_seq = ? and active = 1", (rx["item_seq"],)).fetchall():
+            store._write_row("stock_adjust", a[0], {**store._row("stock_adjust", a[0]), "active": 0})
+    store._end_prescription(rx["id"], canceled=True)
+    forgot = store.db.execute("delete from notified where event_id = ? and atc = ?", (rx["event_id"], rx["atc"] or "")).rowcount
+    store.db.commit()
+    changes = [{"what": f"처방 {rx['match_name']}", "before": "진행 중", "after": "취소"}] + undone
+    if removed:
+        changes.append({"what": f"{rx['match_name']} 복용 기록", "before": f"{removed}개", "after": "지움"})
+    why = (f"처방 취소({rx['match_name']}, 처방 이벤트 {rx['event_id']}): 처방·시간표에서 뺌"
+           + (f", 복용 기록 {removed}개 지움" if removed else "")
+           + (", 이 처방 때 승인한 변경 되돌림(" + "; ".join(f"{c['what']} {c['before']} → {c['after']}" for c in undone) + ")"
+              if undone else "")
+           + (", 점검 기록을 지워 다시 입력하면 새로 점검함" if forgot else "")
+           + ("; " + "; ".join(notes) if notes else ""))
+    return _undo(why, changes, target=rx["event_id"], conflicts=conflicts,
+                 extra={"item_seq": rx["item_seq"], "prescription_id": rx["id"]})
+
+
+UNDO = {"dose_untaken": _dose_untaken, "stock_set": _stock_set, "revert": _revert, "supplement_set": _supplement_set,
+        "prescription_cancel": _prescription_cancel}
+UNDO_FIX = {"stock_set", "supplement_set"}          # shown as 고침; the rest as 되돌림
