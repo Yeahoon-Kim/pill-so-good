@@ -341,8 +341,11 @@ function watchProgress(path) {
     const now = !steps.length ? opening : running ? "" : p.thinking ? "결과 보고 다음 할 일 판단 중" : "";
     const li = steps.map((x) => `<li class="${x.done ? "done" : "run"}">${x.done ? "" : `<span class="spin"></span>`}${esc(x.label)}</li>`).join("")
       + (now ? `<li class="run"><span class="spin"></span>${esc(now)}…</li>` : "");
-    el.innerHTML = `<div class="work-h">비서가 일하는 중<span class="el">${Math.floor((Date.now() - t0) / 1000)}초</span></div><ol class="wsteps">${li}</ol>`;
-    el.scrollIntoView({ block: "nearest" });
+    // Rebuild only when the steps change: replacing the DOM on every 300 ms poll restarted the spinner animation,
+    // so it only ever swung a quarter turn. The seconds counter is updated as text.
+    if (!el.firstChild) el.innerHTML = `<div class="work-h">비서가 일하는 중<span class="el"></span></div><ol class="wsteps"></ol>`;
+    el.querySelector(".el").textContent = `${Math.floor((Date.now() - t0) / 1000)}초`;
+    if (el.dataset.li !== li) { el.dataset.li = li; el.querySelector(".wsteps").innerHTML = li; el.scrollIntoView({ block: "nearest" }); }
   };
   const poll = async () => {
     try { last = await (await fetch("/api/live/progress")).json(); } catch (e) { /* keep the last picture */ }
