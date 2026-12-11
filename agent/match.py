@@ -111,6 +111,13 @@ def find_product(kb, text: str, report_no: str = "", exclude: tuple = ()) -> dic
         return {"match": "none", "product": None, "candidates": [], "total": 0, "why": [NOT_FOUND_PRODUCT]}
     rows = [r for r in catalog(kb) if r[0] not in exclude]
     domestic = [r for r in rows if not _export(r[1])]
+    picked = re.match(r"^(.*?)\s*\(([^()]+)\)\s*$", text or "")     # 'name (maker)' as the suggestion box writes it
+    if picked:
+        fit = [r for r in rows if r[2] == norm(picked[1]) and _maker_fits(picked[2], r[3])]
+        if len(fit) == 1:
+            p = product_row(kb, fit[0][0])
+            return {"match": "exact", "product": p, "candidates": _brief(kb, [p["report_no"]]), "total": 1,
+                    "why": [f"이름이 목록과 같음(제조사 '{picked[2].strip()}' 확인)"]}
     supers = lambda n: [r for r in domestic if n in r[2] and r[2] != n]
     equal = [r for r in rows if r[2] == q]
     inside = [r for r in rows if len(r[2]) >= 4 and r[2] in q and r[2] != q]
@@ -163,7 +170,90 @@ def find_product(kb, text: str, report_no: str = "", exclude: tuple = ()) -> dic
         pool = [r for r in domestic if r[2] in close]
         return {"match": "confirm", "product": None, "candidates": _brief(kb, _rank(kb, q, pool)), "total": len(pool),
                 "why": ["철자가 비슷한 제품"]}
+    part = _bigram_pool(domestic, text)
+    if part and _plausible_part(text, part[1]):
+        pool, shared = part
+        return {"match": "confirm", "product": None, "candidates": _brief(kb, _rank(kb, q, pool)), "total": len(pool),
+                "why": [f"같은 이름은 목록에 없음: 이름 일부({', '.join(repr(b) for b in shared)})만 겹치는 제품. "
+                        "상자의 제품명과 다르면 [목록에 없음]을 고르세요"]}
     return {"match": "none", "product": None, "candidates": [], "total": 0, "why": [NOT_FOUND_PRODUCT]}
+
+
+def _bigrams(text: str) -> set[str]:
+    """Hangul two-letter pieces of each word: '담백하루' → {'담백', '백하', '하루'} (Latin-only names give none)."""
+    out = set()
+    for w in re.findall(r"[가-힣]+", text or ""):
+        out |= {w[i:i + 2] for i in range(len(w) - 1)}
+    return out
+
+
+def _bigram_pool(rows: list[tuple], text: str) -> tuple[list[tuple], list[str]] | None:
+    """Last resort before 'none': products sharing the most Hangul pieces with the name (a brand the list does not
+    know, e.g. '담백하루'). Returns (pool, the shared pieces) or None."""
+    grams = _bigrams(text)
+    if not grams:
+        return None
+    best, pool = 0, []
+    for r in rows:
+        n = sum(1 for g in grams if g in r[2])
+        if n > best:
+            best, pool = n, [r]
+        elif n == best and n:
+            pool.append(r)
+    if not best:
+        return None
+    shared = sorted(g for g in grams if any(g in r[2] for r in pool[:50]))
+    return pool, shared
+
+
+def _plausible_part(text: str, shared: list[str]) -> bool:
+    """Offer the partial-name candidates as a confirmation only when the shared piece looks like the generic half of a
+    brand name ('담백' + '하루'): it sits at the start or end of a typed word and covers at least half the letters."""
+    words = re.findall(r"[가-힣]+", text or "")
+    edge = any(w.startswith(g) or w.endswith(g) for w in words for g in shared)
+    covered = set()
+    for w in words:
+        for g in shared:
+            i = w.find(g)
+            while i >= 0:
+                covered |= {(w, i), (w, i + 1)}
+                i = w.find(g, i + 1)
+    return edge and len(covered) * 2 >= sum(len(w) for w in words)
+
+
+def suggest(kb, text: str, n: int = 8) -> dict:
+    """Autocomplete for the '영양제 추가' box over the whole catalog: {items: [{value, name, manufacturer, report_no}],
+    kind: contains|words|partial|none}. value carries the maker when several makers use the same name."""
+    q = norm(text)
+    if len(q) < 2:
+        return {"items": [], "kind": "none"}
+    rows = [r for r in catalog(kb) if not _export(r[1])]
+    kind, pool = "contains", [r for r in rows if q in r[2]]
+    if not pool:
+        words = [norm(w) for w in re.split(r"[\s,()/·]+", text or "") if len(norm(w)) >= 2]
+        scored = [(sum(len(w) for w in words if w in r[2]), r) for r in rows]
+        best = max((s for s, _ in scored), default=0)
+        if best and best >= len(q) * 0.5:
+            kind, pool = "words", [r for s, r in scored if s >= best * 0.8]
+    if not pool:
+        part = _bigram_pool(rows, text)
+        kind, pool = ("partial", part[0]) if part else ("none", [])
+    ranked = sorted(pool, key=lambda r: (not r[2].startswith(q), -difflib.SequenceMatcher(None, q, r[2]).ratio(),
+                                         len(r[2]), r[0]))
+    counts: dict[str, int] = {}
+    for r in rows:
+        counts[r[2]] = counts.get(r[2], 0) + 1
+    items, seen = [], set()
+    for r in ranked:
+        maker = re.sub(r"\(?주\)|㈜|주식회사|\(유\)|유한회사|농업회사법인|\d*공장", "", r[3] or "").strip(" ()")
+        value = f"{r[1]} ({maker})" if maker else r[1]     # with the maker, a pick resolves to one record
+        if value in seen:
+            continue
+        seen.add(value)
+        items.append({"value": value, "name": r[1], "manufacturer": r[3], "report_no": r[0]})
+        if len(items) >= n:
+            break
+    return {"items": items, "kind": kind, "total": len(pool)}
 
 
 # --- medicines --------------------------------------------------------------------------------------------------------

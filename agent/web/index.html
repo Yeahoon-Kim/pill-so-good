@@ -291,6 +291,14 @@
     #strip { flex: 1 1 100%; order: 5; min-width: 0; }
     .day { min-width: 0; }
   }
+.sup-row { position: relative; }
+#sup-sugg { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 30; max-height: 300px; overflow: auto;
+  background: #fff; border: 1px solid #cfd8d4; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.12); font-size: 13px; }
+#sup-sugg .sugg-head, #sup-sugg .sugg-foot { padding: 7px 10px; color: #6b6b6b; font-size: 12px; overflow-wrap: anywhere; }
+#sup-sugg .sugg-item { padding: 7px 10px; cursor: pointer; border-top: 1px solid #f0f0ee; }
+#sup-sugg .sugg-item b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+#sup-sugg .sugg-item span { color: #777; font-size: 12px; }
+#sup-sugg .sugg-item:hover, #sup-sugg .sugg-item.on { background: #e8f3ef; }
 </style>
 </head>
 <body>
@@ -319,8 +327,8 @@
       <textarea id="rx-text" placeholder="처방 문자 붙여넣기 (예: 씬지로이드정0.1mg 1정 1일 1회 아침 식전 30일분)"></textarea>
       <div class="row"><button id="rx-send">처방 문자 입력</button><button id="rx-photo" class="photo-btn" data-kind="medicine" title="약 봉투·처방전·약국 문자 화면 사진">사진</button><button id="taken">먹었어</button>
         <span class="lbl">시각</span><input type="datetime-local" id="clock"></div>
-      <div class="row"><input id="sup-text" list="sup-list" placeholder="새 영양제 · 상자에 적힌 제품 이름 (예: 뼈 건강엔 칼슘마그네슘 (한미양행))" aria-label="새 영양제 제품 이름">
-        <datalist id="sup-list"></datalist><button id="sup-send">영양제 추가</button><button id="sup-photo" class="photo-btn" data-kind="supplement" title="영양제 상자·라벨 사진">사진</button></div>
+      <div class="row sup-row"><input id="sup-text" autocomplete="off" placeholder="새 영양제 · 상자에 적힌 제품 이름 (예: 뼈 건강엔 칼슘마그네슘 (한미양행))" aria-label="새 영양제 제품 이름">
+        <div id="sup-sugg" role="listbox" hidden></div><button id="sup-send">영양제 추가</button><button id="sup-photo" class="photo-btn" data-kind="supplement" title="영양제 상자·라벨 사진">사진</button></div>
       <input type="file" id="photo-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
       <div id="photo-box" hidden></div>
       <div class="hint" id="photo-hint"></div>
@@ -994,7 +1002,6 @@ function renderHeader() {
   document.querySelectorAll(".photo-btn").forEach((b) => { b.disabled = !!(v && v.pending) || !ph.available; b.title = ph.available ? b.title.split(" · ")[0] : ph.hint; });
   $("photo-hint").textContent = ph.available ? "사진: 한 번 읽어 글자로 보여 드리고, 확인한 글자만 기록해요. 실제 처방전 사진에는 개인정보가 있습니다(데모는 fixtures/images의 모의 사진)." : ph.hint;
   renderPhoto();
-  if (m && m.products && !$("sup-list").children.length) $("sup-list").innerHTML = m.products.map((x) => `<option value="${esc(x.value || x.name)}">${esc(x.slot)}</option>`).join("");
   renderPick();
   // developer bar
   $("dev").hidden = !S.dev;
@@ -1061,8 +1068,47 @@ $("mode").querySelectorAll("button").forEach((b) => b.onclick = () => { if (b.da
 $("devbtn").onclick = () => { S.dev = !S.dev; renderHeader(); };
 $("prev").onclick = () => move(-1);
 $("next").onclick = () => move(1);
-$("sup-send").onclick = async () => { const t = $("sup-text").value; setView(await api("/api/live/add_supplement", { text: t, at: $("clock").value || null }), true); $("sup-text").value = ""; };
-$("sup-text").onkeydown = (e) => { if (e.key === "Enter") $("sup-send").click(); };
+// '영양제 추가' suggestions: the whole MFDS catalog, searched on the server as you type (GET /api/products)
+const SUG = { items: [], pick: null, seq: 0, timer: 0, idx: -1 };
+function renderSugg(res, q) {
+  const box = $("sup-sugg");
+  SUG.items = res.items || []; SUG.idx = -1;
+  if (!q || q.replace(/\s/g, "").length < 2) { box.hidden = true; return; }
+  const head = { contains: "", words: "이름이 비슷한 제품", partial: `'${esc(q)}'와 같은 이름은 목록에 없어요 · 이름 일부만 겹치는 제품`, none: "" }[res.kind] || "";
+  box.innerHTML = (head ? `<div class="sugg-head">${head}</div>` : "") +
+    (SUG.items.length ? SUG.items.map((x, i) => `<div class="sugg-item" role="option" data-i="${i}"><b>${esc(x.name)}</b><span>${esc(x.manufacturer || "")} · 신고번호 ${esc(x.report_no)}</span></div>`).join("")
+      : `<div class="sugg-head">식약처 신고 목록에 '${esc(q)}'와 비슷한 이름이 없어요. 상자 뒷면의 제품명·제조사·신고번호를 확인해 주세요.</div>`) +
+    (res.total > SUG.items.length ? `<div class="sugg-foot">비슷한 제품 ${res.total}개 중 ${SUG.items.length}개 · 더 입력하면 좁혀져요</div>` : "");
+  box.hidden = false;
+  box.querySelectorAll(".sugg-item").forEach((el) => el.onmousedown = (e) => { e.preventDefault(); pickSugg(+el.dataset.i); });
+}
+function pickSugg(i) {
+  const x = SUG.items[i]; if (!x) return;
+  SUG.pick = x; $("sup-text").value = x.value; $("sup-sugg").hidden = true;
+}
+$("sup-text").oninput = () => {
+  SUG.pick = null; clearTimeout(SUG.timer);
+  const q = $("sup-text").value, seq = ++SUG.seq;
+  SUG.timer = setTimeout(async () => {
+    try { const r = await (await fetch("/api/products?q=" + encodeURIComponent(q))).json(); if (seq === SUG.seq) renderSugg(r, q); } catch (e) {}
+  }, 180);
+};
+$("sup-text").onblur = () => setTimeout(() => $("sup-sugg").hidden = true, 150);
+$("sup-send").onclick = async () => {
+  const t = $("sup-text").value, pick = SUG.pick && SUG.pick.value === t ? SUG.pick : null;
+  $("sup-sugg").hidden = true;
+  setView(await api("/api/live/add_supplement", { text: t, at: $("clock").value || null, report_no: pick ? pick.report_no : "" }), true);
+  $("sup-text").value = ""; SUG.pick = null;
+};
+$("sup-text").onkeydown = (e) => {
+  const box = $("sup-sugg"), n = SUG.items.length;
+  if (!box.hidden && n && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault(); SUG.idx = (SUG.idx + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+    box.querySelectorAll(".sugg-item").forEach((el, i) => el.classList.toggle("on", i === SUG.idx)); return;
+  }
+  if (e.key === "Escape") { box.hidden = true; return; }
+  if (e.key === "Enter") { if (!box.hidden && SUG.idx >= 0) { e.preventDefault(); pickSugg(SUG.idx); return; } $("sup-send").click(); }
+};
 $("rx-send").onclick = async () => { const t = $("rx-text").value; setView(await api("/api/live/prescription", { text: t, at: $("clock").value || null }), true); $("rx-text").value = ""; };
 // "먹었어" before the reminder: a checklist of what is due in the nearest slot (all ticked), then 기록
 $("taken").onclick = () => { S.pick = S.pick ? null : {}; renderPick(); };

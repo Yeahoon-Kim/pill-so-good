@@ -125,6 +125,24 @@ def demo_products() -> list[dict]:
     return [{"name": n, "slot": s, "role": r, "value": f"{n} ({m})" if k > 1 and m else n} for n, s, r, m, k in rows]
 
 
+_SUGGEST_KB = None
+
+
+def product_suggestions(q: str) -> dict:
+    """GET /api/products?q=…: up to 8 catalog products for what is typed so far (agent/match.py suggest)."""
+    global _SUGGEST_KB
+    from ..match import suggest
+    from ..tools import open_kb
+    if _SUGGEST_KB is None:
+        _SUGGEST_KB = open_kb()
+    with _suggest_lock:
+        return suggest(_SUGGEST_KB, q)
+
+
+import threading as _threading
+_suggest_lock = _threading.Lock()
+
+
 def _squash(text: str) -> str:
     import re
     return re.sub(r"\s+", "", text or "")
@@ -299,13 +317,15 @@ class Live:
             event["photo_read"] = fields
         self._handle(event)
 
-    def add_supplement(self, text: str, at: str | None, ph: dict | None = None) -> None:
+    def add_supplement(self, text: str, at: str | None, ph: dict | None = None, report_no: str = "") -> None:
         """'영양제 추가': the product name as on the box (supplement_added; the gate / agent decide). From a photo: the
         confirmed '사진에서 읽은 내용' (제품명 / 제조사 / 신고번호 / 성분 lines)."""
         self._need_no_pending()
         if not text.strip():
             raise ApiError(HTTPStatus.BAD_REQUEST, "영양제 제품 이름을 입력해 주세요.")
         event = {"id": self._uid(), "type": "supplement_added", "at": (at or self.clock)[:16], "text": text.strip()}
+        if report_no and not ph:      # picked from the suggestion list: that exact record
+            event["report_no"] = str(report_no).strip()
         if ph:
             fields = photo.parse_supplement_text(text)
             if not fields["name"]:
@@ -508,7 +528,7 @@ class App:
         elif path == "/api/live/prescription":
             live.prescription(body.get("text", ""), body.get("at"), body.get("photo"))
         elif path == "/api/live/add_supplement":
-            live.add_supplement(body.get("text", ""), body.get("at"), body.get("photo"))
+            live.add_supplement(body.get("text", ""), body.get("at"), body.get("photo"), body.get("report_no") or "")
         elif path == "/api/live/wrong_item":
             live.wrong_item(body.get("target", ""))
         elif path == "/api/live/taken":
@@ -569,6 +589,8 @@ def make_handler(app: App):
                 self._send(HTTPStatus.OK, INDEX.read_bytes(), "text/html; charset=utf-8")
             elif url.path == "/api/live/progress":       # answered while a POST holds the lock
                 self._json(HTTPStatus.OK, app.progress.snapshot())
+            elif url.path == "/api/products":             # '영양제 추가' suggestions over the whole catalog (no lock)
+                self._json(HTTPStatus.OK, product_suggestions((parse_qs(url.query).get("q") or [""])[0]))
             elif url.path.startswith("/api/"):
                 self._run(lambda: app.get(url.path, parse_qs(url.query)))
             else:

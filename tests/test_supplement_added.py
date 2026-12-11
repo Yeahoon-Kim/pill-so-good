@@ -243,3 +243,29 @@ def test_stub_flow_ambiguous_then_add_paused(tmp_path):
     store = StateStore(tmp_path / "state_t.db")
     added = [s for s in store.supplements() if s["report_no"] in (HONGSAM, HONGSAM2)]
     assert len(added) == 1 and added[0]["report_no"] == HONGSAM and not added[0]["active"]
+
+
+def test_unknown_brand_gets_partial_candidates_and_suggestions():
+    """'담백하루' is not in the MFDS list: offer products sharing the generic half ('하루') for the person to pick or
+    say 목록에 없음; nonsense still ends as none; a suggestion pick ('name (maker)') resolves to one record."""
+    import sqlite3
+    from agent.match import find_product, suggest
+    from agent.tools import open_kb
+    kb = open_kb()
+    r = find_product(kb, "담백하루")
+    assert r["match"] == "confirm" and r["product"] is None and r["candidates"]
+    assert all("하루" in c["name"] for c in r["candidates"])
+    s = suggest(kb, "담백하루")
+    assert s["kind"] == "partial" and s["items"]
+    for item in suggest(kb, "뼈 건강엔")["items"][:5]:
+        assert find_product(kb, item["value"])["match"] == "exact" or item["report_no"]
+    assert find_product(kb, "하루안 (팜크로스)")["match"] == "exact"
+    assert find_product(kb, "Zyntrax Velmora")["match"] == "none"
+    assert suggest(kb, "Zyntrax Velmora")["items"] == []
+    assert suggest(kb, "홍")["items"] == []                       # under two letters: no search
+
+
+def test_products_endpoint_and_report_no_pick():
+    from agent.web.server import product_suggestions
+    r = product_suggestions("홍삼정 에브")
+    assert r["kind"] == "contains" and any("에브리타임" in x["name"] for x in r["items"])
