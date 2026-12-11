@@ -1,4 +1,4 @@
-# 2026 LangChain Personal Agent Hackathon — 새 처방이 생기면 알아서 점검하는 영양제 비서
+# Pill so good — 새 처방이 생기면 알아서 점검하는 영양제 비서 (2026 LangChain Personal Agent Hackathon)
 
 > 폴더 이름 `breach-claim`은 첫 주제(유출 피해 보상, 12/8 폐기)에서 왔다. 주제는 12/9 확정(아래 "아이디어").
 
