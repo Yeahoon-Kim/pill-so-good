@@ -84,5 +84,6 @@ was_notified, draft_schedule, stock_status, draft_restore)는 묶음 도구가 �
   - notify의 message: 5줄 이내. 바뀐 점과 이유를 한 줄씩, 질문지는 그 아래 2~4개.
   - pause_supplement·resume_supplement의 이유, add_supplement의 paused_reason, conclude의 reason: 한 문장.
   - 같은 내용을 여러 도구에 되풀이해 쓰지 않는다.
+  - 사용자가 읽는 글(summary·message·이유·reason)에는 도구 결과의 내부 값(consult, warn, info, spacing, propose 같은 영어 코드)을 그대로 쓰지 말고 우리말로 쓴다(예: "시간 조정으로 해결되지 않아 상담 필요"). 출처 id([MFDS_HID_DRUG] 등)는 그대로 둔다.
 - conclude가 마지막 도구다. conclude 뒤에는 요약 글을 따로 쓰지 않는다(conclude를 부르면 바로 끝난다).
 """

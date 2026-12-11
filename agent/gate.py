@@ -103,8 +103,20 @@ def _prescription(event: dict, store: StateStore) -> GateResult:
     return GateResult(
         "skip",
         f"같은 약 재처방({rx['match_name']}, {rx['atc']}): 같은 영양제 구성으로 이미 점검·처리함"
-        f"({', '.join(kinds)}; 첫 처리 이벤트 {handled[0]['event_id']}). 시간표 유지, 새 알림 없음.",
+        f"({', '.join(_handled_ko(k) for k in kinds)}; 첫 처리 이벤트 {handled[0]['event_id']}). 시간표 유지, 새 알림 없음.",
         {"atc": rx["atc"], "handled": kinds, "refill_end": refill["end"]})
+
+
+_KIND_KO = {"checked": "점검", "notify": "알림", "pause": "쉬기 제안", "resume": "다시 먹기 제안", "schedule": "시간표 변경",
+            "refill": "재처방 알림", "add": "영양제 추가"}
+_STATUS_KO = {"propose": "제안함", "approved": "승인됨", "rejected": "거절됨", "silent": "조용히 넘김", "notify": "알림",
+              "pending": "대기"}
+
+
+def _handled_ko(k: str) -> str:
+    """'pause:rejected' -> '쉬기 제안 거절됨' (the reason is shown to the person; codes stay in the detail dict)."""
+    kind, _, status = k.partition(":")
+    return f"{_KIND_KO.get(kind, kind)} {_STATUS_KO.get(status, status)}".strip()
 
 
 def _supplement_added(event: dict, store: StateStore) -> GateResult:
