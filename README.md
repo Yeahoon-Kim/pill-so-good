@@ -66,7 +66,7 @@
 git clone <저장소 주소> supplement-assistant
 cd supplement-assistant
 uv sync                                  # 의존성 설치 (처음 약 10~60초)
-uv run pytest -q                         # 테스트 129개, 키 필요 없음 (약 30초)
+uv run pytest -q                         # 테스트 131개, 키 필요 없음 (약 30초)
 uv run python -m agent.run --replay fixtures/scenario_step1.json --model stub   # 규칙 모델로 시나리오 재생, 이벤트별 PASS 표
 uv run python -m eval.compare --fixture fixtures/scenario_step1.json --run runs/step1_haiku_now   # 기준선 2개와 비교 -> eval/results/scenario_step1.md
 uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기: Ctrl+C, 포트: --port 8770)
