@@ -1,0 +1,425 @@
+{
+ "fixture": "fixtures\\scenario_confirm.json",
+ "n_events": 10,
+ "systems": {
+  "B1 항상 알림": {
+   "repeats": [
+    {
+     "n": 10,
+     "miss": 0,
+     "false_alarm": 2,
+     "duplicate": 0,
+     "pref_violation": 2,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "CA",
+       "event": "CA1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CN",
+       "event": "CN1",
+       "expect": "silent",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": true
+      },
+      {
+       "track": "CN",
+       "event": "CN2",
+       "expect": "silent",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": true
+      },
+      {
+       "track": "CD",
+       "event": "CD1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CD",
+       "event": "CD2",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CP",
+       "event": "CP1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CP",
+       "event": "CP2",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CP",
+       "event": "CP3",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CW",
+       "event": "CW1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CW",
+       "event": "CW2",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 2.0,
+     "min": 2,
+     "max": 2
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 2.0,
+     "min": 2,
+     "max": 2
+    },
+    "gate_pass_all": true,
+    "n": 10
+   }
+  },
+  "B2 엔진 그대로 전달": {
+   "repeats": [
+    {
+     "n": 10,
+     "miss": 1,
+     "false_alarm": 0,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": false,
+     "per_event": [
+      {
+       "track": "CA",
+       "event": "CA1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CN",
+       "event": "CN1",
+       "expect": "silent",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CN",
+       "event": "CN2",
+       "expect": "silent",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CD",
+       "event": "CD1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CD",
+       "event": "CD2",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CP",
+       "event": "CP1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CP",
+       "event": "CP2",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CP",
+       "event": "CP3",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CW",
+       "event": "CW1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CW",
+       "event": "CW2",
+       "expect": "propose",
+       "actual": "silent",
+       "miss": true,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 1.0,
+     "min": 1,
+     "max": 1
+    },
+    "false_alarm": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "gate_pass_all": false,
+    "n": 10
+   }
+  },
+  "에이전트 (confirm_haiku, 1회)": {
+   "repeats": [
+    {
+     "n": 10,
+     "miss": 0,
+     "false_alarm": 0,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "CA",
+       "event": "CA1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CN",
+       "event": "CN1",
+       "expect": "silent",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CN",
+       "event": "CN2",
+       "expect": "silent",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CD",
+       "event": "CD1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CD",
+       "event": "CD2",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CP",
+       "event": "CP1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CP",
+       "event": "CP2",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CP",
+       "event": "CP3",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CW",
+       "event": "CW1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "CW",
+       "event": "CW2",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "gate_pass_all": true,
+    "n": 10
+   }
+  }
+ },
+ "has_followups": false,
+ "has_supplements": true
+}

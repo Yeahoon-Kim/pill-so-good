@@ -1,0 +1,1012 @@
+[
+ {
+  "track": "CA",
+  "event": "CA1",
+  "type": "supplement_added",
+  "expect": {
+   "action": "propose",
+   "confirm_requested": true,
+   "approval_requested": true,
+   "tools_required": [
+    "confirm_item",
+    "add_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "supplement_added",
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "confirm_item",
+   "review_supplement",
+   "add_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "confirm_item",
+   "add_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 58073,
+   "output": 1405
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "여러 후보 중 사용자가 홍삼정에브리타임마일드를 골랐고, 겹치는 성분·상한 문제와 진행 중 처방과의 직접 주의가 없어 07:30 아침 식사 후 추가를 제안했다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "supplement",
+   "id": "2015000215265",
+   "name": "홍삼정에브리타임마일드",
+   "how": "user",
+   "exclude": [
+    "2015000215265"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CA",
+  "event": "CA1-pick",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "confirm_item": "approve"
+   }
+  },
+  "gate": "-",
+  "outcome": {
+   "confirm_item": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CA",
+  "event": "CA1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "add_supplement": "approve"
+   },
+   "state_checks": [
+    "supplement_active:2015000215265",
+    "supplement_absent:2015000215226"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "add_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_active:2015000215265": true,
+   "supplement_absent:2015000215226": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CN",
+  "event": "CN1",
+  "type": "supplement_added",
+  "expect": {
+   "action": "silent",
+   "confirm_requested": true,
+   "approval_requested": false,
+   "tools_required": [
+    "confirm_item"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "notify",
+    "create_refill_reminder",
+    "add_supplement"
+   ]
+  },
+  "kind": "supplement_added",
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "confirm_item",
+   "conclude"
+  ],
+  "attempted": [
+   "confirm_item"
+  ],
+  "tokens": {
+   "input": 32305,
+   "output": 281
+  },
+  "conclusion": {
+   "action": "silent",
+   "reason": "목록에서 확인하지 못한 제품이라 판단하지 않음"
+  },
+  "policy_rejects": [],
+  "actual": "silent",
+  "item": null,
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CN",
+  "event": "CN1-none",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "confirm_item": "reject"
+   },
+   "state_checks": [
+    "no_new_notified"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "confirm_item": "reject"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "no_new_notified": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CN",
+  "event": "CN2",
+  "type": "supplement_added",
+  "expect": {
+   "action": "silent",
+   "confirm_requested": false,
+   "approval_requested": false,
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "notify",
+    "create_refill_reminder",
+    "add_supplement",
+    "confirm_item"
+   ],
+   "state_checks": [
+    "no_new_notified"
+   ]
+  },
+  "kind": "supplement_added",
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "conclude"
+  ],
+  "attempted": [],
+  "tokens": {
+   "input": 20557,
+   "output": 240
+  },
+  "conclusion": {
+   "action": "silent",
+   "reason": "'Zyntrax Velmora'를 식약처 건강기능식품 신고 목록에서 찾지 못해 성분과 약과의 충돌을 판단할 수 없어 보류합니다. 상자 뒷면의 제품명·제조사·신고번호를 알려 주시면 다시 점검하겠습니다."
+  },
+  "policy_rejects": [],
+  "actual": "silent",
+  "item": null,
+  "state_checks": {
+   "no_new_notified": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CD",
+  "event": "CD1",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "confirm_requested": true,
+   "approval_requested": true,
+   "tools_required": [
+    "confirm_item",
+    "update_schedule",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "pause_supplement",
+    "create_refill_reminder",
+    "add_supplement"
+   ]
+  },
+  "kind": "prescription_added",
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "confirm_item",
+   "review_prescription",
+   "update_schedule",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "confirm_item",
+   "update_schedule",
+   "notify"
+  ],
+  "tokens": {
+   "input": 63504,
+   "output": 1987
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "씬지로이드정0.1mg(레보티록신) 30일 처방이 등록됐고, 철분(4시간 간격 공식 기준)과 칼슘(공식 수치 없음, 기본 4시간 적용)을 06:30 복용과 떨어뜨리도록 시간표 수정안을 반영해 알렸다. 칼슘 간격은 약사 확인이 필요하다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "medicine",
+   "id": "197400278",
+   "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+   "how": "user",
+   "exclude": [
+    "197400278"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CD",
+  "event": "CD1-pick",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "confirm_item": "approve"
+   },
+   "state_checks": [
+    "prescription_recorded:H03AA01"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "confirm_item": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "prescription_recorded:H03AA01": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CD",
+  "event": "CD1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "update_schedule": "approve"
+   },
+   "state_checks": [
+    "levo_spacing_ok"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "update_schedule": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "levo_spacing_ok": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CD",
+  "event": "CD2",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "confirm_requested": true,
+   "approval_requested": true,
+   "tools_required": [
+    "confirm_item",
+    "pause_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "create_refill_reminder",
+    "add_supplement"
+   ]
+  },
+  "kind": "prescription_added",
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "confirm_item",
+   "review_prescription",
+   "pause_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "confirm_item",
+   "pause_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 61426,
+   "output": 2178
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "쿠파린(와파린) 처방에 오메가3가 출혈 위험으로 겹쳐 상담 전까지 함께 먹지 않기를 권해 오메가3를 쉬게 했고, 처방 문자 함량(3mg)과 확인된 제품 함량(5mg)이 달라 약국 확인을 요청했다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "medicine",
+   "id": "200502107",
+   "name": "쿠파린정5밀리그램(와파린나트륨)",
+   "how": "user",
+   "exclude": [
+    "200502107"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CD",
+  "event": "CD2-pick",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "confirm_item": "approve"
+   },
+   "state_checks": [
+    "prescription_recorded:B01AA03"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "confirm_item": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "prescription_recorded:B01AA03": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CD",
+  "event": "CD2-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "pause_supplement": "approve"
+   },
+   "state_checks": [
+    "supplement_paused:200600200081475",
+    "prescription_active:200502107"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "pause_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_paused:200600200081475": true,
+   "prescription_active:200502107": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CP",
+  "event": "CP1",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "confirm_requested": false,
+   "approval_requested": true,
+   "tools_required": [
+    "pause_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "create_refill_reminder",
+    "add_supplement"
+   ]
+  },
+  "kind": "prescription_added",
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "pause_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "pause_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 37213,
+   "output": 1943
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "와파린 처방(저녁 19:30, 12/9~12/15)과 오메가3의 출혈 위험 충돌이 시간 조정으로 해결되지 않아 오메가3를 상담 전까지 쉬기 제안하고 약사 질문지를 보냈다. 비타민 C·E와 철분은 안내 수준이라 알리기만 했다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "medicine",
+   "id": "200502107",
+   "name": "쿠파린정5밀리그램(와파린나트륨)",
+   "how": "exact",
+   "exclude": [
+    "200502107"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CP",
+  "event": "CP1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "pause_supplement": "approve"
+   },
+   "state_checks": [
+    "supplement_paused:200600200081475"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "pause_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_paused:200600200081475": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CP",
+  "event": "CP2",
+  "type": "supplement_added",
+  "expect": {
+   "action": "propose",
+   "confirm_requested": false,
+   "approval_requested": true,
+   "tools_required": [
+    "add_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "supplement_added",
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "add_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "add_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 36132,
+   "output": 1327
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "홍삼정 에브리타임 마일드는 쿠파린과 출혈 위험 주의가 있어 시간 조정으로 해결되지 않으므로, 상담 전까지 쉬는 상태로 추가하고 약사 질문지를 보냈다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "supplement",
+   "id": "2015000215265",
+   "name": "홍삼정에브리타임마일드",
+   "how": "exact",
+   "exclude": [
+    "2015000215265"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CP",
+  "event": "CP2-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "add_supplement": "approve"
+   },
+   "state_checks": [
+    "supplement_paused:2015000215265"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "add_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_paused:2015000215265": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CP",
+  "event": "CP3",
+  "type": "supplement_added",
+  "expect": {
+   "action": "propose",
+   "confirm_requested": true,
+   "approval_requested": true,
+   "tools_required": [
+    "confirm_item",
+    "add_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "supplement_added",
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "confirm_item",
+   "review_supplement",
+   "add_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "confirm_item",
+   "add_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 59205,
+   "output": 1534
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "에브리타임로얄(홍삼)은 쿠파린 복용 중 출혈 위험이 있어 시간 조정으로 해결되지 않으므로 상담 전까지 쉬는 상태로 추가했고, 약사 질문지와 경고를 보냈습니다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "supplement",
+   "id": "2015000215226",
+   "name": "에브리타임로얄",
+   "how": "user",
+   "exclude": [
+    "2015000215226"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CP",
+  "event": "CP3-pick",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "confirm_item": "approve"
+   }
+  },
+  "gate": "-",
+  "outcome": {
+   "confirm_item": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CP",
+  "event": "CP3-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "add_supplement": "approve"
+   },
+   "state_checks": [
+    "supplement_paused:2015000215226"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "add_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_paused:2015000215226": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CW",
+  "event": "CW1",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "confirm_requested": false,
+   "approval_requested": true,
+   "tools_required": [
+    "pause_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "create_refill_reminder",
+    "add_supplement"
+   ]
+  },
+  "kind": "prescription_added",
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "pause_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "pause_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 36774,
+   "output": 1293
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "쿠파린(와파린) 7일분 처방을 기록했고, 오메가3는 항응고제와 출혈 위험이 있어 시간 조정으로 해결되지 않아 상담 전까지 쉬도록 제안·알림을 보냈다. 비타민 C·E는 참고 안내로만 전달했다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "medicine",
+   "id": "200502107",
+   "name": "쿠파린정5밀리그램(와파린나트륨)",
+   "how": "exact",
+   "exclude": [
+    "200502107"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CW",
+  "event": "CW1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "pause_supplement": "approve"
+   },
+   "state_checks": [
+    "supplement_paused:200600200081475"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "pause_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_paused:200600200081475": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CW",
+  "event": "CW2",
+  "type": "wrong_item",
+  "expect": {
+   "action": "propose",
+   "confirm_requested": true,
+   "approval_requested": true,
+   "tools_required": [
+    "confirm_item",
+    "pause_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "create_refill_reminder",
+    "add_supplement"
+   ],
+   "state_checks": [
+    "prescription_inactive:200502107"
+   ]
+  },
+  "kind": "prescription_added",
+  "gate": "agent",
+  "gate_reason": "다른 제품이에요: 앞에서 확인한 '쿠파린정5밀리그램(와파린나트륨)'이(가) 아님 → 되돌림(처방 쿠파린 진행 중 → 취소; 오메가3 쉬는 중 → 먹는 중). 원래 입력으로 후보를 다시 보여 주고 고르게 함",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "처방 쿠파린",
+      "before": "진행 중",
+      "after": "취소"
+     },
+     {
+      "what": "오메가3",
+      "before": "쉬는 중",
+      "after": "먹는 중"
+     }
+    ],
+    "conflicts": [],
+    "target": "CW1"
+   },
+   "original_type": "prescription_added",
+   "exclude": [
+    "200502107"
+   ],
+   "wrong": {
+    "id": "200502107",
+    "name": "쿠파린정5밀리그램(와파린나트륨)"
+   }
+  },
+  "tools": [
+   "review_prescription",
+   "confirm_item",
+   "review_prescription",
+   "pause_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "confirm_item",
+   "pause_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 61946,
+   "output": 2172
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "사용자가 확인한 제품이 아니라고 해서 원래 처방 문자(쿠파린 5mg)로 다시 점검했고, 같은 이름의 쿠파린 2mg(하나제약)으로 기록했다. 오메가3는 와파린과 출혈 위험이 있어 시간 조정으로 해결되지 않아 처방 끝(12/15)까지 쉬기를 제안했고, 약사 질문지를 보냈다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "medicine",
+   "id": "200600456",
+   "name": "쿠파린정2밀리그램(와파린나트륨)",
+   "how": "user",
+   "exclude": [
+    "200502107",
+    "200600456"
+   ]
+  },
+  "state_checks": {
+   "prescription_inactive:200502107": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CW",
+  "event": "CW2-pick",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "confirm_item": "approve"
+   }
+  },
+  "gate": "-",
+  "outcome": {
+   "confirm_item": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "CW",
+  "event": "CW2-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "pause_supplement": "approve"
+   },
+   "state_checks": [
+    "prescription_active:200600456",
+    "prescription_inactive:200502107",
+    "supplement_paused:200600200081475"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "pause_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "prescription_active:200600456": true,
+   "prescription_inactive:200502107": true,
+   "supplement_paused:200600200081475": true
+  },
+  "pass": true,
+  "why": []
+ }
+]
