@@ -15,6 +15,9 @@ B2 per event type (choices for step 2 events, documented here and in the report)
         Product not resolvable -> quiet.
   dose_due   : always notify (a clock alarm has no filter).
   stock_low  : notify (pass-through of the alarm that the rules computed; no engine involved).
+  routine_check (start check, re-check after a change): run the engine on the persona's supplements (intake + warnings
+        + routine spacing violations) and forward it. Persona A's engine result always has items (timing note
+        iron–calcium, stomach note) -> notify; no memory of what was already reported.
   dose_taken, user_decision, unknown types : quiet (nothing to forward). Unknown types are quiet for B2 and
         notify for B1 by definition.
 Both read the fixture only; they never touch the agent's state or the model.
@@ -85,6 +88,18 @@ def b2_engine_passthrough(event: dict, persona: dict) -> dict:
             return {"action": "notify", "reason": f"engine returned {len(items)} item(s) for {drug['atc']}",
                     "n_items": len(items)}
         return {"action": "silent", "reason": "engine returned nothing"}
+    if kind == "routine_check":
+        from agent.engine.checker import check
+        from agent.engine.profile import Profile
+        from agent.engine.routine import routine
+        products = [(s["report_no"], 1.0) for s in persona["supplements"]]
+        prof = Profile(age=int(persona.get("age", 55)), sex=persona.get("sex", "F"))
+        res = check(_open(), prof, products)
+        viol = routine(_open(), prof, products, persona.get("life"), schedule=persona.get("schedule"))["violations"]
+        over = [e for e in res["ingredients"] if (e.get("limit") or {}).get("status") == "over"]
+        n = len(res["warnings"]) + len(viol) + len(over)
+        return ({"action": "notify", "reason": f"engine returned {n} item(s) for the supplements", "n_items": n} if n
+                else {"action": "silent", "reason": "engine returned nothing"})
     if kind == "supplement_added":
         from agent.engine.checker import check
         from agent.engine.profile import Profile

@@ -17,7 +17,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.types import Command
 from langsmith import traceable
 
-from . import gate
+from . import gate, recheck
 from .graph import MissingKeyError, build_agent, load_model, model_label
 from .state import StateStore, Trace, minutes
 from .tools import CONFIRM_TOOL, Context, open_kb
@@ -27,7 +27,7 @@ PRICE = {"input": 0.10 / 1e6, "output": 0.50 / 1e6}     # Haiku 5.5, USD per tok
 SCHEDULE_KIND = {"update_schedule": "schedule", "pause_supplement": "pause", "resume_supplement": "resume",
                  "notify": "notify", "create_refill_reminder": "refill", "add_supplement": "supplement"}
 EVENT_LABEL = {"prescription_added": "새 처방", "stock_low": "재고 부족", "prescription_ended": "처방 종료",
-               "supplement_added": "새 영양제", "wrong_item": "다른 제품이에요"}
+               "supplement_added": "새 영양제", "wrong_item": "다른 제품이에요", "routine_check": "영양제 점검"}
 CONFIRM_KINDS = ("prescription_added", "supplement_added", "wrong_item")
 NONE_CHOICE = "none"         # the person's "목록에 없음"
 NONE_MESSAGE = ("사용자가 '목록에 없음'을 골랐습니다. 이 제품을 판단하지 말고 쓰기 도구 없이 "
@@ -36,7 +36,11 @@ NONE_MESSAGE = ("사용자가 '목록에 없음'을 골랐습니다. 이 제품�
 # still counts against the agent.
 ALLOWED_WRITES = {"stock_low": {"create_refill_reminder", "notify"},
                   "prescription_ended": {"resume_supplement", "update_schedule", "notify"},
-                  "supplement_added": {"add_supplement", "notify"}}
+                  "supplement_added": {"add_supplement", "notify"},
+                  "routine_check": {"update_schedule", "notify"}}
+# What changes what or when she takes supplements (docs/design.md 5-2): a re-check runs after these.
+RECHECK_GATE = ("supplement_set", "revert", "prescription_cancel", "wrong_item")
+RECHECK_TOOLS = {"add_supplement", "resume_supplement"}
 LEVO, IRON, CALCIUM, OMEGA3 = "H03AA01", "20172880193513", "200400200061000", "200600200081475"
 
 
@@ -84,6 +88,8 @@ def state_check(name: str, store: StateStore, before: dict) -> bool:
         levo = [t for rx in store.prescriptions() if rx["atc"] == LEVO for t in rx["times"]]
         times = store.supplement_times().get(name.split(":", 1)[1], [])
         return bool(levo and times) and all(_gap(t, m) >= 240 for t in times for m in levo)
+    if name == "supp_spacing_ok":                                   # no supplement–supplement spacing rule broken
+        return recheck.spacing_ok(store, open_kb())
     if name == "no_supplement_paused":
         return all(s["active"] for s in store.supplements())
     if name.startswith("medicine_in_schedule:"):
@@ -112,7 +118,7 @@ def state_check(name: str, store: StateStore, before: dict) -> bool:
 
 
 def _acted(store: StateStore) -> list:
-    return sorted((r["key"], r["status"]) for r in store.notified_rows() if r["kind"] not in ("checked", "stock_low"))
+    return sorted((r["key"], r["status"]) for r in store.notified_rows() if r["kind"] not in ("checked", "stock_low", recheck.KIND))
 
 
 # --- one track -----------------------------------------------------------------------------------------------------
@@ -131,8 +137,10 @@ class Session:
         self.rows: list[dict] = []
         self.callbacks: list = []        # LangChain callback handlers for agent calls (web screen: live progress)
         self.seen: dict[str, dict] = {}  # event id -> what it was and which DB record it settled on ('다른 제품이에요')
+        self.queued: list[tuple[dict, list]] = []    # follow-ups waiting until no approval is pending
         self._setup(persona, track.get("profile", {}))
         self._seed(track.get("setup", {}))
+        recheck.baseline(self.store, self.kb)        # what is there from the start: the start check's to report
 
     def _setup(self, persona: dict, overrides: dict) -> None:
         s = self.store
@@ -154,6 +162,9 @@ class Session:
                                         per_dose=rx.get("per_dose", 1), slots=rx["slots"], days=rx["days"],
                                         start=rx["start"], raw_text=rx.get("text", ""),
                                         received_at=rx.get("received_at"))
+        for no in setup.get("paused", []):                # supplements she has but is not taking right now
+            s = self.store.supplement(no)
+            self.store.set_supplement_active(s["id"], False, "사용자가 직접 쉬기")
         if setup.get("prescriptions"):
             self.trace.log("setup", track=self.track_id, prescriptions=setup["prescriptions"],
                            schedule=self.store.schedule())
@@ -178,8 +189,15 @@ class Session:
                 event["original"] = copy.deepcopy(orig)
         before = self._before(event)
         self.trace.log("event", track=self.track_id, event=event)
+        found = recheck.findings(self.store, self.kb) if event["type"] in RECHECK_GATE else None
         with self.store.acting(event["id"], "gate"):       # every state change is logged under its event (undo)
             verdict = self._gate(event)
+        if found is not None:
+            changed = bool((verdict.detail.get("undo") or {}).get("changed"))
+            fu, why = self._recheck(event, found)
+            verdict.followups += fu
+            if why and changed:
+                verdict.reason += f" / {why}"
         if verdict.route == "agent" and self.pending:
             self._resolve(None)          # no answer came: hold (reject) before the agent takes the next event
         self.trace.log("gate", track=self.track_id, event_id=event["id"], route=verdict.route, reason=verdict.reason,
@@ -195,8 +213,16 @@ class Session:
             self._finish(row, verdict.action)
         else:
             self._run_agent(event, row, verdict)
+        self._followups(event, verdict.followups)
+
+    def _followups(self, event: dict, fus: list[dict]) -> None:
+        """Derived events (stock_low, routine_check) right after their parent; a re-check waits while an approval
+        is pending (it would otherwise put the pending proposal on hold)."""
+        if self.pending and any(f["type"] == "routine_check" for f in fus):
+            self.queued.append((event, fus))
+            return
         expected = dict(event.get("followups", {}))
-        for fu in verdict.followups:
+        for fu in fus:
             spec = expected.pop(fu["type"], None)
             fu["expect"] = (spec or {}).get("expect", {"action": f"(예상 안 한 {fu['type']})"})
             self.handle(fu)
@@ -206,6 +232,23 @@ class Session:
                               "attempted": [], "tokens": {"input": 0, "output": 0},
                               "conclusion": {"action": None, "reason": "관문이 이 이벤트를 만들지 않음"},
                               "policy_rejects": [], "state_checks": {}})
+
+    def flush(self) -> None:
+        while self.queued and not self.pending:
+            event, fus = self.queued.pop(0)
+            self._followups(event, fus)
+
+    def _recheck(self, event: dict, before: list[dict]) -> tuple[list[dict], str]:
+        """After a change: a routine_check follow-up when something new appeared, else the reason it stays quiet."""
+        after = recheck.findings(self.store, self.kb)
+        new = recheck.new_after_change(before, after, self.store)
+        if new:
+            return [{"id": f"{event['id']}>routine_check", "type": "routine_check", "at": event.get("at"),
+                     "cause": event["id"], "new": [f["key"] for f in new]}], ""
+        old = recheck.reported_line(self.store, after)
+        why = "재점검: 새로 생긴 간격·상한 문제 없음" + (f"(이미 알렸거나 원래 있던 것: {old})" if old else "")
+        self.trace.log("recheck", track=self.track_id, event_id=event["id"], reason=why)
+        return [], why
 
     def _message(self, event: dict, verdict) -> str:
         head = f"[이벤트 {event['id']}] 종류: {EVENT_LABEL.get(event['type'], event['type'])}({event['type']}), " \
@@ -221,6 +264,12 @@ class Session:
         if event["type"] in ("prescription_added", "supplement_added"):
             return head + self._input_text(event)
         d = verdict.detail
+        if event["type"] == "routine_check":
+            what = ("시작 점검: 처음 등록된 영양제를 한 번 점검했습니다." if d.get("reason") == "start" else
+                    f"재점검: 이벤트 {d.get('cause')}로 먹는 영양제·시각이 바뀌어 다시 점검했고, 아래가 새로 생겼습니다.")
+            lines = [f"- {'간격' if f['kind'] == 'spacing' else '참고 정보'}: {f['title']} — {f['text']} [{f['source']}]"
+                     for f in d.get("findings", [])]
+            return head + what + f" 알림 수준: {d.get('level')}.\n" + "\n".join(lines)
         if event["type"] == "stock_low":
             return head + (f"관문 계산: {d.get('name')} (item_seq {d.get('item_seq')}) 남은 {d.get('remaining'):g}개, "
                            f"{d.get('days_left'):g}일분(기준 {d.get('threshold_days'):g}일). 마지막 복용 가능일 "
@@ -249,7 +298,7 @@ class Session:
                    tags=["rule-gate", self.track_id, event["id"]],
                    metadata={"track": self.track_id, "event_id": event["id"], "event_type": event["type"]})
         def rule_gate(event: dict) -> dict:
-            v = out["v"] = gate.decide(event, self.store)
+            v = out["v"] = gate.decide(event, self.store, self.kb)
             return {"route": v.route, "action": v.action if v.route == "skip" else None, "reason": v.reason,
                     "followups": [f["type"] for f in v.followups]}
 
@@ -316,6 +365,11 @@ class Session:
             return "정책: 이 이벤트에서 확인된 약 관련 충돌이 없어 외부 행동을 막음"
         if name not in ALLOWED_WRITES.get(kind, set()):
             return f"정책: {kind} 이벤트에서 {name}은(는) 할 수 없음"
+        if kind == "routine_check":
+            if name == "update_schedule" and not self.ctx.detail.get("draft"):
+                return "정책: 새로 생긴 간격 문제가 없어 시간표를 바꾸지 않음"
+            if name == "notify" and action["args"].get("level") == "warning":
+                return "정책: 점검 결과(간격·상한·기능성 기준)는 경고가 아니라 안내(info)로만 알림"
         if kind == "stock_low" and self.store.refills(self.ctx.detail.get("item_seq")):
             return "정책: 이 약은 재처방이 이미 등록돼 있어 재처방 알림을 막음"
         return None
@@ -329,9 +383,18 @@ class Session:
         if not self.pending:
             row["conclusion"] = {"action": "none", "reason": "승인할 제안 없음"}
             self._check_state(row)
+            self._followups(event, [])
             return
+        found = recheck.findings(self.store, self.kb) \
+            if RECHECK_TOOLS & {a["name"] for a in self.pending["actions"]} else None
         self._resolve(event, row, rounds)
         self._check_state(row)
+        fus = []
+        if found is not None and RECHECK_TOOLS & {t for t, c in row["outcome"].items() if c == "approve"}:
+            fus, why = self._recheck(event, found)
+            row["recheck"] = why
+        self._followups(event, fus)
+        self.flush()
 
     def _resolve(self, event: dict | None, decision_row: dict | None = None, rounds: int = 6) -> None:
         """Answer the pending interrupt(s): policy rejects first, then the simulated user's choice (or 'hold').
@@ -527,8 +590,9 @@ def run_once(fixture: dict, model, out_dir: Path) -> list[dict]:
             clock = (event.get("at") or clock)[:16]
             session.handle(event)
             _snap(states, trace, session, clock)
-        if session.pending:
+        while session.pending or session.queued:
             session._resolve(None)
+            session.flush()
             _snap(states, trace, session, clock)
         for row in session.rows:
             if row["type"] != "user_decision" and "state_checks" not in row:

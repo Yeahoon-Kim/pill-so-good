@@ -15,7 +15,7 @@ FIXTURE = json.loads((ROOT / "fixtures" / "scenario_demo.json").read_text(encodi
 def test_demo_fixture_shape():
     (track,) = FIXTURE["tracks"]
     events = track["events"]
-    assert track["id"] == "demo" and 40 <= len(events) <= 70
+    assert track["id"] == "demo" and 40 <= len(events) <= 80
     ats = [e["at"] for e in events]
     assert ats == sorted(ats) and ats[-1][:10] > "2026-12-21"           # 3+ weeks, chronological
     assert len({e["id"] for e in events}) == len(events)

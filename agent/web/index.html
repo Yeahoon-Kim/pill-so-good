@@ -108,6 +108,7 @@
   .cand.on { border-color: var(--ok); background: var(--ok-bg); }
   .cand button { flex-shrink: 0; font-size: 13px; padding: 2px 10px; }
   .why-l { font-size: 12.5px; color: var(--sub); margin: 2px 0 4px; }
+  .note-l { font-size: 12.5px; color: var(--sub); margin: 3px 0 0; padding-left: 8px; border-left: 2px solid var(--line, #ddd); }
   .mis { font-size: 12.5px; color: var(--warn); }
   #photo-box { border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; background: #fbfdfc; font-size: 14px; }
   #photo-box .ph { font-size: 13px; color: var(--sub); margin-bottom: 4px; }
@@ -465,6 +466,7 @@ function quietWhy(st) {
   if (st.type === "stock_low") return /이미/.test(r) ? "약이 곧 떨어지지만 진료 예약이 이미 있음" : first(r, 40);
   if (st.type === "prescription_ended") return "되돌릴 영양제·시간표 없음";
   if (st.type === "supplement_added") return g.route === "skip" ? "이미 목록에 있는 영양제 · 새로 넣지 않음" : first(r, 40);
+  if (st.type === "routine_check") return /경고만/.test(r) ? "참고 정보 · '경고만' 설정이라 따로 알리지 않음" : "새로 생긴 간격·상한 문제 없음";
   return first(r, 40);
 }
 
@@ -515,6 +517,9 @@ function actMore(a) {
   if (a.tool === "create_refill_reminder" && a.lines[1]) return `<details onclick="event.stopPropagation()"><summary>전문 보기</summary><div>${esc(a.lines[1])}</div></details>`;
   return "";
 }
+function actNotes(a) {      // info lines the tool put on the card (spacing rule broken, over the limit): with source ids
+  return (a.notes || []).map((n) => `<div class="note-l">${/^참고/.test(n) ? "" : "간격 · "}${esc(n)}</div>`).join("");
+}
 function decisionsFor(st) {      // match each proposed action to the person's answer, in order
   const ds = st.decisions.filter((d) => !d.origin), used = new Set();
   return (a) => { const i = ds.findIndex((d, j) => !used.has(j) && d.tool === a.tool); if (i < 0) return null; used.add(i); return ds[i]; };
@@ -557,7 +562,7 @@ function askCard(st, live) {
     else right = chip(dec(a));
     const line = actLine(a);
     h += `<div class="act"><div class="act-top"><div class="act-t">${esc(actTitle(a))}</div>${right}</div>
-      ${line ? `<div class="act-l">${esc(line)}</div>` : ""}${actChanges(a)}${actMore(a)}</div>`;
+      ${line ? `<div class="act-l">${esc(line)}</div>` : ""}${actChanges(a)}${actNotes(a)}${actMore(a)}</div>`;
   }
   if (live && !onlyConfirm) {
     h += `<div class="ask-f"><button class="approve" id="all-ok">모두 승인</button><button class="reject" id="all-no">모두 거절</button>
@@ -693,7 +698,9 @@ function feedStep(st, undone = {}) {
       const ds = st.decisions.filter((x) => x.by === "user");
       const parts = ds.map((x) => x.tool === "confirm_item" ? (x.choice && x.choice !== "none" ? `제품 확인 · ${candName(x.choice)}` : "목록에 없음") : `${(x.tool === "notify" ? "알림" : x.tool === "update_schedule" ? "시간표 변경" : x.tool === "create_refill_reminder" ? "재처방 알림" : x.tool === "pause_supplement" ? "영양제 쉬기" : x.tool === "add_supplement" ? "영양제 추가" : "다시 먹기")} ${x.decision === "approve" ? "승인" : "거절"}`);
       const msg = (ds.find((x) => x.message && x.tool !== "confirm_item") || {}).message;   // confirm_item's is for the agent
-      me((parts.length ? [...new Set(parts)].join(" · ") : "결정 없음") + (msg ? `\n"${msg}"` : "")); break; }
+      me((parts.length ? [...new Set(parts)].join(" · ") : "결정 없음") + (msg ? `\n"${msg}"` : ""));
+      if (st.recheck) B.push(`<div class="rec">✓ 다시 점검함 · 새로 생긴 간격·상한 문제 없음</div>`);
+      break; }
     case "profile": {
       const q = (st.text.match(/'([^']+)'/) || [])[1];
       if (q) me(q);
@@ -704,9 +711,16 @@ function feedStep(st, undone = {}) {
       break;
     case "prescription_ended":
       B.push(`<div class="sys">처방 기간 끝 · ${esc(first(st.text, 50))}</div>`); assistant(); break;
+    case "routine_check": {
+      const f = d.findings || [];
+      B.push(`<div class="sys">${esc(st.type_label)} · ${esc(d.reason === "start" ? `등록된 영양제 ${(d.supplements || []).length}개` : `${ev.cause || ""}에서 바뀜`)}</div>`);
+      if (f.length) B.push(`<div class="prod"><div class="nt">비서 · ${d.reason === "start" ? "처음 등록된 영양제 점검" : "바뀐 뒤 새로 생긴 것"}</div>` +
+        f.map((x) => `<div class="sub">${x.kind === "spacing" ? "간격 · " : "참고 · "}${esc(x.title)}${x.kind === "spacing" ? "" : " — " + esc(x.text)} [${esc(x.source)}]</div>`).join("") + `</div>`);
+      assistant(); break; }
     case "dose_untaken": case "stock_set": case "revert": case "supplement_set": case "prescription_cancel":
       me(undoText(st));
       if (c === "undo") B.push(`<div class="rec back">↩ ${esc(undoSummary(st.undo || {}))}</div>`);
+      if (c === "undo" && /재점검: 새로/.test(st.reason || "")) B.push(`<div class="rec">✓ 다시 점검함 · 새로 생긴 간격·상한 문제 없음</div>`);
       else quiet(first(String(st.reason || "").replace(/^[^:]+:\s*/, ""), 60));
       break;
     default: B.push(`<div class="sys">${esc(st.type_label)} · ${esc(first(st.text, 60))}</div>`); assistant();
@@ -980,7 +994,7 @@ function renderHeader() {
       const ds = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
       const its = steps.filter((s) => day(s.at) === ds);
       const rej = its.some((s) => s.mark_class === "reject" && s.type !== "user_decision"), ask = its.some((s) => s.cards.length);
-      const tip = its.filter((s) => s.cards.length || ["prescription_added", "supplement_added", "prescription_ended", "stock_low", "profile"].includes(s.type))
+      const tip = its.filter((s) => s.cards.length || ["prescription_added", "supplement_added", "prescription_ended", "stock_low", "profile", "routine_check"].includes(s.type))
         .map((s) => `${hm(s.at)} ${s.type_label} · ${kindOf(s).badge}`).join("\n");
       strip += `<button class="day ${ds === cur ? "cur" : cur && ds < cur ? "past" : ""}" data-day="${ds}" ${its.length ? "" : "disabled"} title="${esc(fmtDay(ds) + (tip ? "\n" + tip : ""))}">
         <span class="dot ${rej ? "rej" : ask ? "ask" : ""}"></span>${t.getDate()}<span class="bar"></span></button>`;

@@ -23,6 +23,7 @@ from .engine.checker import check
 from .engine.drugs import find_drug as engine_find_drug
 from .engine.profile import Profile
 from .engine.routine import routine
+from . import recheck
 from .match import compare_photo, drug_row, find_product, match_drug, norm_drug, product_row
 from .state import StateStore, minutes
 
@@ -376,6 +377,14 @@ def review_ev(ctx: Context) -> dict:
                         if st else {"error": f"진행 중 처방에 item_seq {seq!r} 없음"})
     elif ctx.event_type == "prescription_ended":
         out["restore"] = build_restore(ctx)
+    elif ctx.event_type == "routine_check":
+        d = ctx.detail
+        out["check"] = {"reason": d.get("reason"), "cause": d.get("cause"), "notify_level": d.get("level"),
+                        "new_findings": [{k: f.get(k) for k in ("kind", "title", "text", "source", "over_effect")
+                                          if f.get(k) is not None} for f in d.get("findings", [])],
+                        "draft": d.get("draft"),
+                        "note": ("kind=spacing은 영양제끼리(시작 점검이면 약과도) 간격 규칙 위반: draft가 시간표 수정안(이미 만든 것). "
+                                 "over_limit·functional은 참고 정보(경고 아님). 모두 새로 생긴 것만 왔다.")}
     out["state"] = state_brief(store)
     return out
 
@@ -540,6 +549,11 @@ def review_supp(ctx: Context, product_text: str = "", report_no: str = "") -> di
                   for w in intake["warnings"] if w["kind"] == "functional_limit" and w.get("ingredient") in mine]
     conf = supplement_conflicts(ctx, no, name, mine)
     draft = supplement_draft(ctx, no, name, product["category"] or name)
+    info = [f"참고 · {t['name']} 합계 {t['total']:g} {t['unit']}(상한의 {t['limit']['percent']:g}%) — 상한을 넘으면: "
+            f"{t['over_effect']['text']} [{t['over_effect']['source']}]" for t in totals if t.get("over_effect")]
+    info += [f"참고 · {n['title']} — {n['text']} [{n['source']}]" for n in functional]
+    if info:                    # the approval card shows these lines whatever the summary says (info, not a warning)
+        store.save_draft(draft["draft_id"], ctx.event_id or "", {**draft, "card_notes": info})
     ctx.supp = {"status": "found", "report_no": no, "consult_warning": conf["consult_warning"],
                 "has_specific": conf["has_specific"], "draft_id": draft["draft_id"]}
     return {"status": "found", "confirmed_item": confirmed_item(ctx),
@@ -581,9 +595,11 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
         return _dump(review_supp(ctx, product_text, report_no))
 
     def review_event() -> str:
-        """재고 부족(stock_low)·처방 종료(prescription_ended) 이벤트를 한 번에 본다. 현재 상태(state)와 함께
-        stock_low면 stock(stock_status와 같음: remaining, last_dose_on, runs_out_on, visit_by, refills_registered),
-        prescription_ended면 restore(draft_restore와 같음: draft_id, changes, paused_by_this_prescription)를 준다."""
+        """재고 부족(stock_low)·처방 종료(prescription_ended)·영양제 점검(routine_check) 이벤트를 한 번에 본다. 현재
+        상태(state)와 함께 stock_low면 stock(stock_status와 같음: remaining, last_dose_on, runs_out_on, visit_by,
+        refills_registered), prescription_ended면 restore(draft_restore와 같음: draft_id, changes,
+        paused_by_this_prescription), routine_check면 check(new_findings: 새로 생긴 간격 위반·참고 정보와 출처,
+        draft: 간격 위반을 고치는 시간표 수정안 draft_id·changes·notes)를 준다."""
         return _dump(review_ev(ctx))
 
     # --- read ------------------------------------------------------------------------------------------------
@@ -675,7 +691,7 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
             store.mark(atc, kind, "approved", ctx.event_id, detail)
 
     def update_schedule(draft_id: str, summary: str) -> str:
-        """[승인 필요] 시간표 수정안(review_prescription의 draft, review_event의 restore, draft_schedule)을 시간표·알림 일정에 반영한다. summary: 바뀌는 시각을 사람 말로."""
+        """[승인 필요] 시간표 수정안(review_prescription의 draft, review_event의 restore·check.draft, draft_schedule)을 시간표·알림 일정에 반영한다. summary: 바뀌는 시각을 사람 말로."""
         plan = store.draft(draft_id)
         if not plan:
             return _dump({"error": f"draft {draft_id} 없음"})
@@ -728,6 +744,7 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
         if any(s["report_no"] == plan["report_no"] for s in store.supplements()):
             return _dump({"error": "이미 목록에 있는 영양제"})
         paused = (paused_reason or "").strip()
+        before = recheck.findings(store, kb)
         sid = store.add_supplement_logged(plan["report_no"], plan["name"], plan["slot"], active=not paused,
                                           reason=paused or None, event_id=ctx.event_id)
         current = store.schedule()
@@ -741,6 +758,9 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
                            {"reason": f"{plan['name']} 추가 때 점검", "summary": summary})
         store.mark_key(f"supplement|{plan['report_no']}", "", "supplement", "paused" if paused else "approved",
                        ctx.event_id, {"summary": summary, "paused_reason": paused})
+        # What this product brings (over limit, functional amount) was on the approval card: reported, not again.
+        recheck.mark(store, recheck.new_after_change(before, recheck.findings(store, kb), store), "in_card",
+                     ctx.event_id)
         return _dump({"added": plan["name"], "id": sid, "times": [t["time"] for t in plan["times"]],
                       "status": "쉬는 중" if paused else "먹는 중"})
 

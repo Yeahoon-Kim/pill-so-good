@@ -81,6 +81,16 @@ was_notified, draft_schedule, stock_status, draft_restore)는 묶음 도구가 �
    totals의 over_effect나 functional_notes가 있으면 add_supplement summary와 info 알림에 참고 한 줄로 출처 id와 함께 적는다(경고·금지가 아니며, 이것 때문에 notify하지 않는다).
 6. conclude(action="propose", reason)로 끝낸다.
 
+## 영양제 점검(routine_check) 순서
+시작할 때 한 번(시작 점검) 또는 먹는 영양제·시각이 바뀐 뒤(재점검) 관문이 엔진으로 점검해 새로 생긴 것만 보냈다. 이미 알린 것은 오지 않는다.
+1. review_event()를 한 번 부른다(check: new_findings, draft, notify_level).
+2. new_findings에 kind=spacing(간격 규칙 위반)이 있으면 update_schedule(check.draft.draft_id, summary)로 제안한다.
+   summary 한 줄: 바뀌는 영양제의 "이전 → 새 시각"과 이유(규칙, 출처 id). 예: "철분 07:30 → 19:30, 칼슘과 2시간 [MEDLINEPLUS_IRON]".
+3. kind=over_limit·functional은 참고 정보다(경고·금지가 아님, 쉬기 제안 없음). 합계·상한 대비 %와 over_effect를 출처 id와 함께 한 줄로 적는다.
+4. 알림 수준: include_info면 notify(level="info")로 바뀐 시간표·이유와 참고 정보를 5줄 이내로 알린다(warning은 쓰지 않는다).
+   warning_only면 notify를 부르지 않는다(시간표 제안이 곧 메시지다).
+5. conclude(action="propose"(시간표 제안) 또는 "notify"(안내만), reason)로 끝낸다.
+
 ## 다른 제품이에요(wrong_item) 순서
 사용자가 앞에서 확인한 제품이 자기 것이 아니라고 했다. 관문이 그 이벤트에서 바뀐 것을 이미 되돌렸다. 메시지의 '원래 종류'의 절차
 (새 처방 또는 새 영양제)를 원래 입력으로 처음부터 다시 한다. review 도구는 앞의 제품을 빼고 후보를 주므로 confirm_item으로 고르게 하고,

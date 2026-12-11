@@ -22,7 +22,7 @@ TYPE_LABEL = {"prescription_added": "새 처방", "prescription_ended": "처방 
               "user_decision": "승인/거절", "setup": "시작 상태", "profile": "설정 변경",
               "dose_untaken": "먹었어 취소", "stock_set": "남은 개수 고침", "revert": "되돌리기",
               "supplement_set": "영양제 직접 바꿈", "prescription_cancel": "처방 취소", "supplement_added": "영양제 추가",
-              "wrong_item": "다른 제품이에요"}
+              "wrong_item": "다른 제품이에요", "routine_check": "영양제 점검"}
 # What the assistant is doing, in plain Korean, per tool call (live progress bubble and the record-mode step list).
 STEP_LABEL = {"review_prescription": "처방 읽고 약 찾기 · 영양제와 부딪히는지 점검", "review_event": "상황 점검",
               "review_supplement": "제품 찾기 · 성분·함량 합산 · 약과 부딪히는지 점검",
@@ -104,6 +104,9 @@ def build_steps(records: list[dict]) -> list[dict]:
             ev = r["event"]
             st = new(ev["type"], track, ev["id"], i, event=ev, at=(ev.get("at") or "")[:16] or None)
             st["text"] = ev.get("text") or ev.get("note") or _event_text(ev)
+            if ev["type"] == "routine_check":
+                st["type_label"] = "시작 점검" if ev.get("reason") == "start" else "재점검"
+                st["text"] = _event_text(ev)
             continue
         st = by_key.get((track, r.get("event_id")))
         if st is None:
@@ -131,6 +134,8 @@ def build_steps(records: list[dict]) -> list[dict]:
                 by["last"] = max(by["last"], i)
         elif t == "agent_text":
             st["agent_text"] = r.get("text")
+        elif t == "recheck":                 # a change was re-checked and nothing new appeared (no follow-up event)
+            st["recheck"] = r.get("reason")
         elif t == "final":
             st["final"] = {k: r.get(k) for k in ("action", "attempted", "conclusion", "tokens", "policy_rejects")}
     for st in steps:
@@ -166,6 +171,9 @@ def _event_text(ev: dict) -> str:
         return f"영양제 {ev.get('supplement', '')}: {', '.join(bits)}"
     if ev["type"] == "supplement_added":
         return ev.get("text") or f"신고번호 {ev.get('report_no', '')}"
+    if ev["type"] == "routine_check":
+        return ("등록된 영양제를 한 번 점검 (영양제끼리 간격·합계와 상한)" if ev.get("reason") == "start" else
+                f"{ev.get('cause', '')}에서 먹는 영양제·시각이 바뀜 → 다시 점검")
     if ev["type"] == "stock_low":
         s = ev.get("stock") or {}
         return f"{s.get('name', '')} 남은 {s.get('remaining')}개" if s else ""
@@ -190,6 +198,8 @@ def _label(st: dict) -> None:
             st["mark_class"] = "reject" if rej else "approve"
             st["reason"] = "; ".join(f"{TOOL_LABEL.get(d['tool'], d['tool'])} {'승인' if d['decision'] == 'approve' else '거절'}"
                                      for d in ds) + (f" — \"{rej[0]['message']}\"" if rej and rej[0].get("message") else "")
+        if st.get("recheck"):
+            st["reason"] += f" / {st['recheck']}"
         return
     undo = (g.get("detail") or {}).get("undo")
     if g.get("route") == "skip" and undo is not None:
@@ -411,6 +421,8 @@ def evidence(st: dict) -> list[dict]:
                                + (" · 성분 " + ", ".join(it["ingredients"]) if it["ingredients"] else ""),
                        "sources": [src]})
     g = st["gate"] or {}
+    if st.get("type") == "routine_check":
+        out += check_evidence((g.get("detail") or {}))
     if g.get("route") == "skip" and g.get("detail"):
         d = g["detail"]
         for r in d.get("skipped", []):
@@ -418,6 +430,29 @@ def evidence(st: dict) -> list[dict]:
         for ref, s in (d.get("stock") or {}).items():
             out.append({"kind": "stock", "level": "info", "title": f"{s.get('name', ref)}: {_stock_text(s)}",
                         "text": s.get("note", ""), "sources": []})
+    return out
+
+
+def check_evidence(d: dict) -> list[dict]:
+    """Start check / re-check: what the engine found new (spacing rule broken, over the limit, functional amount),
+    each with its source id, and the schedule fix the gate drafted."""
+    out = []
+    for f in d.get("findings", []):
+        if f["kind"] == "spacing":
+            out.append({"kind": "engine", "level": "warn", "title": f"간격 규칙 · {f['title']}", "text": f["text"],
+                        "sources": [{"id": f["source"], "title": "", "publisher": ""}]})
+        else:
+            srcs = [f["source"]] + ([f["limit"]["source"]] if f.get("limit") else [])
+            out.append({"kind": "engine", "level": "info", "title": f"참고 · {f['title']}", "text": f["text"],
+                        "sources": [{"id": x, "title": "", "publisher": ""} for x in dict.fromkeys(srcs)]})
+    dr = d.get("draft") or {}
+    if dr.get("changes"):
+        out.append({"kind": "slot", "level": "info", "title": "시간표 수정안: " + "; ".join(
+            f"{c.get('slot') or c['name']} {', '.join(c['from']) or '-'} → {', '.join(c['to'])}" for c in dr["changes"]),
+            "text": " · ".join(w for c in dr["changes"] for w in c.get("why", [])), "sources": []})
+    if not d.get("findings"):
+        out.append({"kind": "engine", "level": "none", "title": "새로 알릴 간격·상한 문제 없음",
+                    "text": f"점검한 항목 {d.get('checked', 0)}개는 이미 알렸거나 처음부터 있던 것", "sources": []})
     return out
 
 
@@ -436,7 +471,9 @@ def describe_action(action: dict, store: StateStore | None) -> dict:
         card["lines"].append(args.get("summary", ""))
         plan = store.draft(args.get("draft_id", "")) if store else None
         if plan:
-            card["changes"] = [{"name": c["name"], "from": c["from"], "to": c["to"]} for c in plan.get("changes", [])]
+            card["changes"] = [{"name": c.get("slot") or c["name"], "from": c["from"], "to": c["to"]}
+                               for c in plan.get("changes", [])]
+            card["notes"] = plan.get("card_notes") or []
     elif name in ("pause_supplement", "resume_supplement"):
         ident = args.get("supplement_id", args.get("supplement"))
         s = store.supplement(ident) if (store and ident not in (None, "")) else None
@@ -453,6 +490,7 @@ def describe_action(action: dict, store: StateStore | None) -> dict:
         if args.get("paused_reason"):
             card["lines"].append(f"쉬는 상태로 추가: {args['paused_reason']}")
         if plan:
+            card["notes"] = plan.get("card_notes") or []      # info lines (over the limit, functional amount), not warnings
             card["product"], card["slot"] = plan.get("name"), plan.get("slot")
             card["changes"] = [{"name": plan.get("slot") or plan.get("name"), "from": [],
                                 "to": [t["time"] for t in plan.get("times", [])]}]

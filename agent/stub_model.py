@@ -70,6 +70,10 @@ class RuleBasedChatModel(BaseChatModel):
             if "review_event" not in results:
                 return AIMessage(content="", tool_calls=[self._call("review_event")])
             return self._ended(results)
+        if "(routine_check)" in event_text:
+            if "review_event" not in results:
+                return AIMessage(content="", tool_calls=[self._call("review_event")])
+            return self._routine(results)
         if "(supplement_added)" in event_text:
             return self._supplement(event_text, results)
         rx = parse_prescription(event_text.split("처방 문자", 1)[-1].split(":", 1)[-1])
@@ -198,6 +202,32 @@ class RuleBasedChatModel(BaseChatModel):
         done = [n for n in ("add_supplement", "notify") if n in results]
         return AIMessage(content="", tool_calls=[self._call(
             "conclude", action="propose", reason=f"{name}: {', '.join(done)}")])
+
+    # --- start check / re-check ---------------------------------------------------------------------------------
+    def _routine(self, results: dict) -> AIMessage:
+        ev = results["review_event"]
+        chk = ev.get("check") or {}
+        if not {"update_schedule", "notify"} & results.keys():
+            level = (ev.get("state") or {}).get("notify_level", "include_info")
+            calls, lines = [], []
+            draft = chk.get("draft") or {}
+            if draft.get("changes"):
+                text = "; ".join(f"{c.get('slot') or c['name']} {','.join(c['from']) or '-'} → {','.join(c['to'])}"
+                                 for c in draft["changes"])
+                srcs = sorted({f["source"] for f in chk.get("new_findings", []) if f["kind"] == "spacing"})
+                calls.append(self._call("update_schedule", draft_id=draft["draft_id"],
+                                        summary=f"{text} (간격 규칙 [{', '.join(srcs)}])"))
+                lines.append(f"시간표: {text}")
+            lines += [f"참고: {f['title']} — {f['text']} [{f['source']}]" for f in chk.get("new_findings", [])
+                      if f["kind"] != "spacing"]
+            if level == "include_info" and lines:
+                calls.append(self._call("notify", level="info", message="\n".join(lines)))
+            if calls:
+                return AIMessage(content="", tool_calls=calls)
+        done = [n for n in ("update_schedule", "notify") if n in results]
+        action = "propose" if "update_schedule" in done else "notify" if done else "silent"
+        return AIMessage(content="", tool_calls=[self._call("conclude", action=action,
+                                                            reason=f"영양제 점검: {', '.join(done) or '할 일 없음'}")])
 
     # --- step 2 --------------------------------------------------------------------------------------------------
     def _stock_low(self, results: dict) -> AIMessage:

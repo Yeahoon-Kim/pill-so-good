@@ -31,6 +31,13 @@ User corrections (undo; the person's own action, so no LLM and no approval; docs
 - `prescription_cancel`: a mistaken prescription: deactivate it, take it out of the schedule, drop its records, revert
   its approved changes and forget that it was checked, so a corrected re-entry is checked again.
 
+Start check and re-check (`routine_check`, docs/design.md section 5-2; agent/recheck.py):
+- reason=start (the first event of a track): everything about the registered supplements not reported yet;
+- a follow-up after a change of what / when she takes (event `new` = finding keys that appeared with the change).
+  A spacing finding → agent (schedule fix draft made here, approval). Over-limit / functional findings are
+  information (policy A): include_info → agent (info notification), warning_only → silent here with the reason.
+  Nothing new → silent with the reason, no LLM. Reported keys are remembered so nothing is reported twice.
+
 Gate `action` uses the scored vocabulary: notify (a reminder was sent) or skip (handled quietly).
 """
 from __future__ import annotations
@@ -55,8 +62,10 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", "", text or "")
 
 
-def decide(event: dict, store: StateStore) -> GateResult:
+def decide(event: dict, store: StateStore, kb=None) -> GateResult:
     kind = event["type"]
+    if kind == "routine_check":
+        return _routine_check(event, store, kb)
     if kind == "prescription_added":
         return _prescription(event, store)
     if kind in ("dose_due", "dose_taken", "refill_registered", "prescription_ended", "dose_untaken", "stock_set") \
@@ -136,6 +145,44 @@ def _supplement_added(event: dict, store: StateStore) -> GateResult:
                                       "알릴 것 없음", {"supplement_id": s["id"], "report_no": s["report_no"],
                                                      "name": s["name"], "added_by": first[0] if first else "setup"})
     return GateResult("agent", "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함")
+
+
+def _routine_check(event: dict, store: StateStore, kb) -> GateResult:
+    from . import recheck
+    if kb is None:
+        return GateResult("skip", "점검: 지식 DB가 없어 점검하지 않음")
+    start = event.get("reason") == "start"
+    level = store.profile().get("notify_level", "include_info")
+    active = [s["slot"] or s["name"] for s in store.supplements(active_only=True)]
+    now = recheck.findings(store, kb, meds=start)
+    if start:
+        what = f"시작 점검(등록된 영양제 {len(active)}개: {', '.join(active)})"
+        items = recheck.unreported(now, store)
+    else:
+        want = set(event.get("new") or [])
+        what = f"재점검(이벤트 {event.get('cause') or '?'}로 먹는 영양제·시각이 바뀜)"
+        items = recheck.unreported([f for f in now if f["key"] in want], store)
+    detail = {"reason": "start" if start else "changed", "cause": event.get("cause"), "supplements": active,
+              "level": level, "findings": items, "checked": len(now)}
+    if not items:
+        old = recheck.reported_line(store, now)
+        return GateResult("skip", f"{what}: 새로 알릴 간격·상한 문제 없음" + (f" (이미 알림: {old})" if old else ""), detail)
+    spacing = [f for f in items if f["kind"] == "spacing"]
+    info = [f for f in items if f["kind"] != "spacing"]
+    titles = "; ".join(f"{f['title']}" + (f" — {f['text']} [{f['source']}]" if f["kind"] != "spacing" else "")
+                       for f in items)
+    if spacing:
+        plan = recheck.fix_draft(store, kb, event["id"], spacing)
+        detail["draft"] = {k: plan[k] for k in ("draft_id", "changes", "notes", "cannot_fix")}
+        recheck.mark(store, items, "routed", event["id"])
+        return GateResult("agent", f"{what}: 영양제끼리 간격 규칙에 어긋남({'; '.join(f['title'] for f in spacing)})"
+                                   + (f", 참고 정보 {len(info)}개" if info else "") + " → 시간표 수정안을 에이전트가 제안", detail)
+    if level == "include_info":
+        recheck.mark(store, items, "routed", event["id"])
+        return GateResult("agent", f"{what}: 참고 정보({titles}) → 안내 알림을 에이전트가 작성(경고 아님)", detail)
+    recheck.mark(store, items, "silent", event["id"])
+    return GateResult("skip", f"{what}: 참고 정보({titles}). 알림 수준이 '경고만'이라 따로 보내지 않음"
+                              "(상한 초과·기능성 기준은 경고가 아닌 참고 정보, 안 A). 다시 알리지 않음", detail)
 
 
 # --- step 2 ----------------------------------------------------------------------------------------------------------

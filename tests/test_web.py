@@ -191,6 +191,8 @@ def test_step_labels_have_fallback():
 
 def test_reminder_items_taken_one_by_one_and_undone(app):
     v = app.post("/api/live/start", {"track": "demo"})
+    v = app.post("/api/live/next", {})                           # R0 start check → schedule fix, approve it
+    v = app.post("/api/live/decide", {"decisions": {a["tool"]: "approve" for a in v["pending"]["actions"]}})
     v = app.post("/api/live/next", {})                           # L1 prescription → proposal
     v = app.post("/api/live/decide", {"decisions": {a["tool"]: "approve" for a in v["pending"]["actions"]}})
     v = app.post("/api/live/next", {})                           # D02-0630 reminder
@@ -247,6 +249,8 @@ def test_evidence_from_bundled_review_results():
 def test_live_add_supplement_card_evidence_and_revert(app):
     """'영양제 추가' in live mode: product card in the feed, approval card, evidence table, then 되돌리기."""
     app.post("/api/live/start", {"track": "demo"})
+    v = app.post("/api/live/next", {})                           # R0 start check → approve the schedule fix
+    v = app.post("/api/live/decide", {"decisions": {a["tool"]: "approve" for a in v["pending"]["actions"]}})
     v = app.post("/api/live/next", {})                           # L1 → proposal, approve it
     v = app.post("/api/live/decide", {"decisions": {"update_schedule": "approve", "notify": "approve"}})
     meta = app.meta()

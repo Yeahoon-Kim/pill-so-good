@@ -11,7 +11,9 @@ Events scored: those whose fixture `expect.action` exists (user_decision events 
                (same ATC, later event in the same track). Plain `skip`/`silent` records are NOT duplicates.
 A duplicate is also a false alarm when the event is expected quiet (counted in both); gate: miss == 0 and duplicate == 0.
 Follow-up events: an event's `followups.<type>` ({item_seq, atc, expect}) are gate-generated events scored as
-`<parent>><type>` rows (id `<parent>><type>`). An approval-gated `create_refill_reminder` counts as an alert.
+`<parent>><type>` rows (id `<parent>><type>`): stock_low, and routine_check (re-check after a change of what / when
+she takes, also after an approval: `<user_decision>>routine_check`). A follow-up the fixture does not list fails the
+replay (expect "(예상 안 한 ...)"), so an unexpected re-check is never silently accepted. An approval-gated `create_refill_reminder` counts as an alert.
 """
 from __future__ import annotations
 
@@ -32,6 +34,14 @@ def expected_items(fixture: dict) -> list[dict]:
             if ev["type"] == "user_decision":
                 if any(v == "reject" for v in ev.get("decisions", {}).values()) and last_drug:
                     rejected.add(last_drug)
+                # an approval that changes what she takes can fire a re-check (`<decision>>routine_check`)
+                for k, v in (ev.get("followups") or {}).items():
+                    ex = v.get("expect") or {}
+                    if ex.get("action"):
+                        out.append({"track": track["id"], "event": f"{ev['id']}>{k}", "type": k, "expect": ex["action"],
+                                    "atc": None, "no_notify": "notify" in ex.get("tools_forbidden", []),
+                                    "duplicate": bool(ex.get("duplicate_of") or ex.get("duplicate")),
+                                    "duplicate_of": ex.get("duplicate_of"), "rejected_before": False})
                 continue
             drug = resolve_drug(ev) if ev["type"] in ("prescription_added", "prescription_ended") else None
             atc = drug["atc"] if drug else None
