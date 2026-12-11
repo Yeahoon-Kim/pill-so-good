@@ -128,6 +128,40 @@ def demo_products() -> list[dict]:
 _SUGGEST_KB = None
 
 
+def product_info(data) -> dict:
+    """{report_no: {name, manufacturer, ingredients: ["칼슘 600 mg", …]}} for every supplement any state shows, so the
+    screen names the exact registered product and what is in it (not only its kind, '칼슘+비타민 D')."""
+    from ..match import product_row
+    from ..tools import open_kb
+    nos: set[str] = set()
+
+    def walk(x):
+        if isinstance(x, dict):
+            for s in x.get("supplements") or []:
+                if isinstance(s, dict) and s.get("report_no"):
+                    nos.add(str(s["report_no"]))
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(data)
+    if not nos:
+        return {}
+    kb = open_kb()
+    try:
+        out = {}
+        for no in sorted(nos):
+            p = product_row(kb, no)
+            if p:
+                out[no] = {"name": p["name"], "manufacturer": p["manufacturer"],
+                           "ingredients": [f"{i['name']} {i['amount']:g} {i['unit']}" for i in p["ingredients"]
+                                           if i["amount"] is not None]}
+        return out
+    finally:
+        kb.close()
+
+
 def product_suggestions(q: str) -> dict:
     """GET /api/products?q=…: up to 8 catalog products for what is typed so far (agent/match.py suggest)."""
     global _SUGGEST_KB
@@ -411,13 +445,15 @@ class Live:
                                    for a, pol in zip(p["actions"], p["policy"])]}
         nxt = self.events[self.i] if self.i < len(self.events) else None
         run_dir = self.out.relative_to(ROOT).as_posix() if self.out.is_relative_to(ROOT) else str(self.out)
-        return {"mode": "live", "model": self.label, "track": self.track_id, "run_dir": run_dir,
+        out = {"mode": "live", "model": self.label, "track": self.track_id, "run_dir": run_dir,
                 "persona": persona_summary(self.persona), "clock": self.clock, "pending": pending,
                 "next_event": nxt and {"id": nxt["id"], "type": views.TYPE_LABEL.get(nxt["type"], nxt["type"]),
                                        "at": (nxt.get("at") or "")[:16]},
                 "remaining": len(self.events) - self.i, "current_state": views.state_view(self.store, self.clock),
                 "taken_options": self.taken_options(),
                 "notify_level": self.store.profile().get("notify_level"), **data}
+        out["products"] = product_info({"a": data, "b": out["current_state"]})
+        return out
 
 
 # --- record mode ------------------------------------------------------------------------------------------------
@@ -468,7 +504,7 @@ def run_view(rel: str, roots: tuple[Path, ...] = (RUNS,)) -> dict:
         if s:
             s.db.close()
     return {"mode": "record", "model": meta.get("model", ""), "run_dir": rel, "persona": persona_summary(persona),
-            "tracks": track_ids, "levels": levels, **data}
+            "tracks": track_ids, "levels": levels, **data, "products": product_info(data)}
 
 
 # --- HTTP -------------------------------------------------------------------------------------------------------

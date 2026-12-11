@@ -299,6 +299,12 @@
 #sup-sugg .sugg-item b { display: block; font-weight: 600; overflow-wrap: anywhere; }
 #sup-sugg .sugg-item span { color: #777; font-size: 12px; }
 #sup-sugg .sugg-item:hover, #sup-sugg .sugg-item.on { background: #e8f3ef; }
+.myprod { padding: 7px 0; border-top: 1px solid #f0f0ee; overflow-wrap: anywhere; }
+.myprod:first-of-type { border-top: 0; }
+.myprod.off b { color: #888; }
+.myprod .sm { color: #777; font-size: 12px; margin-top: 2px; }
+.myprod .ings { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.myprod .ings span { font-size: 11.5px; background: #f1f4f2; border-radius: 6px; padding: 2px 6px; }
 </style>
 </head>
 <body>
@@ -885,7 +891,8 @@ function sidePanels(st) {
   if (state.final_only) h += `<div class="kind">이 기록에는 단계별 상태가 없어 끝난 시점 상태입니다.</div>`;
   h += `<table class="sched">` + (state.schedule || []).map((e) => {
     const s = e.kind === "supplement" ? sup[e.ref] : null, paused = s && !s.active;
-    const name = s ? `${esc(s.slot)}` : `${esc(drug(e.name))} <span class="kind">처방약</span>`;
+    const pinfo = s && (v.products || {})[s.report_no];
+    const name = s ? `${esc(pinfo ? pinfo.name : s.name || s.slot)} <span class="kind">${esc(s.slot)}</span>` : `${esc(drug(e.name))} <span class="kind">처방약</span>`;
     const tag = paused ? `<span class="tag paused" title="${esc(s.paused_reason || "")}">쉬는 중</span>` : e.taken ? `<span class="tag taken">먹음</span>` : e.off ? `<span class="tag" title="${esc(e.off)}">오늘 없음</span>` : "";
     const key = `${e.ref}|${e.time}`;
     const ed = canEdit ? `<td class="ed">${s ? `<button class="mini" data-sup="${esc(key)}" title="시간을 바꾸거나 쉬기·다시 먹기">바꾸기</button>` : ""}</td>` : "";
@@ -894,6 +901,12 @@ function sidePanels(st) {
       <button class="mini" id="sup-save">시간 저장</button><button class="mini" id="sup-toggle">${s.active ? "쉬기" : "다시 먹기"}</button><button class="mini" id="sup-close">닫기</button></div></td></tr>`;
     return row;
   }).join("") + `</table></div>`;
+  h += `<div class="panel"><h4>내 영양제<span>식약처 신고 제품 · 하루 섭취량 기준</span></h4>` + ((state.supplements || []).map((s) => {
+    const p = (v.products || {})[s.report_no] || {};
+    return `<div class="myprod${s.active ? "" : " off"}"><b>${esc(p.name || s.name || s.slot)}</b> <span class="kind">${esc(s.slot)}</span>${s.active ? "" : ` <span class="tag paused" title="${esc(s.paused_reason || "")}">쉬는 중</span>`}` +
+      `<div class="sm">${esc(p.manufacturer || "")}${p.manufacturer ? " · " : ""}신고번호 ${esc(s.report_no)}</div>` +
+      ((p.ingredients || []).length ? `<div class="ings">${p.ingredients.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "") + `</div>`;
+  }).join("") || `<div class="empty">영양제 없음</div>`) + `</div>`;
   h += `<div class="panel"><h4>남은 약</h4>` + ((state.stock || []).map((s) => {
     const low = s.days_left != null && s.days_left <= 5;
     const fix = canEdit ? ` <button class="mini" data-fix="${esc(s.item_seq)}" title="약 봉투를 세어 본 개수로 바꿈">개수 고치기</button>` : "";
