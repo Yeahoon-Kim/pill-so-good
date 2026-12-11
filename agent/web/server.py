@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 
 from langchain_core.callbacks import BaseCallbackHandler
 
-from .. import gate
+from .. import gate, photo
 from ..graph import MissingKeyError, load_model, model_label
 from ..run import ROOT, Session
 from ..state import StateStore, Trace
@@ -30,7 +30,8 @@ TRACK_NOTE = {"main": "새 처방 S1→S7: 시간 조정 제안·경고·침묵�
               "P1": "S1과 같은 처방, 알림 수준 '경고만' (개인화)"}
 # demo first: the long story is what the screen opens on (live mode's default track)
 FIXTURES = [ROOT / "fixtures" / "scenario_demo.json", ROOT / "fixtures" / "scenario_step1.json",
-            ROOT / "fixtures" / "scenario_step2.json", ROOT / "fixtures" / "scenario_undo.json"]
+            ROOT / "fixtures" / "scenario_step2.json", ROOT / "fixtures" / "scenario_undo.json",
+            ROOT / "fixtures" / "scenario_confirm.json"]
 DEFAULT_TRACK = "demo"
 INDEX = Path(__file__).with_name("index.html")
 RUNS = ROOT / "runs"
@@ -38,7 +39,7 @@ RUNS = ROOT / "runs"
 
 PROGRESS_WHAT = {"/api/live/next": "다음 이벤트", "/api/live/decide": "승인·거절 반영",
                  "/api/live/prescription": "처방 문자", "/api/live/taken": "먹었어",
-                 "/api/live/add_supplement": "영양제 추가"}
+                 "/api/live/add_supplement": "영양제 추가", "/api/live/wrong_item": "다른 제품이에요"}
 CORRECTIONS = {"/api/live/untake": "dose_untaken", "/api/live/stock": "stock_set", "/api/live/revert": "revert",
                "/api/live/cancel": "prescription_cancel", "/api/live/supplement": "supplement_set"}
 
@@ -115,11 +116,36 @@ def demo_products() -> list[dict]:
     from ..tools import open_kb
     kb = open_kb()
     try:
-        rows = kb.execute("select p.name, d.slot, d.role from demo_products d join products p using (report_no) "
+        rows = kb.execute("select p.name, d.slot, d.role, p.manufacturer, (select count(*) from products q where "
+                          "q.name = p.name) from demo_products d join products p using (report_no) "
                           "order by d.role = 'addable' desc, d.role = 'alternative' desc, d.rowid").fetchall()
     finally:
         kb.close()
-    return [{"name": n, "slot": s, "role": r} for n, s, r in rows]
+    # value: what the box puts in the input; a name several makers use carries the maker, or it would need a pick
+    return [{"name": n, "slot": s, "role": r, "value": f"{n} ({m})" if k > 1 and m else n} for n, s, r, m, k in rows]
+
+
+def _squash(text: str) -> str:
+    import re
+    return re.sub(r"\s+", "", text or "")
+
+
+def read_photo(body: dict) -> dict:
+    """POST /api/live/photo {kind: medicine|supplement, filename, data: base64 or a data: URL}. One model call; the
+    image is not stored. Nothing is recorded until the person sends the (corrected) text."""
+    import base64
+    import binascii
+    data = str(body.get("data") or "")
+    if data.startswith("data:"):
+        data = data.split(",", 1)[-1]
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "사진 데이터를 읽지 못했어요.")
+    try:
+        return photo.extract(raw, str(body.get("filename") or "photo"), str(body.get("kind") or ""))
+    except photo.PhotoError as e:
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
 
 
 class ApiError(Exception):
@@ -169,8 +195,9 @@ def render(records: list[dict], stores: dict[str, StateStore | None], snapshots:
         st["tokens"], st["cost"] = tok, views.cost(tok)
         st["expect"] = ((st["event"] or {}).get("expect") or {}).get("action")
         st["plain_steps"] = views.plain_steps([t["name"] for t in st["tools"]])
-        if st["type"] == "supplement_added":
+        if st["type"] in ("supplement_added", "wrong_item"):
             st["product"] = views.product_summary(st)
+        st["item"] = views.confirmed_item(st)
         if st["type"] == "dose_taken":       # what was taken: what the gate recorded (old runs have no items)
             d = (st["gate"] or {}).get("detail") or {}
             got = [{"ref": r["ref"], "name": r["name"]} for r in d.get("recorded", []) + d.get("duplicate", [])]
@@ -249,18 +276,51 @@ class Live:
         self.n_user += 1
         return f"U{self.n_user}"
 
-    def prescription(self, text: str, at: str | None) -> None:
+    @staticmethod
+    def _photo_fields(ph: dict | None) -> dict:
+        """What a photo event records: source, the image's hash and file name (never the bytes)."""
+        if not ph:
+            return {}
+        img = ph.get("image") or {}
+        return {"source": "photo", "image": {"sha256": str(img.get("sha256") or ""),
+                                             "filename": str(img.get("filename") or "")}}
+
+    def prescription(self, text: str, at: str | None, ph: dict | None = None) -> None:
         self._need_no_pending()
         if not text.strip():
             raise ApiError(HTTPStatus.BAD_REQUEST, "처방 문자를 입력해 주세요.")
-        self._handle({"id": self._uid(), "type": "prescription_added", "at": (at or self.clock)[:16], "text": text.strip()})
+        event = {"id": self._uid(), "type": "prescription_added", "at": (at or self.clock)[:16], "text": text.strip(),
+                 **self._photo_fields(ph)}
+        if ph:
+            fields = dict(ph.get("fields") or {})
+            # a drug name the person corrected away is no longer what the photo is compared on
+            if fields.get("drug_name") and _squash(fields["drug_name"]) not in _squash(text):
+                fields.pop("drug_name")
+            event["photo_read"] = fields
+        self._handle(event)
 
-    def add_supplement(self, text: str, at: str | None) -> None:
-        """'영양제 추가': the product name as on the box (supplement_added; the gate / agent decide)."""
+    def add_supplement(self, text: str, at: str | None, ph: dict | None = None) -> None:
+        """'영양제 추가': the product name as on the box (supplement_added; the gate / agent decide). From a photo: the
+        confirmed '사진에서 읽은 내용' (제품명 / 제조사 / 신고번호 / 성분 lines)."""
         self._need_no_pending()
         if not text.strip():
             raise ApiError(HTTPStatus.BAD_REQUEST, "영양제 제품 이름을 입력해 주세요.")
-        self._handle({"id": self._uid(), "type": "supplement_added", "at": (at or self.clock)[:16], "text": text.strip()})
+        event = {"id": self._uid(), "type": "supplement_added", "at": (at or self.clock)[:16], "text": text.strip()}
+        if ph:
+            fields = photo.parse_supplement_text(text)
+            if not fields["name"]:
+                raise ApiError(HTTPStatus.BAD_REQUEST, "제품명 줄이 비어 있어요.")
+            event.update(text=fields["name"], photo_read=fields, **self._photo_fields(ph))
+            if fields.get("report_no"):
+                event["report_no"] = fields["report_no"]
+        self._handle(event)
+
+    def wrong_item(self, target: str) -> None:
+        """'다른 제품이에요' on an earlier prescription / supplement whose DB record was settled."""
+        self._need_no_pending()
+        if not ((self.session.seen.get(target or "") or {}).get("item") or {}).get("id"):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "확인한 제품이 있는 항목에서만 고를 수 있어요.")
+        self._handle({"id": self._uid(), "type": "wrong_item", "at": self.clock, "target": target})
 
     def taken(self, at: str | None, items: list[str] | None, slot: str | None = None) -> None:
         """'먹었어': items = refs or names (empty = everything due at the slot); slot = that dose time (the reminder's,
@@ -295,7 +355,7 @@ class Live:
             raise ApiError(HTTPStatus.BAD_REQUEST, "되돌릴 항목(target)이 없습니다.")
         self._handle(event)
 
-    def decide(self, decisions: dict[str, str], message: str | None) -> None:
+    def decide(self, decisions: dict[str, str], message: str | None, choice: str | None = None) -> None:
         if not self.session.pending:
             raise ApiError(HTTPStatus.CONFLICT, "승인할 제안이 없습니다.")
         bad = {v for v in decisions.values()} - {"approve", "reject"}
@@ -305,6 +365,8 @@ class Live:
         event = {"id": f"결정{self.n_dec}", "type": "user_decision", "at": self.clock, "decisions": dict(decisions)}
         if message:
             event["reject_message"] = message
+        if choice:                                 # confirm_item: the candidate's id, or "none" (목록에 없음)
+            event["choice"] = str(choice)
         self.session._decide(event, rounds=1)     # answers only this interrupt; a new one waits for the person
         self._snap()
 
@@ -416,9 +478,12 @@ class App:
         return {"default_model": self.default_model or os.getenv("AGENT_MODEL") or "기본(Haiku)",
                 "tracks": [{k: v for k, v in t.items() if k in ("id", "fixture", "note", "events")} for t in trs.values()],
                 "runs": list_runs(), "live": self.live is not None, "products": demo_products(),
+                "photo": dict(zip(("available", "hint"), photo.available())),
                 "persona": persona_summary(next(iter(trs.values()))["persona"])}
 
     def post(self, path: str, body: dict) -> dict:
+        if path == "/api/live/photo":
+            return read_photo(body)
         if path == "/api/live/start":
             model = self.model(body.get("model") or None)
             track = body.get("track") or DEFAULT_TRACK
@@ -439,11 +504,13 @@ class App:
         if path == "/api/live/next":
             live.next()
         elif path == "/api/live/decide":
-            live.decide(body.get("decisions") or {}, body.get("message"))
+            live.decide(body.get("decisions") or {}, body.get("message"), body.get("choice"))
         elif path == "/api/live/prescription":
-            live.prescription(body.get("text", ""), body.get("at"))
+            live.prescription(body.get("text", ""), body.get("at"), body.get("photo"))
         elif path == "/api/live/add_supplement":
-            live.add_supplement(body.get("text", ""), body.get("at"))
+            live.add_supplement(body.get("text", ""), body.get("at"), body.get("photo"))
+        elif path == "/api/live/wrong_item":
+            live.wrong_item(body.get("target", ""))
         elif path == "/api/live/taken":
             live.taken(body.get("at"), body.get("items"), body.get("slot"))
         elif path in CORRECTIONS:

@@ -15,16 +15,18 @@ from ..run import PRICE
 from ..state import StateStore
 
 TOOL_LABEL = {"update_schedule": "시간표 변경", "pause_supplement": "영양제 쉬기", "resume_supplement": "영양제 다시 먹기",
-              "notify": "알림 보내기", "create_refill_reminder": "재처방 준비 알림", "add_supplement": "영양제 추가"}
+              "notify": "알림 보내기", "create_refill_reminder": "재처방 준비 알림", "add_supplement": "영양제 추가",
+              "confirm_item": "제품 확인"}
 TYPE_LABEL = {"prescription_added": "새 처방", "prescription_ended": "처방 종료", "dose_due": "복용 시각",
               "dose_taken": "먹었어", "stock_low": "재고 부족", "refill_registered": "진료 예약 등록",
               "user_decision": "승인/거절", "setup": "시작 상태", "profile": "설정 변경",
               "dose_untaken": "먹었어 취소", "stock_set": "남은 개수 고침", "revert": "되돌리기",
-              "supplement_set": "영양제 직접 바꿈", "prescription_cancel": "처방 취소", "supplement_added": "영양제 추가"}
+              "supplement_set": "영양제 직접 바꿈", "prescription_cancel": "처방 취소", "supplement_added": "영양제 추가",
+              "wrong_item": "다른 제품이에요"}
 # What the assistant is doing, in plain Korean, per tool call (live progress bubble and the record-mode step list).
 STEP_LABEL = {"review_prescription": "처방 읽고 약 찾기 · 영양제와 부딪히는지 점검", "review_event": "상황 점검",
               "review_supplement": "제품 찾기 · 성분·함량 합산 · 약과 부딪히는지 점검",
-              "add_supplement": "영양제 추가 제안 작성",
+              "add_supplement": "영양제 추가 제안 작성", "confirm_item": "어느 제품인지 사용자에게 확인 요청",
               "review_stock": "남은 약·진료 예약 점검", "review_end": "끝난 처방 점검",
               "get_context": "지금 먹는 약·영양제 확인", "get_state": "지금 먹는 약·영양제 확인",
               "find_drug": "약 찾기", "check_conflicts": "영양제와 부딪히는지 점검",
@@ -121,7 +123,7 @@ def build_steps(records: list[dict]) -> list[dict]:
             st.setdefault("pivot", i)
             st["interrupts"].append({"actions": r["actions"], "policy": r.get("policy") or [None] * len(r["actions"])})
         elif t == "decision":
-            d = {k: r.get(k) for k in ("tool", "args", "decision", "message", "by", "decided_by_event")}
+            d = {k: r.get(k) for k in ("tool", "args", "decision", "message", "by", "decided_by_event", "choice")}
             st["decisions"].append(d)
             by = by_key.get((track, r.get("decided_by_event")))
             if by is not None and by is not st:
@@ -206,16 +208,23 @@ def _label(st: dict) -> None:
             st["mark"], st["mark_class"] = "건너뜀", "skip"
         st["reason"] = g.get("reason") or ""
         return
-    asked = [a for it in st["interrupts"] for a, p in zip(it["actions"], it["policy"]) if not p]
+    asked = [a for it in st["interrupts"] for a, p in zip(it["actions"], it["policy"]) if not p
+             and a["name"] != "confirm_item"]
+    confirm = [a for it in st["interrupts"] for a, p in zip(it["actions"], it["policy"]) if not p
+               and a["name"] == "confirm_item"]
     blocked = [(a, p) for it in st["interrupts"] for a, p in zip(it["actions"], it["policy"]) if p]
     concl = (f or {}).get("conclusion") or {}
     called = next((c["args"] for c in reversed(st["tools"]) if c["name"] == "conclude"), {})
     st["reason"] = concl.get("reason") or called.get("reason") or g.get("reason") or ""
     st["blocked"] = [{"tool": a["name"], "why": p} for a, p in blocked]
+    picked = [d for d in st["decisions"] if d["tool"] == "confirm_item" and "origin" not in d]
     if not asked:
-        st["mark"], st["mark_class"] = ("침묵", "silent") if f else ("판단 중", "muted")
+        if confirm and f is None and not picked:
+            st["mark"], st["mark_class"] = "제품 확인 대기", "pending"
+        else:
+            st["mark"], st["mark_class"] = ("침묵", "silent") if f else ("판단 중", "muted")
         return
-    user = [d for d in st["decisions"] if d["by"] in ("user", "system")]
+    user = [d for d in st["decisions"] if d["by"] in ("user", "system") and d["tool"] != "confirm_item"]
     if f is None or len(user) < len(asked):
         st["mark"], st["mark_class"] = "제안 · 승인 대기", "pending"
         return
@@ -276,6 +285,25 @@ def supplement_review(st: dict) -> dict | None:
     return None
 
 
+def confirmed_item(st: dict) -> dict | None:
+    """The DB record the step settled on (review_prescription / review_supplement `confirmed_item`), for the line
+    '확인한 제품: …' and the '다른 제품이에요' control. how: exact (matched the input) | user (the person picked it)."""
+    for c in reversed(st["tools"]):
+        if c["name"] in ("review_supplement", "review_prescription"):
+            d = _json(c.get("result") or "")
+            if d and d.get("confirmed_item"):
+                it = d["confirmed_item"]
+                med = "item_seq" in it
+                ings = ([", ".join(it.get("ingredients") or [])] if med else
+                        [f"{i['name']} {_amount(i['amount'], i['unit'])}" for i in it.get("ingredients") or []
+                         if i.get("amount") is not None])
+                return {"kind": "medicine" if med else "supplement", "how": it.get("how"), "name": it["name"],
+                        "maker": it.get("company") if med else it.get("manufacturer"),
+                        "id_label": "품목기준코드" if med else "신고번호",
+                        "id": it.get("item_seq") if med else it.get("report_no"), "ingredients": [x for x in ings if x]}
+    return None
+
+
 def product_summary(st: dict) -> dict | None:
     """For the phone feed: the product the assistant recognised, its daily amounts and the overlapping totals."""
     d = supplement_review(st)
@@ -305,8 +333,11 @@ def _supplement_ev(d: dict) -> list[dict]:
                      "with": [x["name"] for x in t.get("products", []) if x["name"] != p["name"]],
                      "limit": f"{lim['percent']:g}%" if lim else "상한 없음", "status": lim.get("status")})
     product = {"kind": "product", "level": "warn" if d.get("over_limit") else "info",
-               "title": f"제품 확인: {p['name']}" + (f" ({p['manufacturer']})" if p.get("manufacturer") else ""),
-               "text": f"신고번호 {p['report_no']} · 라벨 섭취방법: {p.get('label_directions') or '-'}",
+               "title": f"확인한 제품: {p['name']}" + (f" ({p['manufacturer']})" if p.get("manufacturer") else ""),
+               "text": f"신고번호 {p['report_no']} · "
+                       + {"exact": "목록과 정확히 일치 · ", "user": "사용자가 후보에서 고름 · "}.get(
+                           (d.get("confirmed_item") or {}).get("how"), "")
+                       + f"라벨 섭취방법: {p.get('label_directions') or '-'}",
                "rows": rows, "sources": [{"id": "MFDS_I0030", "title": "건강기능식품 품목제조 신고사항", "publisher": "식품의약품안전처"}]
                + ([{"id": "KDRI2025", "title": "2025 한국인 영양소 섭취기준 (상한)", "publisher": ""}] if any(r["status"] for r in rows) else [])}
     conf = d.get("conflicts") or {}
@@ -360,6 +391,16 @@ def evidence(st: dict) -> list[dict]:
             ev = _restore_ev(d if c["name"] == "draft_restore" else d.get("restore") or {})
             if ev:
                 out.append(ev)
+    it = confirmed_item(st)
+    if it and it["kind"] == "medicine":            # a supplement's record is the product table below
+        src = ({"id": "MFDS_DRUG", "title": "의약품 제품 허가정보", "publisher": "식품의약품안전처"} if it["kind"] == "medicine"
+               else {"id": "MFDS_I0030", "title": "건강기능식품 품목제조 신고사항", "publisher": "식품의약품안전처"})
+        out.insert(0, {"kind": "item", "level": "info",
+                       "title": f"확인한 {'약' if it['kind'] == 'medicine' else '제품'}: {it['name']}"
+                                + (f" · {it['maker']}" if it.get("maker") else "") + f" · {it['id_label']} {it['id']}",
+                       "text": ("목록과 정확히 일치" if it["how"] == "exact" else "사용자가 후보에서 고름")
+                               + (" · 성분 " + ", ".join(it["ingredients"]) if it["ingredients"] else ""),
+                       "sources": [src]})
     g = st["gate"] or {}
     if g.get("route") == "skip" and g.get("detail"):
         d = g["detail"]
@@ -406,6 +447,11 @@ def describe_action(action: dict, store: StateStore | None) -> dict:
             card["product"], card["slot"] = plan.get("name"), plan.get("slot")
             card["changes"] = [{"name": plan.get("slot") or plan.get("name"), "from": [],
                                 "to": [t["time"] for t in plan.get("times", [])]}]
+    elif name == "confirm_item":
+        conf = action.get("confirm") or {}
+        card["lines"].append(args.get("reason", ""))
+        card.update(kind=conf.get("kind"), candidates=conf.get("candidates") or [], why=conf.get("why") or [],
+                    mismatch=conf.get("mismatch") or [], total=conf.get("total"))
     elif name == "create_refill_reminder":
         card["lines"].append(f"{args.get('date', '')}까지 병원·약국 방문")
         card["lines"].append(args.get("note", ""))
@@ -422,6 +468,8 @@ def outputs(steps: list[dict]) -> dict:
                 decided.setdefault(d["tool"], d["decision"])
         for it in st["interrupts"]:
             for a, p in zip(it["actions"], it["policy"]):
+                if a["name"] == "confirm_item":
+                    continue
                 status = "막힘(정책)" if p else {"approve": "승인", "reject": "거절"}.get(decided.get(a["name"]), "승인 대기")
                 args = a.get("args", {})
                 if a["name"] == "notify":

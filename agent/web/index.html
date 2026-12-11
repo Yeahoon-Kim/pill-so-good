@@ -84,10 +84,37 @@
   .step.sel { border-color: var(--accent); background: var(--accent-bg); }
   .t { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
   .bubble { max-width: 86%; padding: 8px 12px; border-radius: 16px; font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+  /* long text never overlaps the next card: every feed item is a plain block that grows with its text (no line-clamp
+     boxes); a long one is cut by max-height inside its own box with a "전체 보기" toggle */
+  .step > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: keep-all; flex-shrink: 0; }
+  .clip { max-height: 6em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  .clip.open { max-height: none; -webkit-mask-image: none; mask-image: none; }
+  button.more { display: block; border: 0; background: transparent; padding: 1px 0 0; font-size: 12.5px; color: var(--accent); font-weight: 600; }
+  .bubble.me button.more { color: #fff; }
   .from { font-size: 12px; color: var(--sub); margin: 0 4px -2px; }
   .in { align-self: flex-start; }
   .out { align-self: flex-end; text-align: right; }
-  .bubble.sms { background: #ecebe6; border-top-left-radius: 5px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .bubble.sms { background: #ecebe6; border-top-left-radius: 5px; }
+  .itm { align-self: flex-start; max-width: 92%; font-size: 13px; color: var(--sub); background: var(--panel); border: 1px solid var(--line2);
+         border-radius: 10px; padding: 4px 10px; }
+  .itm b { color: var(--ink); }
+  .itm .how { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700; color: var(--ok); }
+  .itm .how.user { color: var(--accent); }
+  .prod .itl { font-size: 12.5px; color: var(--sub); margin-top: 2px; }
+  .cands { padding: 2px 0 0; display: flex; flex-direction: column; gap: 5px; }
+  .cand { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; border: 1px solid var(--line2); border-radius: 9px; padding: 5px 8px; }
+  .cand > div { min-width: 0; }
+  .cand .cs { font-size: 12.5px; color: var(--sub); }
+  .cand.on { border-color: var(--ok); background: var(--ok-bg); }
+  .cand button { flex-shrink: 0; font-size: 13px; padding: 2px 10px; }
+  .why-l { font-size: 12.5px; color: var(--sub); margin: 2px 0 4px; }
+  .mis { font-size: 12.5px; color: var(--warn); }
+  #photo-box { border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; background: #fbfdfc; font-size: 14px; }
+  #photo-box .ph { font-size: 13px; color: var(--sub); margin-bottom: 4px; }
+  #photo-box textarea { width: 100%; height: 92px; resize: vertical; font-size: 14px; }
+  #photo-box textarea[readonly] { background: #f3f2ee; }
+  .hint { font-size: 12.5px; color: var(--sub); }
+  .hint.warn { color: var(--warn); }
   .bubble.me { background: var(--accent); color: #fff; border-top-right-radius: 5px; text-align: left; }
   .noti { align-self: flex-start; max-width: 92%; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--notify);
           border-radius: 12px; padding: 8px 12px; font-size: 14.5px; }
@@ -107,7 +134,7 @@
   table.ing td { padding: 3px 6px 3px 0; border-bottom: 1px solid var(--line2); vertical-align: top; }
   table.ing td.over { color: var(--warn); font-weight: 700; }
   table.ing .w { font-size: 12px; color: var(--faint); }
-  .quiet { align-self: center; font-size: 13px; color: var(--quiet); padding: 1px 10px; text-align: center; }
+  .quiet { align-self: center; font-size: 13px; color: var(--quiet); padding: 1px 10px; text-align: center; max-width: 100%; }
   .quiet::before { content: ""; display: inline-block; width: 18px; height: 1px; background: #c8c7c0; vertical-align: middle; margin-right: 8px; }
   .quiet::after { content: ""; display: inline-block; width: 18px; height: 1px; background: #c8c7c0; vertical-align: middle; margin-left: 8px; }
   .rec { align-self: flex-end; font-size: 13px; color: var(--ok); padding: 0 6px; }
@@ -115,18 +142,18 @@
 
   .ask { align-self: stretch; background: var(--panel); border: 1px solid var(--ask-line); border-radius: 14px; overflow: hidden;
          box-shadow: 0 1px 3px rgba(148,96,10,.08); cursor: default; }
-  .ask-h { background: var(--ask-bg); padding: 7px 12px; font-size: 13.5px; font-weight: 700; color: var(--ask); display: flex; justify-content: space-between; gap: 8px; }
+  .ask-h { background: var(--ask-bg); padding: 7px 12px; font-size: 13.5px; font-weight: 700; color: var(--ask); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .ask-h .st { font-weight: 600; }
   .act { padding: 8px 12px; border-top: 1px solid var(--line2); }
   .act:first-of-type { border-top: 0; }
   .act-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-  .act-t { font-weight: 700; font-size: 14.5px; }
+  .act-t { font-weight: 700; font-size: 14.5px; min-width: 0; flex: 1; }
   .act-l { font-size: 13.5px; color: var(--sub); margin-top: 1px; }
   .act details { margin-top: 3px; font-size: 13px; }
   .act details summary { color: var(--accent); cursor: pointer; }
   .act details div { white-space: pre-wrap; color: var(--sub); margin-top: 4px; }
   .chg { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
-  .chg span { font-size: 13px; background: var(--quiet-bg); border-radius: 6px; padding: 1px 7px; font-variant-numeric: tabular-nums; }
+  .chg span { font-size: 13px; background: var(--quiet-bg); border-radius: 6px; padding: 1px 7px; font-variant-numeric: tabular-nums; max-width: 100%; overflow-wrap: anywhere; }
   .chg s { color: var(--faint); }
   .chip { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 1px 9px; border-radius: 11px; white-space: nowrap; }
   .c-ok { color: var(--ok); background: var(--ok-bg); }
@@ -290,10 +317,13 @@
     <div id="feed"></div>
     <div id="composer" hidden>
       <textarea id="rx-text" placeholder="처방 문자 붙여넣기 (예: 씬지로이드정0.1mg 1정 1일 1회 아침 식전 30일분)"></textarea>
-      <div class="row"><button id="rx-send">처방 문자 입력</button><button id="taken">먹었어</button>
+      <div class="row"><button id="rx-send">처방 문자 입력</button><button id="rx-photo" class="photo-btn" data-kind="medicine" title="약 봉투·처방전·약국 문자 화면 사진">사진</button><button id="taken">먹었어</button>
         <span class="lbl">시각</span><input type="datetime-local" id="clock"></div>
-      <div class="row"><input id="sup-text" list="sup-list" placeholder="새 영양제 · 상자에 적힌 제품 이름 (예: 뼈 건강엔 칼슘마그네슘)" aria-label="새 영양제 제품 이름">
-        <datalist id="sup-list"></datalist><button id="sup-send">영양제 추가</button></div>
+      <div class="row"><input id="sup-text" list="sup-list" placeholder="새 영양제 · 상자에 적힌 제품 이름 (예: 뼈 건강엔 칼슘마그네슘 (한미양행))" aria-label="새 영양제 제품 이름">
+        <datalist id="sup-list"></datalist><button id="sup-send">영양제 추가</button><button id="sup-photo" class="photo-btn" data-kind="supplement" title="영양제 상자·라벨 사진">사진</button></div>
+      <input type="file" id="photo-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+      <div id="photo-box" hidden></div>
+      <div class="hint" id="photo-hint"></div>
       <div id="taken-pick" hidden></div>
     </div>
   </section>
@@ -303,7 +333,8 @@
 <script>
 "use strict";
 const S = { mode: "record", meta: null, view: null, sel: null, runPath: null, choices: {}, model: "", dev: false,
-            devStep: false, rejMsg: "", lastSel: null, slot: {}, fixStock: null, editSup: null, pick: null };
+            devStep: false, rejMsg: "", lastSel: null, slot: {}, fixStock: null, editSup: null, pick: null,
+            open: {}, photo: null, photoKind: null };
 const UNDO_TYPES = ["dose_untaken", "stock_set", "revert", "supplement_set", "prescription_cancel"];
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -326,6 +357,27 @@ function fmtDay(d) { if (!d) return ""; const x = new Date(d + "T12:00"); return
 const md = (d) => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "";
 const money = (c, tok) => (tok && (tok.input || tok.output)) ? `$${c.toFixed(4)}` : "—";
 
+// long text: a block that grows; past ~4 lines it is cut inside its own box with a toggle (never overlaps)
+function longText(key, text, limit = 120) {
+  const t = String(text ?? ""), long = t.length > limit || t.split("\n").length > 4;
+  if (!long) return esc(t);
+  const open = !!S.open[key];
+  return `<div class="clip ${open ? "open" : ""}">${esc(t)}</div><button class="more" data-more="${esc(key)}">${open ? "접기" : "전체 보기"}</button>`;
+}
+function itemLine(st) {       // the DB record the step settled on
+  const it = st.item; if (!it) return "";
+  const how = it.how === "exact" ? `<span class="how">목록과 일치</span>` : `<span class="how user">직접 고름</span>`;
+  const body = `${it.kind === "medicine" ? "확인한 약" : "확인한 제품"} · <b>${esc(it.name)}</b>${it.maker ? " · " + esc(it.maker) : ""} · ${esc(it.id_label)} ${esc(it.id)}${it.ingredients.length ? " · 성분 " + esc(it.ingredients.join(", ")) : ""}`;
+  return `<div class="itm">${body}${how}</div>`;
+}
+function candName(id) {
+  for (const s of (S.view ? S.view.steps : [])) for (const c of s.cards || []) for (const a of c.actions)
+    for (const x of a.candidates || []) if ((x.item_seq || x.report_no) === id) return x.name;
+  const p = S.view && S.view.pending;
+  for (const a of (p ? p.actions : [])) for (const x of a.candidates || []) if ((x.item_seq || x.report_no) === id) return x.name;
+  return id;
+}
+
 async function api(path, body) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   const busy = body !== undefined && path.startsWith("/api/live/");
@@ -345,7 +397,7 @@ async function api(path, body) {
 // Nothing shows for the first 350 ms, so rule-gate events (instant) never flicker.
 function watchProgress(path) {
   const t0 = Date.now(), nx = S.view && S.view.next_event;
-  const opening = /add_supplement/.test(path) || (/next/.test(path) && nx && nx.type === "영양제 추가") ? "제품 이름 읽는 중"
+  const opening = /photo/.test(path) ? "사진 읽는 중" : /wrong_item/.test(path) ? "되돌리고 후보 찾는 중" : /add_supplement/.test(path) || (/next/.test(path) && nx && nx.type === "영양제 추가") ? "제품 이름 읽는 중"
     : /prescription/.test(path) || (/next/.test(path) && nx && nx.type === "새 처방") ? "처방 문자 읽는 중"
     : /decide/.test(path) ? "승인한 내용 반영 중" : "상황 읽는 중";
   let el = null, timer = null, last = null, alive = true;
@@ -456,12 +508,33 @@ function decisionsFor(st) {      // match each proposed action to the person's a
 const chip = (d) => !d ? `<span class="chip c-wait">대기</span>` : d.by === "system" ? `<span class="chip c-quiet">응답 없음</span>`
   : `<span class="chip ${d.decision === "approve" ? "c-ok" : "c-rej"}">${d.decision === "approve" ? "승인함" : "거절함"}</span>`;
 
+function confirmBlock(a, d, live) {     // which DB record is it? candidates from the tool, never the model's words
+  const idOf = (x) => x.item_seq || x.report_no;
+  const chosen = d && d.choice;
+  const head = a.kind === "medicine" ? "어느 약인가요?" : "어느 제품인가요?";
+  let h = `<div class="act"><div class="act-top"><div class="act-t">${head}</div>${live ? "" : chip(d).replace("승인함", "고름").replace("거절함", chosen === "none" ? "목록에 없음" : "보류")}</div>`;
+  if ((a.lines || [])[0]) h += `<div class="act-l">${esc(a.lines[0])}</div>`;
+  if ((a.why || []).length) h += `<div class="why-l">${esc(a.why.join(" · "))}</div>`;
+  for (const m of a.mismatch || []) h += `<div class="mis">사진과 목록이 다름 · ${esc(m)}</div>`;
+  h += `<div class="cands">` + (a.candidates || []).map((x) => {
+    const sub = [x.company || x.manufacturer, (x.item_seq ? "품목기준코드 " : "신고번호 ") + idOf(x),
+                 (x.ingredients || []).join(", ")].filter(Boolean).join(" · ");
+    const right = live ? `<button class="approve" data-pick="${esc(idOf(x))}">이 제품이에요</button>` : chosen === idOf(x) ? `<span class="chip c-ok">고름</span>` : "";
+    return `<div class="cand ${chosen === idOf(x) ? "on" : ""}"><div><b>${esc(x.name)}</b><div class="cs">${esc(sub)}</div></div>${right}</div>`;
+  }).join("") + `</div>`;
+  if (a.total > (a.candidates || []).length) h += `<div class="why-l">비슷한 것 ${a.total}개 중 가까운 ${a.candidates.length}개</div>`;
+  if (live) h += `<div class="cands"><button data-pick="none">목록에 없음</button><span class="hint">고르기 전에는 아무것도 기록하거나 판단하지 않아요. 목록에 없으면 이 제품은 판단하지 않아요.</span></div>`;
+  return h + `</div>`;
+}
+
 function askCard(st, live) {
   const v = S.view;
   const actions = live ? v.pending.actions : st.cards.flatMap((c) => c.actions);
   const dec = decisionsFor(st);
-  let h = `<div class="ask"><div class="ask-h"><span>비서 · 이렇게 해도 될까요?</span><span class="st">${live ? "답을 기다리는 중" : esc(kindOf(st).then.replace("→ ", ""))}</span></div>`;
+  const onlyConfirm = actions.every((a) => a.tool === "confirm_item");
+  let h = `<div class="ask"><div class="ask-h"><span>${onlyConfirm ? "비서 · 먼저 제품을 확인할게요" : "비서 · 이렇게 해도 될까요?"}</span><span class="st">${live ? "답을 기다리는 중" : esc(onlyConfirm ? "" : kindOf(st).then.replace("→ ", ""))}</span></div>`;
   for (const a of actions) {
+    if (a.tool === "confirm_item" && !a.blocked) { h += confirmBlock(a, live ? null : dec(a), live); continue; }
     let right;
     if (a.blocked) right = `<span class="chip c-quiet" title="${esc(a.blocked)}">정책이 막음</span>`;
     else if (live) { const c = S.choices[a.tool];
@@ -471,7 +544,7 @@ function askCard(st, live) {
     h += `<div class="act"><div class="act-top"><div class="act-t">${esc(actTitle(a))}</div>${right}</div>
       ${line ? `<div class="act-l">${esc(line)}</div>` : ""}${actChanges(a)}${actMore(a)}</div>`;
   }
-  if (live) {
+  if (live && !onlyConfirm) {
     h += `<div class="ask-f"><button class="approve" id="all-ok">모두 승인</button><button class="reject" id="all-no">모두 거절</button>
       <span class="ask-hint">항목마다 고르면 마지막 선택에서 바로 보냄</span>
       <input id="rej-msg" placeholder="거절 이유 (선택, 기록에 남음)" value="${esc(S.rejMsg)}"></div>`;
@@ -488,6 +561,7 @@ function undoneMap() {        // earlier event id → the step that took it back
     if (s.type === "revert" || s.type === "prescription_cancel") { const t = ev.target || (s.undo || {}).target; if (t && !m[t]) m[t] = s; }
     if (s.type === "dose_untaken") for (const r of d.removed || []) if (!m[r.event_id]) m[r.event_id] = s;
   }
+  for (const s of (S.view ? S.view.steps : [])) if (s.type === "wrong_item" && s.event && s.event.target && !m[s.event.target]) m[s.event.target] = s;
   return m;
 }
 function targetLabel(id) {
@@ -518,12 +592,13 @@ function undoSummary(u) {
 }
 function undoActions(st, undone) {     // small controls under a user-originated item (live only)
   const by = undone[st.id];
-  if (by) return `<div class="undo-row out"><span class="undone">↩ ${by.type === "prescription_cancel" ? "처방 취소함" : by.type === "dose_untaken" ? "취소함" : "되돌림"} · ${esc(hm(by.at))}</span></div>`;
+  if (by) return `<div class="undo-row out"><span class="undone">↩ ${by.type === "prescription_cancel" ? "처방 취소함" : by.type === "dose_untaken" ? "취소함" : by.type === "wrong_item" ? "다른 제품으로 다시 고름" : "되돌림"} · ${esc(hm(by.at))}</span></div>`;
   const v = S.view;
   if (S.mode !== "live" || !v || v.pending) return "";
   const d = (st.gate || {}).detail || {}, acts = [];
   const approved = st.decisions.some((x) => !x.origin && x.by === "user" && x.decision === "approve");
   if (st.type === "dose_taken" && (d.recorded || []).length) acts.push(["취소", "untake", { ref: st.id }, "이 ‘먹었어’ 기록을 지웁니다"]);
+  if (st.item && st.final) acts.push(["다른 제품이에요", "wrong_item", { target: st.id }, "확인한 제품이 내 것이 아니면: 이 항목에서 승인한 것을 되돌리고 후보에서 다시 고릅니다"]);
   if (approved) acts.push(["되돌리기", "revert", { target: st.id }, "승인해서 바뀐 시간표·쉬기·재처방 알림을 원래대로 (보낸 알림은 취소 못 함)"]);
   if (st.type === "prescription_added" && (st.final || (st.gate || {}).route === "skip")) acts.push(["처방 취소", "cancel", { target: st.id }, "잘못 입력한 처방: 처방·시간표·복용 기록에서 빼고 이 처방 때 바꾼 것도 되돌립니다"]);
   const ownInput = st.type === "refill_registered" || (UNDO_TYPES.includes(st.type) && st.type !== "revert" && st.mark_class === "undo");
@@ -557,18 +632,25 @@ function feedStep(st, undone = {}) {
   const me = (t) => B.push(`<div class="bubble me out">${esc(t)}</div>`);
   const quiet = (t) => B.push(`<div class="quiet">비서가 조용히 넘김 · ${esc(t)}</div>`);
   const assistant = () => {
-    if (live || st.cards.length) B.push(askCard(st, live));
+    if (live || st.cards.length) { B.push(askCard(st, live)); if (!live && c === "silent") quiet(quietWhy(st)); }
     else if (c === "silent" || c === "skip") quiet(quietWhy(st));
     else if (c === "muted") B.push(`<div class="quiet">판단 중…</div>`);
   };
   switch (st.type) {
     case "setup": B.push(`<div class="sys">시작 상태${st.text ? " · " + esc(first(st.text, 60)) : ""}</div>`); break;
     case "prescription_added":
-      B.push(`<div class="from in">약국 문자</div><div class="bubble sms in">${esc(st.text)}</div>`); assistant(); break;
+      B.push(`<div class="from in">${ev.source === "photo" ? "약 봉투 사진에서 읽은 내용 · 내가 확인함" : "약국 문자"}</div><div class="bubble sms in">${longText(st.key + ":sms", st.text)}</div>`);
+      B.push(itemLine(st)); assistant(); break;
+    case "wrong_item": {
+      me(`다른 제품이에요 · ${targetLabel(ev.target)}`);
+      const u = (g.detail || {}).undo;
+      if (u && (u.changes || []).length) B.push(`<div class="rec back">↩ ${esc(undoSummary(u))}</div>`);
+      B.push(itemLine(st)); assistant(); break; }
     case "supplement_added": {
-      me(`새 영양제 · ${st.text}`);
-      const p = st.product;
+      me(`새 영양제${ev.source === "photo" ? " (사진)" : ""} · ${st.text}`);
+      const p = st.product, it = st.item;
       if (p) B.push(`<div class="prod ${p.warning ? "warnc" : ""}"><div class="nt">비서 · 제품 확인</div><div class="pn">${esc(p.name)}</div>
+        ${it ? `<div class="itl">${esc([it.maker, it.id_label + " " + it.id].filter(Boolean).join(" · "))} · ${it.how === "exact" ? "목록과 일치" : "직접 고름"}</div>` : ""}
         <div class="sub">하루 ${esc(p.ingredients.join(" · "))}</div>
         ${p.overlap.length ? `<div class="sub">겹치는 성분 · ${esc(p.overlap.join(" · "))}</div>` : ""}
         ${p.warning ? `<div class="sub" style="color:var(--warn)">지금 먹는 약과 함께 먹을 때 주의가 있어요 (공식 자료)</div>` : p.times.length ? `<div class="sub">넣을 시각 · ${esc(p.times.join(", "))}</div>` : ""}</div>`);
@@ -594,7 +676,7 @@ function feedStep(st, undone = {}) {
       me(`진료 예약 등록 · ${(ev.note || "").startsWith(md(ev.date)) ? "" : md(ev.date) + " "}${ev.note || ""}`.trim()); B.push(`<div class="rec">✓ 기록함 · 재처방 예약으로 저장</div>`); break;
     case "user_decision": {
       const ds = st.decisions.filter((x) => x.by === "user");
-      const parts = ds.map((x) => `${(x.tool === "notify" ? "알림" : x.tool === "update_schedule" ? "시간표 변경" : x.tool === "create_refill_reminder" ? "재처방 알림" : x.tool === "pause_supplement" ? "영양제 쉬기" : x.tool === "add_supplement" ? "영양제 추가" : "다시 먹기")} ${x.decision === "approve" ? "승인" : "거절"}`);
+      const parts = ds.map((x) => x.tool === "confirm_item" ? (x.choice && x.choice !== "none" ? `제품 확인 · ${candName(x.choice)}` : "목록에 없음") : `${(x.tool === "notify" ? "알림" : x.tool === "update_schedule" ? "시간표 변경" : x.tool === "create_refill_reminder" ? "재처방 알림" : x.tool === "pause_supplement" ? "영양제 쉬기" : x.tool === "add_supplement" ? "영양제 추가" : "다시 먹기")} ${x.decision === "approve" ? "승인" : "거절"}`);
       const msg = (ds.find((x) => x.message) || {}).message;
       me((parts.length ? [...new Set(parts)].join(" · ") : "결정 없음") + (msg ? `\n"${msg}"` : "")); break; }
     case "profile": {
@@ -634,6 +716,9 @@ function renderFeed() {
     e.stopPropagation();
     setView(await api("/api/live/" + b.dataset.u, JSON.parse(b.dataset.body)), true);
   });
+  el.querySelectorAll("[data-more]").forEach((b) => b.onclick = (e) => {
+    e.stopPropagation(); S.open[b.dataset.more] = !S.open[b.dataset.more]; renderFeed();
+  });
   el.querySelectorAll("[data-take]").forEach((b) => b.onclick = async (e) => {
     e.stopPropagation();
     setView(await api("/api/live/taken", { slot: b.dataset.slot, items: b.dataset.take.split("|"), at: S.view.clock }), true);
@@ -653,13 +738,19 @@ function renderFeed() {
 
 function bindApproval() {
   const p = S.view && S.view.pending;
-  if (!p || S.mode !== "live" || !$("all-ok")) return;
-  const asked = p.actions.filter((a) => !a.blocked);
+  if (!p || S.mode !== "live") return;
+  if (!$("all-ok")) { $("feed").querySelectorAll(".ask [data-pick]").forEach((b) => b.onclick = () => {
+    const id = b.dataset.pick; decide({ confirm_item: id === "none" ? "reject" : "approve" }, id); }); return; }
+  const asked = p.actions.filter((a) => !a.blocked && a.tool !== "confirm_item");
   const all = (c) => Object.fromEntries(asked.map((a) => [a.tool, c]));
   $("all-ok").onclick = () => decide(all("approve"));
   $("all-no").onclick = () => decide(all("reject"));
   $("rej-msg").oninput = (e) => S.rejMsg = e.target.value;
   // Each per-action choice is kept; once every asked action has one, the decisions go out right away.
+  $("feed").querySelectorAll(".ask [data-pick]").forEach((b) => b.onclick = () => {
+    const id = b.dataset.pick;
+    decide({ confirm_item: id === "none" ? "reject" : "approve" }, id);
+  });
   $("feed").querySelectorAll(".ask .choice button").forEach((b) => b.onclick = () => {
     S.choices[b.dataset.tool] = b.dataset.c;
     if (asked.every((a) => S.choices[a.tool])) decide(Object.fromEntries(asked.map((a) => [a.tool, S.choices[a.tool]])));
@@ -667,10 +758,10 @@ function bindApproval() {
   });
 }
 
-async function decide(map) {
+async function decide(map, choice) {
   const msg = S.rejMsg.trim();
   S.choices = {}; S.rejMsg = "";
-  setView(await api("/api/live/decide", { decisions: map, message: msg || null }), true);
+  setView(await api("/api/live/decide", { decisions: map, message: msg || null, choice: choice || null }), true);
 }
 
 // ---------- right: the judgment ----------
@@ -742,7 +833,9 @@ function judgeCard(st) {
     <div class="what">${esc(st.type === "dose_taken" ? "사용자가 ‘먹었어’를 누름" : st.type === "stock_low" ? "약이 곧 떨어짐" : st.type === "user_decision" ? "사용자가 승인·거절함" : st.type_label)}</div>
     <div class="when">${esc(fmtDay(day(st.at)))} ${esc(hm(st.at))}</div>`;
   if (ev.note && ev.text) h += `<div class="scene">장면 · ${esc(ev.note)}</div>`;
-  if ((st.type === "prescription_added" || st.type === "supplement_added") && st.text) h += `<div class="input">${esc(st.text)}</div>`;
+  if ((st.type === "prescription_added" || st.type === "supplement_added") && st.text) h += `<div class="input">${esc(st.text)}</div>`
+    + (ev.source === "photo" ? `<div class="scene">사진에서 읽어 사용자가 확인한 내용 · 사진 ${esc((ev.image || {}).filename || "")} (사진 자체는 저장하지 않음)</div>` : "");
+  else if (st.type === "wrong_item") h += `<div class="scene">${esc(targetLabel(ev.target))}에서 확인한 제품이 아니라고 함 · 원래 입력: ${esc(first((ev.original || {}).text || "", 80))}</div>`;
   else if (st.type === "stock_low" && ev.stock) h += `<div class="input">${esc(stockLine(ev.stock))} · ${esc(md(ev.stock.last_dose_on))}까지 먹을 수 있음${ev.stock.refill_basis ? " · " + esc(ev.stock.refill_basis) : ""}</div>`;
   else if (st.type === "dose_untaken") h += `<div class="scene">${esc(undoText(st))}</div>`;
   else if (st.type === "dose_taken") h += `<div class="scene">먹었어${takenNames(st) ? " · " + esc(takenNames(st)) : ""}${(st.event || {}).slot ? ` · ${esc(md(day(st.event.slot)))} ${esc(hm(st.event.slot))} 회차` : ""}</div>`;
@@ -896,7 +989,11 @@ function renderHeader() {
   $("composer").hidden = !(S.mode === "live" && v) || !!(v && v.pending);   // while a proposal waits, the phone shows only the approval card
   if (S.mode === "live" && v && document.activeElement !== $("clock")) $("clock").value = v.clock || "";
   ["rx-send", "taken", "sup-send"].forEach((id) => $(id).disabled = !!(v && v.pending));
-  if (m && m.products && !$("sup-list").children.length) $("sup-list").innerHTML = m.products.map((x) => `<option value="${esc(x.name)}">${esc(x.slot)}</option>`).join("");
+  const ph = (m && m.photo) || { available: false, hint: "" };
+  document.querySelectorAll(".photo-btn").forEach((b) => { b.disabled = !!(v && v.pending) || !ph.available; b.title = ph.available ? b.title.split(" · ")[0] : ph.hint; });
+  $("photo-hint").textContent = ph.available ? "사진: 한 번 읽어 글자로 보여 드리고, 확인한 글자만 기록해요. 실제 처방전 사진에는 개인정보가 있습니다(데모는 fixtures/images의 모의 사진)." : ph.hint;
+  renderPhoto();
+  if (m && m.products && !$("sup-list").children.length) $("sup-list").innerHTML = m.products.map((x) => `<option value="${esc(x.value || x.name)}">${esc(x.slot)}</option>`).join("");
   renderPick();
   // developer bar
   $("dev").hidden = !S.dev;
@@ -988,6 +1085,37 @@ function renderPick() {
     };
   }
   $("pick-close").onclick = () => { S.pick = null; renderPick(); };
+}
+// ---------- photo input: read once → show "사진에서 읽은 내용" → [이대로 입력] / [고치기] ----------
+document.querySelectorAll(".photo-btn").forEach((b) => b.onclick = () => { S.photoKind = b.dataset.kind; $("photo-file").value = ""; $("photo-file").click(); });
+$("photo-file").onchange = () => {
+  const f = $("photo-file").files[0]; if (!f) return;
+  if (f.size > 5 * 1024 * 1024) { $("err").textContent = "사진이 너무 커요(5 MB 이하)."; return; }
+  const r = new FileReader();
+  r.onload = async () => {
+    const res = await api("/api/live/photo", { kind: S.photoKind, filename: f.name, data: r.result });
+    S.photo = { ...res, editing: false }; renderPhoto();
+  };
+  r.readAsDataURL(f);
+};
+function renderPhoto() {
+  const box = $("photo-box"), p = S.photo, v = S.view;
+  box.hidden = !(p && S.mode === "live" && v && !v.pending);
+  if (box.hidden) return;
+  const what = p.kind === "medicine" ? "약 봉투·처방전" : "영양제 라벨";
+  box.innerHTML = `<div class="ph">사진에서 읽은 내용 · ${what} · ${esc(p.image.filename)} · 맞는지 보고 고칠 수 있어요</div>
+    <textarea id="photo-text" ${p.editing ? "" : "readonly"} aria-label="사진에서 읽은 내용">${esc(p.text)}</textarea>
+    <div class="row"><button class="primary" id="photo-send">이대로 입력</button><button id="photo-edit" ${p.editing ? "disabled" : ""}>고치기</button><button class="mini" id="photo-cancel">취소</button>
+    <span class="hint warn">실제 처방전 사진에는 개인정보가 있습니다</span></div>`;
+  $("photo-text").oninput = (e) => { S.photo.text = e.target.value; };
+  $("photo-edit").onclick = () => { S.photo.editing = true; renderPhoto(); $("photo-text").focus(); };
+  $("photo-cancel").onclick = () => { S.photo = null; renderPhoto(); };
+  $("photo-send").onclick = async () => {
+    const t = $("photo-text").value, ph = { fields: p.fields, image: p.image };
+    const path = p.kind === "medicine" ? "/api/live/prescription" : "/api/live/add_supplement";
+    const nv = await api(path, { text: t, at: $("clock").value || null, photo: ph });
+    S.photo = null; setView(nv, true);
+  };
 }
 $("clock").onchange = async () => setView(await api("/api/live/clock", { at: $("clock").value }), false);
 document.addEventListener("keydown", (e) => {
