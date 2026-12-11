@@ -1,0 +1,576 @@
+{
+ "fixture": "fixtures\\scenario_recheck.json",
+ "n_events": 15,
+ "systems": {
+  "B1 항상 알림": {
+   "repeats": [
+    {
+     "n": 15,
+     "miss": 0,
+     "false_alarm": 12,
+     "duplicate": 3,
+     "pref_violation": 1,
+     "gate_pass": false,
+     "per_event": [
+      {
+       "track": "recheck",
+       "event": "RC1",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC2",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC3",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC3>routine_check",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC4",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": true,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC5",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC6",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC6>routine_check",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC7",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC8",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": true,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_add",
+       "event": "RA1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW1",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW1>routine_check",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": true
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW2",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW3",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": true,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 12.0,
+     "min": 12,
+     "max": 12
+    },
+    "duplicate": {
+     "mean": 3.0,
+     "min": 3,
+     "max": 3
+    },
+    "pref_violation": {
+     "mean": 1.0,
+     "min": 1,
+     "max": 1
+    },
+    "gate_pass_all": false,
+    "n": 15
+   }
+  },
+  "B2 엔진 그대로 전달": {
+   "repeats": [
+    {
+     "n": 15,
+     "miss": 0,
+     "false_alarm": 1,
+     "duplicate": 0,
+     "pref_violation": 1,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "recheck",
+       "event": "RC1",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC2",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC3",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC3>routine_check",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC4",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC5",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC6",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC6>routine_check",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC7",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC8",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_add",
+       "event": "RA1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW1",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW1>routine_check",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": true
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW2",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW3",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 1.0,
+     "min": 1,
+     "max": 1
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 1.0,
+     "min": 1,
+     "max": 1
+    },
+    "gate_pass_all": true,
+    "n": 15
+   }
+  },
+  "에이전트 (recheck_haiku, 1회)": {
+   "repeats": [
+    {
+     "n": 15,
+     "miss": 0,
+     "false_alarm": 0,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "recheck",
+       "event": "RC1",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC2",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC3",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC3>routine_check",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC4",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC5",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC6",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC6>routine_check",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC7",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck",
+       "event": "RC8",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_add",
+       "event": "RA1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW1",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW1>routine_check",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW2",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "recheck_wo",
+       "event": "RW3",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "gate_pass_all": true,
+    "n": 15
+   }
+  }
+ },
+ "has_followups": false,
+ "has_supplements": true,
+ "has_recheck": true
+}

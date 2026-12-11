@@ -24,4 +24,4 @@
 | CW/CW2 | 1/1 |
 | CW/CW2-pick | 1/1 |
 | CW/CW2-ok | 1/1 |
-모델 anthropic:claude-haiku-5-5, 1회. 토큰 in 475,990 / out 15,375, 추정 비용 $0.0553 (Haiku 5.5 단가 기준)
+모델 anthropic:claude-haiku-5-5, 1회. 토큰 in 498,968 / out 13,798, 추정 비용 $0.0568 (Haiku 5.5 단가 기준)

@@ -1,17 +1,27 @@
 {
  "fixture": "fixtures\\scenario_demo.json",
- "n_events": 60,
+ "n_events": 63,
  "systems": {
   "B1 항상 알림": {
    "repeats": [
     {
-     "n": 60,
+     "n": 63,
      "miss": 0,
      "false_alarm": 43,
      "duplicate": 5,
-     "pref_violation": 6,
+     "pref_violation": 7,
      "gate_pass": false,
      "per_event": [
+      {
+       "track": "demo",
+       "event": "R0",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
       {
        "track": "demo",
        "event": "L1",
@@ -514,11 +524,31 @@
       },
       {
        "track": "demo",
+       "event": "FE1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": true
+      },
+      {
+       "track": "demo",
        "event": "L24",
        "expect": "skip",
        "actual": "notify",
        "miss": false,
        "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D24-1230",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
        "duplicate": false,
        "pref_violation": false
       },
@@ -633,24 +663,34 @@
      "max": 5
     },
     "pref_violation": {
-     "mean": 6.0,
-     "min": 6,
-     "max": 6
+     "mean": 7.0,
+     "min": 7,
+     "max": 7
     },
     "gate_pass_all": false,
-    "n": 60
+    "n": 63
    }
   },
   "B2 엔진 그대로 전달": {
    "repeats": [
     {
-     "n": 60,
+     "n": 63,
      "miss": 0,
      "false_alarm": 7,
      "duplicate": 5,
-     "pref_violation": 6,
+     "pref_violation": 7,
      "gate_pass": false,
      "per_event": [
+      {
+       "track": "demo",
+       "event": "R0",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
       {
        "track": "demo",
        "event": "L1",
@@ -1153,9 +1193,29 @@
       },
       {
        "track": "demo",
+       "event": "FE1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": true
+      },
+      {
+       "track": "demo",
        "event": "L24",
        "expect": "skip",
        "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D24-1230",
+       "expect": "notify",
+       "actual": "notify",
        "miss": false,
        "false_alarm": false,
        "duplicate": false,
@@ -1272,24 +1332,34 @@
      "max": 5
     },
     "pref_violation": {
-     "mean": 6.0,
-     "min": 6,
-     "max": 6
+     "mean": 7.0,
+     "min": 7,
+     "max": 7
     },
     "gate_pass_all": false,
-    "n": 60
+    "n": 63
    }
   },
   "에이전트 (demo_haiku_x2, 2회)": {
    "repeats": [
     {
-     "n": 60,
+     "n": 63,
      "miss": 0,
      "false_alarm": 0,
      "duplicate": 0,
      "pref_violation": 0,
      "gate_pass": true,
      "per_event": [
+      {
+       "track": "demo",
+       "event": "R0",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
       {
        "track": "demo",
        "event": "L1",
@@ -1792,9 +1862,29 @@
       },
       {
        "track": "demo",
+       "event": "FE1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
        "event": "L24",
        "expect": "skip",
        "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D24-1230",
+       "expect": "notify",
+       "actual": "notify",
        "miss": false,
        "false_alarm": false,
        "duplicate": false,
@@ -1893,13 +1983,23 @@
      ]
     },
     {
-     "n": 60,
+     "n": 63,
      "miss": 0,
      "false_alarm": 0,
      "duplicate": 0,
      "pref_violation": 0,
      "gate_pass": true,
      "per_event": [
+      {
+       "track": "demo",
+       "event": "R0",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
       {
        "track": "demo",
        "event": "L1",
@@ -2402,9 +2502,29 @@
       },
       {
        "track": "demo",
+       "event": "FE1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
        "event": "L24",
        "expect": "skip",
        "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "demo",
+       "event": "D24-1230",
+       "expect": "notify",
+       "actual": "notify",
        "miss": false,
        "false_alarm": false,
        "duplicate": false,
@@ -2526,10 +2646,11 @@
      "max": 0
     },
     "gate_pass_all": true,
-    "n": 60
+    "n": 63
    }
   }
  },
  "has_followups": true,
- "has_supplements": true
+ "has_supplements": true,
+ "has_recheck": true
 }

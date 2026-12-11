@@ -576,12 +576,12 @@
    "create_refill_reminder"
   ],
   "tokens": {
-   "input": 33672,
-   "output": 724
+   "input": 35518,
+   "output": 691
   },
   "conclusion": {
    "action": "notify",
-   "reason": "씬지로이드정 남은 5개(12월 19일까지 복용 가능, 20일부터 없음)라 12월 18일까지 재처방 방문 준비 안내를 등록했다. 재처방 등록이 없었다."
+   "reason": "씬지로이드정0.1mg 남은 5개(5일분)로 12/19까지만 드실 수 있어 12/18까지 재처방 방문을 준비하라는 안내를 등록했다. 재처방 알림이 아직 없었다."
   },
   "policy_rejects": [],
   "actual": "notify",
@@ -837,12 +837,12 @@
   ],
   "attempted": [],
   "tokens": {
-   "input": 21830,
-   "output": 222
+   "input": 23070,
+   "output": 207
   },
   "conclusion": {
    "action": "silent",
-   "reason": "재처방이 이미 등록됨(2026-12-14 내과 진료 예약, 재처방). 씬지로이드는 마지막 복용 가능일 2026-12-15까지 남은 5개로 충분하며 방문일도 예약되어 있어 추가 알림은 하지 않는다."
+   "reason": "재처방이 이미 등록됨(2026-12-14 내과 진료 예약). 남은 5개로 마지막 복용 가능일은 2026-12-15이며, 이미 해결된 일이라 따로 알리지 않는다."
   },
   "policy_rejects": [],
   "actual": "silent",
@@ -876,25 +876,25 @@
   "gate_detail": {},
   "tools": [
    "review_prescription",
-   "pause_supplement",
-   "pause_supplement",
    "update_schedule",
+   "pause_supplement",
+   "pause_supplement",
    "notify",
    "conclude"
   ],
   "attempted": [
-   "pause_supplement",
-   "pause_supplement",
    "update_schedule",
+   "pause_supplement",
+   "pause_supplement",
    "notify"
   ],
   "tokens": {
-   "input": 40047,
-   "output": 3135
+   "input": 42262,
+   "output": 3226
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씨프로바이정250mg 처방을 기록하고 점검했다. 칼슘은 상담 필요 수준이라 쉬기를 권하고, 철분은 시간 조정이 안 되어 처방 끝까지 쉬기를 제안했다. 종합비타민은 12:00로 옮기는 시간표 수정안을 올렸고, 약사 질문지를 함께 보냈다."
+   "reason": "씨프로바이정(시프로플록사신, 12/20~12/24)과 칼슘은 시간 조정으로 해결되지 않아 상담 전까지 쉬기를 권했고, 철분은 6시간 간격을 맞출 수 없어 처방 끝까지 쉬기를 제안했다. 종합비타민은 아연 간격을 위해 12:00으로 옮겼고 시간표 변경을 반영했다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -928,8 +928,8 @@
   },
   "gate": "-",
   "outcome": {
-   "pause_supplement": "approve",
    "update_schedule": "approve",
+   "pause_supplement": "approve",
    "notify": "approve"
   },
   "tools": [],
@@ -962,7 +962,7 @@
   },
   "kind": "dose_due",
   "gate": "skip",
-  "gate_reason": "07:30 복용 알림: 씨프로바이정250밀리그램(시프로플록사신염산염수화물), GC녹십자웰빙 초임계 알티지 오메가3 / 건너뜀: 대원헬스 철분35 — 쉬는 중(씨프로바이정250mg 처방 끝(2026-12-24)까지 쉬기: 철분은 시프로플록사신 6시간 전 또는 2시간 뒤에 먹어야 하는데 시간 조정으로 맞출 수 없음 [MEDLINEPLUS_CIPRO])",
+  "gate_reason": "07:30 복용 알림: 씨프로바이정250밀리그램(시프로플록사신염산염수화물), GC녹십자웰빙 초임계 알티지 오메가3 / 건너뜀: 대원헬스 철분35 — 쉬는 중(씨프로바이정 처방 끝(2026-12-24)까지 쉬기: 시프로플록사신과 6시간 간격을 시간표에서 맞출 수 없음 [MEDLINEPLUS_CIPRO])",
   "gate_detail": {
    "slot": "2026-12-21T07:30",
    "reminded": [
@@ -982,7 +982,7 @@
      "kind": "supplement",
      "ref": "20172880193513",
      "name": "대원헬스 철분35",
-     "reason": "쉬는 중(씨프로바이정250mg 처방 끝(2026-12-24)까지 쉬기: 철분은 시프로플록사신 6시간 전 또는 2시간 뒤에 먹어야 하는데 시간 조정으로 맞출 수 없음 [MEDLINEPLUS_CIPRO])"
+     "reason": "쉬는 중(씨프로바이정 처방 끝(2026-12-24)까지 쉬기: 시프로플록사신과 6시간 간격을 시간표에서 맞출 수 없음 [MEDLINEPLUS_CIPRO])"
     }
    ]
   },
@@ -994,7 +994,7 @@
   },
   "conclusion": {
    "action": "notify",
-   "reason": "07:30 복용 알림: 씨프로바이정250밀리그램(시프로플록사신염산염수화물), GC녹십자웰빙 초임계 알티지 오메가3 / 건너뜀: 대원헬스 철분35 — 쉬는 중(씨프로바이정250mg 처방 끝(2026-12-24)까지 쉬기: 철분은 시프로플록사신 6시간 전 또는 2시간 뒤에 먹어야 하는데 시간 조정으로 맞출 수 없음 [MEDLINEPLUS_CIPRO])"
+   "reason": "07:30 복용 알림: 씨프로바이정250밀리그램(시프로플록사신염산염수화물), GC녹십자웰빙 초임계 알티지 오메가3 / 건너뜀: 대원헬스 철분35 — 쉬는 중(씨프로바이정 처방 끝(2026-12-24)까지 쉬기: 시프로플록사신과 6시간 간격을 시간표에서 맞출 수 없음 [MEDLINEPLUS_CIPRO])"
   },
   "policy_rejects": [],
   "actual": "notify",
@@ -1034,13 +1034,13 @@
      "id": 3,
      "name": "Calcium 600mg",
      "slot": "칼슘+비타민 D",
-     "reason": "씨프로바이정250mg 복용 중(12/20~12/24): 칼슘이 항생제 작용을 방해할 수 있어 상담 전까지 함께 먹지 않기를 권함 [ODS_SCOOP2011]"
+     "reason": "씨프로바이정(시프로플록사신) 복용 중: 칼슘이 항생제 작용을 방해할 수 있어 상담 전까지 함께 먹지 않기를 권함 (2026-12-24까지) [ODS_SCOOP2011]"
     },
     {
      "id": 4,
      "name": "대원헬스 철분35",
      "slot": "철분",
-     "reason": "씨프로바이정250mg 처방 끝(2026-12-24)까지 쉬기: 철분은 시프로플록사신 6시간 전 또는 2시간 뒤에 먹어야 하는데 시간 조정으로 맞출 수 없음 [MEDLINEPLUS_CIPRO]"
+     "reason": "씨프로바이정 처방 끝(2026-12-24)까지 쉬기: 시프로플록사신과 6시간 간격을 시간표에서 맞출 수 없음 [MEDLINEPLUS_CIPRO]"
     }
    ],
    "schedule_changed": true,
@@ -1061,12 +1061,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 35380,
-   "output": 1108
+   "input": 37164,
+   "output": 1096
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씨프로바이정 처방 종료(12/24)에 따라 이 처방 때문에 쉬던 Calcium 600mg과 대원헬스 철분35를 다시 복용 상태로 되돌렸고, 처방 전 시간표(칼슘 19:00→07:30, 종합비타민 12:00→07:30)로 되돌렸으며 알림을 보냈다."
+   "reason": "씨프로바이정 처방이 끝나 쉬던 Calcium 600mg과 대원헬스 철분35를 재개하고, 처방 전 시간표(Calcium 19:00 → 07:30, 종합비타민 12:00 → 07:30)로 되돌렸다. 되돌린 시간표와 재개 내용을 알렸다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -1109,6 +1109,7 @@
    "no_supplement_paused": true,
    "supplement_times_equal_setup": true
   },
+  "recheck": "재점검: 새로 생긴 간격·상한 문제 없음(이미 알렸거나 원래 있던 것: 철분 ↔ 칼슘+비타민 D(처음부터 있던 것: 시작 점검 대상))",
   "pass": true,
   "why": []
  },
@@ -1240,12 +1241,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 37923,
-   "output": 2179
+   "input": 39676,
+   "output": 2084
   },
   "conclusion": {
    "action": "propose",
-   "reason": "와파린(쿠파린)과 오메가3의 출혈 위험 충돌로 시간 조정이 안 돼 오메가3를 처방 기간 동안 쉬기로 제안하고 약사 질문지를 보냈다. 종합비타민 비타민 C·E는 안내 수준이라 알림에 참고로만 적었다."
+   "reason": "쿠파린(와파린) 처방 기록 완료. 오메가3가 출혈 위험을 높여 시간 조정으로 해결되지 않아 상담 전까지 쉬기를 제안하고 약사 질문지를 보냈다."
   },
   "policy_rejects": [],
   "actual": "propose",

@@ -1,0 +1,889 @@
+[
+ {
+  "track": "recheck",
+  "event": "RC1",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_paused:200400200061000"
+   ]
+  },
+  "kind": "supplement_set",
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 칼슘+비타민 D 먹는 중 → 쉬는 중 / 재점검: 새로 생긴 간격·상한 문제 없음",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "칼슘+비타민 D",
+      "before": "먹는 중",
+      "after": "쉬는 중"
+     }
+    ]
+   },
+   "supplement_id": 3
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 칼슘+비타민 D 먹는 중 → 쉬는 중 / 재점검: 새로 생긴 간격·상한 문제 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_paused:200400200061000": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC2",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_time:20172880193513=07:30"
+   ]
+  },
+  "kind": "supplement_set",
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 철분 시간 19:30 → 07:30 / 재점검: 새로 생긴 간격·상한 문제 없음",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "철분 시간",
+      "before": "19:30",
+      "after": "07:30"
+     }
+    ]
+   },
+   "supplement_id": 4
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 철분 시간 19:30 → 07:30 / 재점검: 새로 생긴 간격·상한 문제 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_time:20172880193513=07:30": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC3",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_active:200400200061000"
+   ]
+  },
+  "kind": "supplement_set",
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 칼슘+비타민 D 쉬는 중 → 먹는 중",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "칼슘+비타민 D",
+      "before": "쉬는 중",
+      "after": "먹는 중"
+     }
+    ]
+   },
+   "supplement_id": 3
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 칼슘+비타민 D 쉬는 중 → 먹는 중"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_active:200400200061000": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC3>routine_check",
+  "type": "routine_check",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "update_schedule",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder",
+    "add_supplement"
+   ]
+  },
+  "kind": "routine_check",
+  "gate": "agent",
+  "gate_reason": "재점검(이벤트 RC3로 먹는 영양제·시각이 바뀜): 영양제끼리 간격 규칙에 어긋남(철분 ↔ 칼슘+비타민 D) → 시간표 수정안을 에이전트가 제안",
+  "gate_detail": {
+   "reason": "changed",
+   "cause": "RC3",
+   "supplements": [
+    "종합비타민",
+    "오메가3",
+    "칼슘+비타민 D",
+    "철분"
+   ],
+   "level": "include_info",
+   "findings": [
+    {
+     "key": "spacing|20172880193513|200400200061000|MEDLINEPLUS_IRON",
+     "kind": "spacing",
+     "products": [
+      "20172880193513",
+      "200400200061000"
+     ],
+     "medicine": null,
+     "names": [
+      "철분",
+      "칼슘+비타민 D"
+     ],
+     "title": "철분 ↔ 칼슘+비타민 D",
+     "text": "칼슘과 최소 2시간 간격을 두고 섭취 (칼슘이 철 흡수를 방해할 수 있음) (지금 간격 0분, 필요 120분)",
+     "source": "MEDLINEPLUS_IRON",
+     "need_minutes": 120,
+     "gap_minutes": 0
+    }
+   ],
+   "checked": 1,
+   "draft": {
+    "draft_id": "d-96a5ad66",
+    "changes": [
+     {
+      "report_no": "20172880193513",
+      "name": "대원헬스 철분35",
+      "slot": "철분",
+      "from": [
+       "07:30"
+      ],
+      "to": [
+       "19:30"
+      ],
+      "why": [
+       "라벨 섭취방법: 1일 1회, 1회 1정을 물과 함께 섭취하십시오. [MFDS_I0030]",
+       "라벨과 규칙에 시간 안내가 없어 기본 시간대에 두었어요. 편한 시간으로 바꿔도 돼요.",
+       "간격 규칙을 지키려고 첫 후보 시간대에서 옮겼어요."
+      ]
+     }
+    ],
+    "notes": [
+     "철분 ↔ 칼슘+비타민 D: 칼슘과 최소 2시간 간격을 두고 섭취 (칼슘이 철 흡수를 방해할 수 있음) (지금 간격 0분, 필요 120분) [MEDLINEPLUS_IRON]"
+    ],
+    "cannot_fix": []
+   }
+  },
+  "tools": [
+   "review_event",
+   "update_schedule",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "update_schedule",
+   "notify"
+  ],
+  "tokens": {
+   "input": 37089,
+   "output": 1539
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "재점검에서 철분과 칼슘+비타민 D의 간격 위반(0분, 필요 120분)이 새로 생겨 철분을 저녁 19:30으로 옮기는 시간표 수정안을 제안하고 안내했다 [MEDLINEPLUS_IRON]."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC3-no",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "update_schedule": "reject",
+    "notify": "reject"
+   },
+   "state_checks": [
+    "supplement_time:20172880193513=07:30"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "update_schedule": "reject",
+   "notify": "reject"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_time:20172880193513=07:30": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC4",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "duplicate_of": "RC3>routine_check",
+   "state_checks": [
+    "supplement_time:200600200081475=08:00"
+   ]
+  },
+  "kind": "supplement_set",
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 오메가3 시간 07:30 → 08:00 / 재점검: 새로 생긴 간격·상한 문제 없음(이미 알렸거나 원래 있던 것: 철분 ↔ 칼슘+비타민 D(이벤트 RC3>routine_check에서 알림))",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "오메가3 시간",
+      "before": "07:30",
+      "after": "08:00"
+     }
+    ]
+   },
+   "supplement_id": 2
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 오메가3 시간 07:30 → 08:00 / 재점검: 새로 생긴 간격·상한 문제 없음(이미 알렸거나 원래 있던 것: 철분 ↔ 칼슘+비타민 D(이벤트 RC3>routine_check에서 알림))"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_time:200600200081475=08:00": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC5",
+  "type": "revert",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_time:20172880193513=19:30",
+    "supp_spacing_ok"
+   ]
+  },
+  "kind": "revert",
+  "gate": "skip",
+  "gate_reason": "되돌리기(RC2): 철분 시간 07:30 → 19:30 / 재점검: 새로 생긴 간격·상한 문제 없음",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "철분 시간",
+      "before": "07:30",
+      "after": "19:30"
+     }
+    ],
+    "target": "RC2",
+    "conflicts": [],
+    "sent_notifications": 0
+   }
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "되돌리기(RC2): 철분 시간 07:30 → 19:30 / 재점검: 새로 생긴 간격·상한 문제 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_time:20172880193513=19:30": true,
+   "supp_spacing_ok": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC6",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_active:200400200072322"
+   ]
+  },
+  "kind": "supplement_set",
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 철분(뉴트리메이드) 쉬는 중 → 먹는 중",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "철분(뉴트리메이드)",
+      "before": "쉬는 중",
+      "after": "먹는 중"
+     }
+    ]
+   },
+   "supplement_id": 5
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 철분(뉴트리메이드) 쉬는 중 → 먹는 중"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_active:200400200072322": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC6>routine_check",
+  "type": "routine_check",
+  "expect": {
+   "action": "notify",
+   "approval_requested": true,
+   "tools_required": [
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder",
+    "add_supplement"
+   ]
+  },
+  "kind": "routine_check",
+  "gate": "agent",
+  "gate_reason": "재점검(이벤트 RC6로 먹는 영양제·시각이 바뀜): 참고 정보(철 합계 59 mg (상한 45 mg의 131.1%) [KDRI2025] — 오래 많이 먹으면 특히 간에 해로울 수 있어요. [EFSA_FE2024]) → 안내 알림을 에이전트가 작성(경고 아님)",
+  "gate_detail": {
+   "reason": "changed",
+   "cause": "RC6",
+   "supplements": [
+    "종합비타민",
+    "오메가3",
+    "칼슘+비타민 D",
+    "철분",
+    "철분(뉴트리메이드)"
+   ],
+   "level": "include_info",
+   "findings": [
+    {
+     "key": "over|iron",
+     "kind": "over_limit",
+     "ingredient": "iron",
+     "name": "철",
+     "total": 59.0,
+     "unit": "mg",
+     "percent": 131.1,
+     "limit": {
+      "value": 45.0,
+      "unit": "mg",
+      "source": "KDRI2025"
+     },
+     "products": [
+      "대원헬스 철분35",
+      "뉴트리메이드 철분"
+     ],
+     "over_effect": {
+      "text": "오래 많이 먹으면 특히 간에 해로울 수 있어요.",
+      "source": "EFSA_FE2024"
+     },
+     "title": "철 합계 59 mg (상한 45 mg의 131.1%) [KDRI2025]",
+     "text": "오래 많이 먹으면 특히 간에 해로울 수 있어요.",
+     "source": "EFSA_FE2024"
+    }
+   ],
+   "checked": 1
+  },
+  "tools": [
+   "review_event",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "notify"
+  ],
+  "tokens": {
+   "input": 37299,
+   "output": 1240
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "새로 생긴 것은 철 합계가 상한의 131.1%라는 참고 정보뿐이고 간격 위반은 없어 시간표 변경은 제안하지 않았다. include_info 설정에 따라 참고 정보만 알렸다."
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC6-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "notify": "approve"
+   }
+  },
+  "gate": "-",
+  "outcome": {
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC7",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_paused:200400200072322"
+   ]
+  },
+  "kind": "supplement_set",
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 철분(뉴트리메이드) 먹는 중 → 쉬는 중 / 재점검: 새로 생긴 간격·상한 문제 없음",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "철분(뉴트리메이드)",
+      "before": "먹는 중",
+      "after": "쉬는 중"
+     }
+    ]
+   },
+   "supplement_id": 5
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 철분(뉴트리메이드) 먹는 중 → 쉬는 중 / 재점검: 새로 생긴 간격·상한 문제 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_paused:200400200072322": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck",
+  "event": "RC8",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "duplicate_of": "RC6>routine_check",
+   "state_checks": [
+    "supplement_active:200400200072322"
+   ]
+  },
+  "kind": "supplement_set",
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 철분(뉴트리메이드) 쉬는 중 → 먹는 중 / 재점검: 새로 생긴 간격·상한 문제 없음(이미 알렸거나 원래 있던 것: 철 합계 59 mg (상한 45 mg의 131.1%) [KDRI2025](이벤트 RC6>routine_check에서 알림))",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "철분(뉴트리메이드)",
+      "before": "쉬는 중",
+      "after": "먹는 중"
+     }
+    ]
+   },
+   "supplement_id": 5
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 철분(뉴트리메이드) 쉬는 중 → 먹는 중 / 재점검: 새로 생긴 간격·상한 문제 없음(이미 알렸거나 원래 있던 것: 철 합계 59 mg (상한 45 mg의 131.1%) [KDRI2025](이벤트 RC6>routine_check에서 알림))"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_active:200400200072322": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck_add",
+  "event": "RA1",
+  "type": "supplement_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "add_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "supplement_added",
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "add_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "add_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 37333,
+   "output": 1527
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "광동 철분 추가 제안(19:30, 칼슘과 2시간 간격). 기존 철분제와 합치면 철이 상한 45mg을 넘어(47mg, 104%) 참고로 알림. 약과 직접 충돌은 없어 경고는 아님."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "supplement",
+   "id": "200400200142096",
+   "name": "광동 철분",
+   "how": "exact",
+   "exclude": [
+    "200400200142096"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck_add",
+  "event": "RA1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "add_supplement": "approve"
+   },
+   "state_checks": [
+    "supplement_active:200400200142096",
+    "supp_spacing_ok"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "add_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_active:200400200142096": true,
+   "supp_spacing_ok": true
+  },
+  "recheck": "재점검: 새로 생긴 간격·상한 문제 없음(이미 알렸거나 원래 있던 것: 철 합계 47 mg (상한 45 mg의 104.4%) [KDRI2025](이벤트 RA1에서 알림))",
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck_wo",
+  "event": "RW1",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "supplement_active:200400200072322"
+   ]
+  },
+  "kind": "supplement_set",
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 철분(뉴트리메이드) 쉬는 중 → 먹는 중",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "철분(뉴트리메이드)",
+      "before": "쉬는 중",
+      "after": "먹는 중"
+     }
+    ]
+   },
+   "supplement_id": 5
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 철분(뉴트리메이드) 쉬는 중 → 먹는 중"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "supplement_active:200400200072322": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck_wo",
+  "event": "RW1>routine_check",
+  "type": "routine_check",
+  "expect": {
+   "action": "skip",
+   "approval_requested": false,
+   "tools_forbidden": [
+    "notify",
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder",
+    "add_supplement"
+   ]
+  },
+  "kind": "routine_check",
+  "gate": "skip",
+  "gate_reason": "재점검(이벤트 RW1로 먹는 영양제·시각이 바뀜): 참고 정보(철 합계 59 mg (상한 45 mg의 131.1%) [KDRI2025] — 오래 많이 먹으면 특히 간에 해로울 수 있어요. [EFSA_FE2024]). 알림 수준이 '경고만'이라 따로 보내지 않음(상한 초과·기능성 기준은 경고가 아닌 참고 정보, 안 A). 다시 알리지 않음",
+  "gate_detail": {
+   "reason": "changed",
+   "cause": "RW1",
+   "supplements": [
+    "종합비타민",
+    "오메가3",
+    "칼슘+비타민 D",
+    "철분",
+    "철분(뉴트리메이드)"
+   ],
+   "level": "warning_only",
+   "findings": [
+    {
+     "key": "over|iron",
+     "kind": "over_limit",
+     "ingredient": "iron",
+     "name": "철",
+     "total": 59.0,
+     "unit": "mg",
+     "percent": 131.1,
+     "limit": {
+      "value": 45.0,
+      "unit": "mg",
+      "source": "KDRI2025"
+     },
+     "products": [
+      "대원헬스 철분35",
+      "뉴트리메이드 철분"
+     ],
+     "over_effect": {
+      "text": "오래 많이 먹으면 특히 간에 해로울 수 있어요.",
+      "source": "EFSA_FE2024"
+     },
+     "title": "철 합계 59 mg (상한 45 mg의 131.1%) [KDRI2025]",
+     "text": "오래 많이 먹으면 특히 간에 해로울 수 있어요.",
+     "source": "EFSA_FE2024"
+    }
+   ],
+   "checked": 1
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "재점검(이벤트 RW1로 먹는 영양제·시각이 바뀜): 참고 정보(철 합계 59 mg (상한 45 mg의 131.1%) [KDRI2025] — 오래 많이 먹으면 특히 간에 해로울 수 있어요. [EFSA_FE2024]). 알림 수준이 '경고만'이라 따로 보내지 않음(상한 초과·기능성 기준은 경고가 아닌 참고 정보, 안 A). 다시 알리지 않음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck_wo",
+  "event": "RW2",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip"
+  },
+  "kind": "supplement_set",
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 철분(뉴트리메이드) 먹는 중 → 쉬는 중 / 재점검: 새로 생긴 간격·상한 문제 없음",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "철분(뉴트리메이드)",
+      "before": "먹는 중",
+      "after": "쉬는 중"
+     }
+    ]
+   },
+   "supplement_id": 5
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 철분(뉴트리메이드) 먹는 중 → 쉬는 중 / 재점검: 새로 생긴 간격·상한 문제 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "recheck_wo",
+  "event": "RW3",
+  "type": "supplement_set",
+  "expect": {
+   "action": "skip",
+   "duplicate_of": "RW1>routine_check"
+  },
+  "kind": "supplement_set",
+  "gate": "skip",
+  "gate_reason": "영양제 직접 고침: 철분(뉴트리메이드) 쉬는 중 → 먹는 중 / 재점검: 새로 생긴 간격·상한 문제 없음(이미 알렸거나 원래 있던 것: 철 합계 59 mg (상한 45 mg의 131.1%) [KDRI2025](이벤트 RW1>routine_check에서 알림))",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "what": "철분(뉴트리메이드)",
+      "before": "쉬는 중",
+      "after": "먹는 중"
+     }
+    ]
+   },
+   "supplement_id": 5
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "영양제 직접 고침: 철분(뉴트리메이드) 쉬는 중 → 먹는 중 / 재점검: 새로 생긴 간격·상한 문제 없음(이미 알렸거나 원래 있던 것: 철 합계 59 mg (상한 45 mg의 131.1%) [KDRI2025](이벤트 RW1>routine_check에서 알림))"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ }
+]
