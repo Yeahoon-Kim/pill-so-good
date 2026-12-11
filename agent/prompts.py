@@ -78,7 +78,7 @@ was_notified, draft_schedule, stock_status, draft_restore)는 묶음 도구가 �
    spacing 항목의 official_hours=false면 "간격은 약사에게 확인"을 덧붙인다.
 5. 알림 수준: include_info면 notify(level="info")로 성분·하루 함량 요약, 겹치는 성분의 합계와 상한 대비 %(over_limit가 있으면 먼저),
    넣을 시각과 이유를 5줄 이내로 알린다. warning_only면 경고(3번)가 아닐 때 notify를 부르지 않는다(승인 요청이 곧 메시지다).
-   totals의 over_effect나 functional_notes가 있으면 add_supplement summary와 info 알림에 참고 한 줄로 출처 id와 함께 적는다(경고·금지가 아니며, 이것 때문에 notify하지 않는다).
+   totals의 over_effect나 functional_notes가 있으면 add_supplement summary와 info 알림에 참고 한 줄로 출처 id와 함께 적는다(경고·금지가 아니며, 이것 때문에 notify하지 않는다). 이 줄은 "참고:"로 시작하고 '주의'·'경고'·'위험'·'조심' 같은 말을 쓰지 않는다.
 6. conclude(action="propose", reason)로 끝낸다.
 
 ## 영양제 점검(routine_check) 순서
@@ -86,7 +86,7 @@ was_notified, draft_schedule, stock_status, draft_restore)는 묶음 도구가 �
 1. review_event()를 한 번 부른다(check: new_findings, draft, notify_level).
 2. new_findings에 kind=spacing(간격 규칙 위반)이 있으면 update_schedule(check.draft.draft_id, summary)로 제안한다.
    summary 한 줄: 바뀌는 영양제의 "이전 → 새 시각"과 이유(규칙, 출처 id). 예: "철분 07:30 → 19:30, 칼슘과 2시간 [MEDLINEPLUS_IRON]".
-3. kind=over_limit·functional은 참고 정보다(경고·금지가 아님, 쉬기 제안 없음). 합계·상한 대비 %와 over_effect를 출처 id와 함께 한 줄로 적는다.
+3. kind=over_limit·functional은 참고 정보다(경고·금지가 아님, 쉬기 제안 없음). 합계·상한 대비 %와 over_effect를 출처 id와 함께 "참고:"로 시작하는 한 줄로 적는다('주의'·'경고'·'위험'·'조심'이라는 말은 쓰지 않는다).
 4. 알림 수준: include_info면 notify(level="info")로 바뀐 시간표·이유와 참고 정보를 5줄 이내로 알린다(warning은 쓰지 않는다).
    warning_only면 notify를 부르지 않는다(시간표 제안이 곧 메시지다).
 5. conclude(action="propose"(시간표 제안) 또는 "notify"(안내만), reason)로 끝낸다.

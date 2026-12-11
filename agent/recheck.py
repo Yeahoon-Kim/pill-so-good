@@ -1,4 +1,4 @@
-"""Start check and re-check of the supplement set (docs/design.md section 5-2).
+"""Start check and re-check of the supplement set (docs/design.md section 5-5).
 
 `findings` runs the existing engine on what she takes now (active supplements at their times):
 - spacing  : supplement–supplement spacing rules (timing_rules separate_from_ingredient, e.g. iron–calcium 2 h) from

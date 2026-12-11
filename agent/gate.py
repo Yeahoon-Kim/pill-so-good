@@ -31,7 +31,7 @@ User corrections (undo; the person's own action, so no LLM and no approval; docs
 - `prescription_cancel`: a mistaken prescription: deactivate it, take it out of the schedule, drop its records, revert
   its approved changes and forget that it was checked, so a corrected re-entry is checked again.
 
-Start check and re-check (`routine_check`, docs/design.md section 5-2; agent/recheck.py):
+Start check and re-check (`routine_check`, docs/design.md section 5-5; agent/recheck.py):
 - reason=start (the first event of a track): everything about the registered supplements not reported yet;
 - a follow-up after a change of what / when she takes (event `new` = finding keys that appeared with the change).
   A spacing finding → agent (schedule fix draft made here, approval). Over-limit / functional findings are

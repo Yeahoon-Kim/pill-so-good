@@ -23,7 +23,7 @@
 | 영양제 추가 점검 (`supplement_added`, review_supplement/add_supplement) + 데모 홍삼 장면 M1·HS1·M2 | 완료(12/11). 데모 66개 Haiku 2회 전부 통과, 테스트 119. 웹 `?step=M1`·`?step=HS1`·`?step=M2`. 설명서·영상 반영은 lead |
 | 사진 입력(Haiku 비전 1회 → 사람이 확인한 글자만 기록, 사진 저장 안 함) · 제품 확인(`confirm_item`, 목록에 없음, 다른 제품이에요) · 긴 글 겹침 고침 | 완료(12/11). 테스트 131, `fixtures/scenario_confirm.json` Haiku 24/24, demo 2회 전부 통과. 웹 `?run=runs/confirm_haiku&step=CA1`·`CD1`·`CN1`·`CP3`·`CW2`. 모의 사진 `fixtures/images/` |
 | 코어 과량 점검 이식(#238 상한 초과 시 문제, #239 홍국·오메가3 기능성 기준, 코어 7498067) | 완료(12/12). 참고 정보로만 표시(승인 카드·info 알림, 출처 id). DB 39.1MB, 테스트 139, compare IDENTICAL, Haiku demo 2회·confirm·step1·step2 전부 통과 |
-| 재점검(구성 바뀔 때 새것만)·시작 점검(`routine_check`, 데모 R0 철분 07:30→19:30)·데모 과량 장면(FE1 광동 철분, 상한 104% 참고 줄) | 완료(12/12). 테스트 146, Haiku demo 2회 72/72·recheck 18/18·confirm 24/24·step1 8/8·step2 26/26, 비용 약 $0.20. 웹 `?step=R0`·`?step=FE1`·`?run=runs/recheck_haiku&step=RC6>routine_check` |
+| 재점검(구성 바뀔 때 새것만)·시작 점검(`routine_check`, 데모 R0 철분 07:30→19:30)·데모 과량 장면(FE1 광동 철분, 상한 104% 참고 줄) | 완료(12/12). 테스트 146, Haiku demo 2회 72/72·recheck 18/18·confirm 24/24·step1 8/8·step2 26/26, 비용 약 $0.30. 웹 `?step=R0`·`?step=FE1`·`?run=runs/recheck_haiku&step=RC6>routine_check` |
 | LangSmith 추적 (에이전트 실행 + 규칙 관문, 프로젝트 supplement-assistant) | 완료. step1 Haiku 8/8, 업로드 확인 |
 | 깨끗한 환경 설치 시험 | 완료(7565765). 새 clone, 키 없이 pytest 108·stub 재현·비교·화면 통과. Python 3.12 고정 |
 | 설명서·영상 대본 초안 | 초안 완료 `submission/`. 문서 페이지 https://claude.ai/artifact/BR5EYLihLYoCLmqspRCnRh. 사용자 검토 대기 | 코드 제출=GitHub, 영상=실시간 실제 모델 장면 포함 (사용자 결정) |
