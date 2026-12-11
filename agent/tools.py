@@ -481,6 +481,8 @@ def resolve_product_item(ctx: Context, product_text: str, report_no: str = "") -
         ctx.item = {**ctx.item, "status": "confirmed", "how": "user", "record": p, "mismatch": []}
         return p, None
     ev_no = ((ctx.event.get("original") or {}) if ctx.event_type == "wrong_item" else ctx.event).get("report_no") or ""
+    if ev_no in _wrong(ctx):          # the number read from the box was the wrong product: search by the name instead
+        ev_no = ""
     text = "" if ev_no else (_event_text(ctx) or product_text)      # the person's words, not the model's rewrite
     if not ev_no and not text and report_no:      # nothing typed to compare with: the number is the input
         ev_no = report_no

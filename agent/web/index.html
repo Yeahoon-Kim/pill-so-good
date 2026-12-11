@@ -434,7 +434,7 @@ function kindOf(st) {      // the decision, in the viewer's words
   if (c === "skip") return ["dose_taken", "refill_registered"].includes(st.type)
     ? { k: "rec", badge: "기록함", then: "알릴 것 없이 기록만" } : { k: "quiet", badge: "조용히", then: "알리지 않고 넘김" };
   if (c === "silent") return { k: "quiet", badge: "조용히", then: "확인했지만 알리지 않음" };
-  if (c === "pending") return { k: "ask", badge: "승인 요청", then: "답을 기다리는 중", tc: "wait" };
+  if (c === "pending") return { k: "ask", badge: st.mark === "제품 확인 대기" ? "제품 확인" : "승인 요청", then: "답을 기다리는 중", tc: "wait" };
   if (c === "approve") return { k: "ask", badge: "승인 요청", then: "→ 승인됨", tc: "ok" };
   if (c === "reject") return { k: "ask", badge: "승인 요청", then: st.mark.includes("일부") ? "→ 일부 거절됨" : "→ 거절됨", tc: "rej" };
   return { k: "quiet", badge: st.mark || "판단 중", then: "" };
@@ -514,7 +514,8 @@ function confirmBlock(a, d, live) {     // which DB record is it? candidates fro
   const head = a.kind === "medicine" ? "어느 약인가요?" : "어느 제품인가요?";
   let h = `<div class="act"><div class="act-top"><div class="act-t">${head}</div>${live ? "" : chip(d).replace("승인함", "고름").replace("거절함", chosen === "none" ? "목록에 없음" : "보류")}</div>`;
   if ((a.lines || [])[0]) h += `<div class="act-l">${esc(a.lines[0])}</div>`;
-  if ((a.why || []).length) h += `<div class="why-l">${esc(a.why.join(" · "))}</div>`;
+  const why = (a.why || []).filter((w) => w && !((a.lines || [])[0] || "").includes(w));
+  if (why.length) h += `<div class="why-l">${esc(why.join(" · "))}</div>`;
   for (const m of a.mismatch || []) h += `<div class="mis">사진과 목록이 다름 · ${esc(m)}</div>`;
   h += `<div class="cands">` + (a.candidates || []).map((x) => {
     const sub = [x.company || x.manufacturer, (x.item_seq ? "품목기준코드 " : "신고번호 ") + idOf(x),
@@ -677,7 +678,7 @@ function feedStep(st, undone = {}) {
     case "user_decision": {
       const ds = st.decisions.filter((x) => x.by === "user");
       const parts = ds.map((x) => x.tool === "confirm_item" ? (x.choice && x.choice !== "none" ? `제품 확인 · ${candName(x.choice)}` : "목록에 없음") : `${(x.tool === "notify" ? "알림" : x.tool === "update_schedule" ? "시간표 변경" : x.tool === "create_refill_reminder" ? "재처방 알림" : x.tool === "pause_supplement" ? "영양제 쉬기" : x.tool === "add_supplement" ? "영양제 추가" : "다시 먹기")} ${x.decision === "approve" ? "승인" : "거절"}`);
-      const msg = (ds.find((x) => x.message) || {}).message;
+      const msg = (ds.find((x) => x.message && x.tool !== "confirm_item") || {}).message;   // confirm_item's is for the agent
       me((parts.length ? [...new Set(parts)].join(" · ") : "결정 없음") + (msg ? `\n"${msg}"` : "")); break; }
     case "profile": {
       const q = (st.text.match(/'([^']+)'/) || [])[1];

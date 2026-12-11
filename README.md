@@ -66,25 +66,27 @@
 git clone <저장소 주소> supplement-assistant
 cd supplement-assistant
 uv sync                                  # 의존성 설치 (처음 약 10~60초)
-uv run pytest -q                         # 테스트 119개, 키 필요 없음 (약 30초)
+uv run pytest -q                         # 테스트 129개, 키 필요 없음 (약 30초)
 uv run python -m agent.run --replay fixtures/scenario_step1.json --model stub   # 규칙 모델로 시나리오 재생, 이벤트별 PASS 표
 uv run python -m eval.compare --fixture fixtures/scenario_step1.json --run runs/step1_haiku_now   # 기준선 2개와 비교 -> eval/results/scenario_step1.md
 uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기: Ctrl+C, 포트: --port 8770)
 ```
 
-- 시나리오 파일은 `fixtures/scenario_{step1,step2,demo,undo}.json` 네 개. `--model stub`이면 모델 호출이 없고 비용도 없다. 결과는 `runs/<시각>/`에 쌓인다(`aggregate.md`에 이벤트별 통과 표).
+- 시나리오 파일은 `fixtures/scenario_{step1,step2,demo,undo,confirm}.json` 다섯 개(`confirm`: 제품 확인·사진·다른 제품이에요). `--model stub`이면 모델 호출이 없고 비용도 없다. 결과는 `runs/<시각>/`에 쌓인다(`aggregate.md`에 이벤트별 통과 표).
 - 실제 모델(Claude Haiku 5.5)로 돌리려면 `.env.example`을 `.env`로 복사하고 `ANTHROPIC_API_KEY=` 뒤에 키를 적는다(PowerShell `Copy-Item .env.example .env`, bash `cp .env.example .env`). 그 뒤 `--model stub`을 빼면 된다. 키가 없는데 stub을 빼면 무엇을 해야 하는지 알려 주고 멈춘다. 유료 호출이며 main 트랙 한 바퀴 약 $0.015. LangSmith 추적은 `.env`의 `LANGSMITH_API_KEY`를 채울 때만 올라간다(비워 두면 로컬에만 남음).
 - 화면: `uv run python -m agent.web`(키 필요) 또는 `--model stub`(키 없이). 기록 보기는 모델과 상관없이 키가 필요 없다.
 
 - **기록 보기** (키 필요 없음): `runs/` 아래 실행 기록을 골라 이벤트를 하나씩 넘겨 본다(←/→ 키). 예: `runs/web_20261210_020949_main`(Haiku, 승인 1·거절 1, 단계별 상태 포함), `runs/step2_haiku_x3/run1`.
-- **실시간**: 트랙(main, P1, refill, S9, antibiotic, end-quiet, rejected)을 고르고 [새로 시작] → [다음 이벤트]. 비서가 승인을 요청하면 카드의 승인/거절이 그대로 에이전트에 전달된다(시나리오 파일의 정답 결정은 쓰지 않음). 처방 문자 입력·[먹었어]·[영양제 추가](상자에 적힌 제품 이름, 데모 제품 자동완성)로 시나리오 밖 이벤트도 넣을 수 있고, 위쪽 알림 수준(`경고만`/`안내까지`)은 다음 이벤트부터 적용된다.
+- **실시간**: 트랙(main, P1, refill, S9, antibiotic, end-quiet, rejected)을 고르고 [새로 시작] → [다음 이벤트]. 비서가 승인을 요청하면 카드의 승인/거절이 그대로 에이전트에 전달된다(시나리오 파일의 정답 결정은 쓰지 않음). 처방 문자 입력·[먹었어]·[영양제 추가](상자에 적힌 제품 이름, 식약처 신고 제품 46,105개에서 찾음)로 시나리오 밖 이벤트도 넣을 수 있고, 위쪽 알림 수준(`경고만`/`안내까지`)은 다음 이벤트부터 적용된다.
+- **제품 확인**: 넣은 이름이 목록의 제품 하나와 정확히 맞지 않으면(예: "에브리타임", "신지로이드정0.1mg", "쿠파린정3mg") 비서가 고르지 않고 후보 카드(이름·제조사·신고번호/품목기준코드·성분)를 보여 준다. [이 제품이에요] 또는 [목록에 없음]. 정해진 제품은 "확인한 제품 …" 줄로 보이고, 아래 [다른 제품이에요]를 누르면 그때 승인한 것을 되돌리고 후보를 다시 보여 준다.
+- **사진 입력** (키 필요, 1장 약 $0.0003): 실시간 모드에서 처방 입력이나 영양제 추가 옆 [사진] → 사진 고르기 → "사진에서 읽은 내용"을 보고 [고치기] 또는 [이대로 입력]. 시험용 모의 사진은 `fixtures/images/`에 있다(실제 처방전 사진에는 개인정보가 있으니 데모에는 모의 사진을 쓴다). 사진은 모델 호출에만 쓰이고 저장되지 않는다(기록에는 sha256과 파일 이름만).
 - 실시간 실행은 CLI 재현과 같은 형식의 `trace.jsonl`을 `runs/web_<시각>_<트랙>/`에 남긴다(단계별 상태는 `web_states.jsonl`).
 - 모델은 `.env`의 `AGENT_MODEL`(기본 Haiku, `stub`이면 키 없이).
 
 ## 라이선스와 출처
 
 - 기존 엔진(`agent/engine/`)은 같은 저자의 개인 제품 「영양제 관리 파트너」에서 가져온 MIT 코드다. 라이선스 전문: `agent/engine/LICENSE.supplement-partner`.
-- `data/demo.sqlite`는 공공데이터(식약처, NIH ODS, KDRI2025 등)를 잘라 만든 것이다. 표별 출처와 재배포 조건: `data/README.md`.
+- `data/demo.sqlite`(약 39 MB, 저장소에 들어 있어 clone만 하면 됨)는 공공데이터(식약처, NIH ODS, KDRI2025 등)를 잘라 만든 것이다. 영양제는 식약처 신고 제품 전체 46,105개. 표별 출처와 재배포 조건: `data/README.md`.
 - `fixtures/`의 사용자·처방·복용 기록은 모두 모의 데이터이며 실제 개인정보가 없다.
 
 ## 폴더 구성
