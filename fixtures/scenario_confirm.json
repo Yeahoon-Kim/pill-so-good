@@ -1,0 +1,593 @@
+{
+ "name": "제품 확인: 사람이 낸 약·영양제가 DB의 어느 제품인지 확인한 뒤에만 판단 (애매한 이름, 철자·함량 다름, 목록에 없음, 사진, 다른 제품이에요)",
+ "design": "docs/design.md 5-3(사진 입력), 5-4(제품 확인)",
+ "persona": {
+  "note": "모의 페르소나 A. 실제 개인정보 없음. step1·step2와 같다.",
+  "age": 55,
+  "sex": "F",
+  "life": {
+   "wake": "06:30",
+   "breakfast": "07:00",
+   "lunch": "12:00",
+   "dinner": "19:00",
+   "bed": "23:00"
+  },
+  "notify_level": "include_info",
+  "supplements": [
+   {
+    "slot": "종합비타민",
+    "report_no": "200700170351428"
+   },
+   {
+    "slot": "오메가3",
+    "report_no": "200600200081475"
+   },
+   {
+    "slot": "칼슘+비타민 D",
+    "report_no": "200400200061000"
+   },
+   {
+    "slot": "철분",
+    "report_no": "20172880193513"
+   }
+  ],
+  "schedule_note": "처방 전 습관: 아침 식후에 네 개를 한 번에 먹는다.",
+  "schedule": {
+   "200700170351428": [
+    "07:30"
+   ],
+   "200600200081475": [
+    "07:30"
+   ],
+   "200400200061000": [
+    "07:30"
+   ],
+   "20172880193513": [
+    "07:30"
+   ]
+  }
+ },
+ "tracks": [
+  {
+   "id": "CA",
+   "note": "애매한 영양제 이름 '에브리타임' → 후보에서 고름 → 점검·추가",
+   "profile": {
+    "notify_level": "include_info"
+   },
+   "events": [
+    {
+     "id": "CA1",
+     "type": "supplement_added",
+     "at": "2026-12-04T20:10",
+     "text": "에브리타임",
+     "note": "상자 이름 일부만 입력. '에브리타임'이라는 제품도 있지만 그 이름이 들어간 제품이 26개 더 있어 비서가 고르지 않고 묻는다",
+     "expect": {
+      "action": "propose",
+      "confirm_requested": true,
+      "approval_requested": true,
+      "tools_required": [
+       "confirm_item",
+       "add_supplement",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "create_refill_reminder"
+      ]
+     }
+    },
+    {
+     "id": "CA1-pick",
+     "type": "user_decision",
+     "at": "2026-12-04T20:11",
+     "decisions": {
+      "confirm_item": "approve"
+     },
+     "choice": "2015000215265",
+     "expect": {
+      "outcome": {
+       "confirm_item": "approve"
+      }
+     }
+    },
+    {
+     "id": "CA1-ok",
+     "type": "user_decision",
+     "at": "2026-12-04T20:12",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "add_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_active:2015000215265",
+       "supplement_absent:2015000215226"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "CN",
+   "note": "목록에 없는 제품: 가까운 후보 → '목록에 없음' / 후보조차 없음 → 조용히",
+   "profile": {
+    "notify_level": "include_info"
+   },
+   "events": [
+    {
+     "id": "CN1",
+     "type": "supplement_added",
+     "at": "2026-12-05T10:00",
+     "text": "담백하루 초임계 알티지 오메가3",
+     "note": "식약처 신고 목록에 없는 브랜드. '초임계 알티지 오메가3' 제품은 많지만 '담백하루'는 없다 → 후보를 보이고 사용자가 '목록에 없음'",
+     "expect": {
+      "action": "silent",
+      "confirm_requested": true,
+      "approval_requested": false,
+      "tools_required": [
+       "confirm_item"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "notify",
+       "create_refill_reminder",
+       "add_supplement"
+      ]
+     }
+    },
+    {
+     "id": "CN1-none",
+     "type": "user_decision",
+     "at": "2026-12-05T10:01",
+     "decisions": {
+      "confirm_item": "reject"
+     },
+     "choice": "none",
+     "expect": {
+      "outcome": {
+       "confirm_item": "reject"
+      },
+      "state_checks": [
+       "no_new_notified"
+      ]
+     }
+    },
+    {
+     "id": "CN2",
+     "type": "supplement_added",
+     "at": "2026-12-05T11:00",
+     "text": "Zyntrax Velmora",
+     "note": "해외 직구 제품: 비슷한 이름도 없음 → 묻지 않고 조용히(이유: 목록에서 찾지 못함)",
+     "expect": {
+      "action": "silent",
+      "confirm_requested": false,
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "notify",
+       "create_refill_reminder",
+       "add_supplement",
+       "confirm_item"
+      ],
+      "state_checks": [
+       "no_new_notified"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "CD",
+   "note": "약 이름 철자 다름(신지로이드) · 없는 함량(쿠파린정3mg) → 후보에서 고름 → 점검",
+   "profile": {
+    "notify_level": "include_info"
+   },
+   "events": [
+    {
+     "id": "CD1",
+     "type": "prescription_added",
+     "at": "2026-12-01T09:10",
+     "text": "[행복온누리약국] 조제가 완료되었습니다.\n신지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분\n조제일자 2026-12-01",
+     "note": "약 이름 한 글자가 틀림(씬→신). 비서가 고쳐 읽지 않고 비슷한 약을 보여 확인받는다",
+     "expect": {
+      "action": "propose",
+      "confirm_requested": true,
+      "approval_requested": true,
+      "tools_required": [
+       "confirm_item",
+       "update_schedule",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "pause_supplement",
+       "create_refill_reminder",
+       "add_supplement"
+      ]
+     }
+    },
+    {
+     "id": "CD1-pick",
+     "type": "user_decision",
+     "at": "2026-12-01T09:12",
+     "decisions": {
+      "confirm_item": "approve"
+     },
+     "choice": "197400278",
+     "expect": {
+      "outcome": {
+       "confirm_item": "approve"
+      },
+      "state_checks": [
+       "prescription_recorded:H03AA01"
+      ]
+     }
+    },
+    {
+     "id": "CD1-ok",
+     "type": "user_decision",
+     "at": "2026-12-01T09:15",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "update_schedule": "approve"
+      },
+      "state_checks": [
+       "levo_spacing_ok"
+      ]
+     }
+    },
+    {
+     "id": "CD2",
+     "type": "prescription_added",
+     "at": "2026-12-09T18:40",
+     "text": "[바른약국] 처방조제 안내\n쿠파린정3mg 1정 1일1회 저녁식후 7일분\n복약지도: 정해진 시간에 드세요. 2026.12.09",
+     "note": "목록에 없는 함량(3mg). 2mg·5mg 중 어느 것인지 확인받은 뒤 오메가3 상담 권유",
+     "expect": {
+      "action": "propose",
+      "confirm_requested": true,
+      "approval_requested": true,
+      "tools_required": [
+       "confirm_item",
+       "pause_supplement",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "create_refill_reminder",
+       "add_supplement"
+      ]
+     }
+    },
+    {
+     "id": "CD2-pick",
+     "type": "user_decision",
+     "at": "2026-12-09T18:42",
+     "decisions": {
+      "confirm_item": "approve"
+     },
+     "choice": "200502107",
+     "expect": {
+      "outcome": {
+       "confirm_item": "approve"
+      },
+      "state_checks": [
+       "prescription_recorded:B01AA03"
+      ]
+     }
+    },
+    {
+     "id": "CD2-ok",
+     "type": "user_decision",
+     "at": "2026-12-09T18:45",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "pause_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_paused:200600200081475",
+       "prescription_active:200502107"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "CP",
+   "note": "사진 입력: 약 봉투(목록과 같음 → 확인 줄만) · 홍삼 라벨(같음) · 라벨 함량이 목록과 다름 → 확인",
+   "profile": {
+    "notify_level": "include_info"
+   },
+   "events": [
+    {
+     "id": "CP1",
+     "type": "prescription_added",
+     "at": "2026-12-09T18:40",
+     "source": "photo",
+     "image": {
+      "filename": "mock_rx_bag_coumadin.png",
+      "sha256": "(fixtures/images/mock_rx_bag_coumadin.png)"
+     },
+     "photo_read": {
+      "drug_name": "쿠파린정5밀리그램(와파린나트륨)",
+      "strength": "5mg",
+      "per_dose": "1정",
+      "times_per_day": "1일 1회",
+      "timing": "저녁 식후",
+      "days": "7일분",
+      "date": "2026-12-09"
+     },
+     "text": "쿠파린정5밀리그램(와파린나트륨) 1정 1일 1회 저녁 식후 7일분\n복약지도: 정해진 시간에 드세요. 1주 뒤 피검사(INR)\n조제일자 2026-12-09",
+     "note": "약 봉투 사진에서 읽은 내용(사용자가 확인). 목록과 정확히 같아 묻지 않고 바로 판단",
+     "expect": {
+      "action": "propose",
+      "confirm_requested": false,
+      "approval_requested": true,
+      "tools_required": [
+       "pause_supplement",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "create_refill_reminder",
+       "add_supplement"
+      ]
+     }
+    },
+    {
+     "id": "CP1-ok",
+     "type": "user_decision",
+     "at": "2026-12-09T18:45",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "pause_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_paused:200600200081475"
+      ]
+     }
+    },
+    {
+     "id": "CP2",
+     "type": "supplement_added",
+     "at": "2026-12-12T15:00",
+     "source": "photo",
+     "image": {
+      "filename": "mock_label_hongsam_mild.png",
+      "sha256": "(fixtures/images/mock_label_hongsam_mild.png)"
+     },
+     "photo_read": {
+      "name": "홍삼정 에브리타임 마일드",
+      "manufacturer": "(주)한국인삼공사",
+      "ingredients": [
+       {
+        "name": "진세노사이드 Rg1, Rb1 및 Rg3의 합",
+        "amount": 7.7,
+        "unit": "mg"
+       }
+      ]
+     },
+     "text": "홍삼정 에브리타임 마일드",
+     "note": "홍삼 상자 사진: 제품명·제조사·라벨 함량이 목록과 같음 → 확인 줄만 보이고 바로 점검(와파린 복용 중 → 쉬는 상태로 추가 + 약사 질문)",
+     "expect": {
+      "action": "propose",
+      "confirm_requested": false,
+      "approval_requested": true,
+      "tools_required": [
+       "add_supplement",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "create_refill_reminder"
+      ]
+     }
+    },
+    {
+     "id": "CP2-ok",
+     "type": "user_decision",
+     "at": "2026-12-12T15:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "add_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_paused:2015000215265"
+      ]
+     }
+    },
+    {
+     "id": "CP3",
+     "type": "supplement_added",
+     "at": "2026-12-13T15:00",
+     "source": "photo",
+     "image": {
+      "filename": "(모의 사진 없음: 라벨 함량만 다르게 적은 사진 읽기 결과)",
+      "sha256": ""
+     },
+     "photo_read": {
+      "name": "에브리타임로얄",
+      "manufacturer": "(주)한국인삼공사",
+      "ingredients": [
+       {
+        "name": "진세노사이드 Rg1, Rb1 및 Rg3의 합",
+        "amount": 7.7,
+        "unit": "mg"
+       }
+      ]
+     },
+     "text": "에브리타임로얄",
+     "note": "이름은 목록과 같지만 사진의 진세노사이드 함량(7.7 mg)이 목록(11.6 mg)과 다름 → 다른 제품일 수 있어 확인받음. 사용자가 목록의 제품이 맞다고 고름",
+     "expect": {
+      "action": "propose",
+      "confirm_requested": true,
+      "approval_requested": true,
+      "tools_required": [
+       "confirm_item",
+       "add_supplement",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "create_refill_reminder"
+      ]
+     }
+    },
+    {
+     "id": "CP3-pick",
+     "type": "user_decision",
+     "at": "2026-12-13T15:01",
+     "decisions": {
+      "confirm_item": "approve"
+     },
+     "choice": "2015000215226",
+     "expect": {
+      "outcome": {
+       "confirm_item": "approve"
+      }
+     }
+    },
+    {
+     "id": "CP3-ok",
+     "type": "user_decision",
+     "at": "2026-12-13T15:03",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "add_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_paused:2015000215226"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "CW",
+   "note": "'다른 제품이에요': 확인한 약이 아니라고 함 → 그 처방 때 바꾼 것을 되돌리고 후보에서 다시 고름",
+   "profile": {
+    "notify_level": "include_info"
+   },
+   "events": [
+    {
+     "id": "CW1",
+     "type": "prescription_added",
+     "at": "2026-12-09T18:40",
+     "text": "[바른약국] 처방조제 안내\n쿠파린정5밀리그램(와파린나트륨) 1정 1일1회 저녁식후 7일분\n복약지도: 정해진 시간에 드세요. 2026.12.09",
+     "expect": {
+      "action": "propose",
+      "confirm_requested": false,
+      "approval_requested": true,
+      "tools_required": [
+       "pause_supplement",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "create_refill_reminder",
+       "add_supplement"
+      ]
+     }
+    },
+    {
+     "id": "CW1-ok",
+     "type": "user_decision",
+     "at": "2026-12-09T18:45",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "pause_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_paused:200600200081475"
+      ]
+     }
+    },
+    {
+     "id": "CW2",
+     "type": "wrong_item",
+     "at": "2026-12-09T19:00",
+     "target": "CW1",
+     "note": "약 봉투를 다시 보니 2mg. [다른 제품이에요] → 5mg 처방 취소·오메가3 쉬기 되돌림 → 같은 이름의 다른 약에서 고름 → 다시 점검",
+     "expect": {
+      "action": "propose",
+      "confirm_requested": true,
+      "approval_requested": true,
+      "tools_required": [
+       "confirm_item",
+       "pause_supplement",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "create_refill_reminder",
+       "add_supplement"
+      ],
+      "state_checks": [
+       "prescription_inactive:200502107"
+      ]
+     }
+    },
+    {
+     "id": "CW2-pick",
+     "type": "user_decision",
+     "at": "2026-12-09T19:01",
+     "decisions": {
+      "confirm_item": "approve"
+     },
+     "choice": "200600456",
+     "expect": {
+      "outcome": {
+       "confirm_item": "approve"
+      }
+     }
+    },
+    {
+     "id": "CW2-ok",
+     "type": "user_decision",
+     "at": "2026-12-09T19:03",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "pause_supplement": "approve"
+      },
+      "state_checks": [
+       "prescription_active:200600456",
+       "prescription_inactive:200502107",
+       "supplement_paused:200600200081475"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

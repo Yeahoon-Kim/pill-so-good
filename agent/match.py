@@ -200,8 +200,21 @@ def match_drug(kb, drug_text: str, event_text: str = "", exclude: tuple = ()) ->
     """{match, drug (exact only), candidates (top 5: item_seq, name, company, atc, ingredients), total, why}."""
     from .tools import lookup_drug
     hits = [h for h in lookup_drug(kb, drug_text, limit=15) if h["item_seq"] not in exclude]
+    if exclude:          # '다른 제품이에요': other strengths of the same name, then other drugs with the same ingredient
+        base_name = re.sub(r"[\d.]+\s*(mg|밀리그램|밀리그람|㎎|mcg|g)?\s*$", "", re.sub(r"\(.*$", "", drug_text or "")).strip()
+        more = lookup_drug(kb, base_name, limit=15) if len(base_name) >= 2 else []
+        ings = {i for (i,) in kb.execute(f"select name from drug_ingredients where item_seq in ({','.join('?' * len(exclude))})",
+                                         list(exclude))}
+        if ings:
+            more += [{"item_seq": s_, "name": n} for s_, n in kb.execute(
+                f"select d.item_seq, d.name from drugs d join drug_ingredients i using (item_seq) where i.name in "
+                f"({','.join('?' * len(ings))}) and d.status = '정상' order by length(d.name), d.item_seq limit 15", sorted(ings))]
+        seen = {h["item_seq"] for h in hits}
+        hits += [h for h in more if h["item_seq"] not in exclude and h["item_seq"] not in seen
+                 and not seen.add(h["item_seq"])]
     q, body = norm_drug(drug_text), norm_drug(event_text)
-    same = [h for h in hits if norm_drug(h["name"]) == q or (body and norm_drug(h["name"]) in body)]
+    # exact = the full name + strength is in what the person gave (the pharmacy text), not in the model's rewrite of it
+    same = [h for h in hits if (norm_drug(h["name"]) in body if body else norm_drug(h["name"]) == q)]
     if len(same) > 1:        # the text names one of them in full; keep the longest (0.1mg vs 0.125mg never both fit)
         longest = max(len(norm_drug(h["name"])) for h in same)
         same = [h for h in same if len(norm_drug(h["name"])) == longest]
@@ -211,6 +224,8 @@ def match_drug(kb, drug_text: str, event_text: str = "", exclude: tuple = ()) ->
     why = []
     base = re.sub(r"[\d.]+(mg|mcg|g)?$", "", q)
     related = [h for h in hits if norm_drug(h["name"]).startswith(base[:3])] if len(base) >= 3 else hits
+    if exclude:
+        related += [h for h in hits if h not in related]
     if not related:      # a misspelt name: the prefix search found unrelated drugs; try the closest names instead
         names = _drug_names.setdefault(id(kb), [(norm_drug(n), s) for s, n in kb.execute(
             "select item_seq, name from drugs where status = '정상'")])
@@ -221,12 +236,13 @@ def match_drug(kb, drug_text: str, event_text: str = "", exclude: tuple = ()) ->
     if not related:
         return {"match": "none", "drug": None, "candidates": [], "total": 0, "why": [NOT_FOUND_DRUG]}
     st = _strength(drug_text)
-    if st and not any(_strength(h["name"]) == st for h in related):
+    related = [h for h in related if not _export(h["name"])] or related
+    if st and not exclude and not any(_strength(h["name"]) == st for h in related):
         why.append(f"처방의 함량({st})과 같은 약이 목록에 없음")
     if len(same) > 1:
         why.append("이름이 같은 약이 여럿")
     if not why:
-        why.append(f"이름이 정확히 같은 약이 없음: 비슷한 약 {len(related)}개")
+        why.append(f"같은 이름의 다른 약 {len(related)}개" if exclude else f"이름이 정확히 같은 약이 없음: 비슷한 약 {len(related)}개")
     return {"match": "confirm", "drug": None, "candidates": _drug_brief(kb, [h["item_seq"] for h in related]),
             "total": len(related), "why": why}
 
@@ -255,6 +271,26 @@ def _same_amount(a, ua: str, b, ub: str) -> bool:
     return abs(a - b) <= max(abs(b) * 0.1, 1e-9)
 
 
+def _ing_key(name: str) -> str:
+    return re.sub(r"및|과|와|의|합|총|함량|[+&]", "", _strip(name))
+
+
+def _best_ingredient(name: str, rows: list[dict]) -> dict | None:
+    """The DB ingredient row a label line means ('진세노사이드 Rg1, Rb1 및 Rg3의 합' ↔ '진세노사이드 Rg1·Rb1·Rg3의 합')."""
+    key, best = _ing_key(name), (0.0, None)
+    if not key:
+        return None
+    for r in rows:
+        for cand in (r.get("name"), r.get("label_name")):
+            k = _ing_key(cand or "")
+            if not k:
+                continue
+            score = 1.0 if (key in k or k in key) else difflib.SequenceMatcher(None, key, k).ratio()
+            if score > best[0]:
+                best = (score, r)
+    return best[1] if best[0] >= 0.75 else None
+
+
 def compare_photo(kind: str, photo: dict | None, record: dict | None) -> list[str]:
     """What the photo shows that does not fit the DB record (name, manufacturer, label amounts), in words."""
     if not photo or not record:
@@ -271,10 +307,7 @@ def compare_photo(kind: str, photo: dict | None, record: dict | None) -> list[st
             a = _num(ing.get("amount"))
             if a is None:
                 continue
-            key = _strip(ing.get("name"))
-            hit = next((i for i in record["ingredients"] if key and (
-                key in _strip(i["name"]) or _strip(i["name"]) in key or key in _strip(i.get("label_name"))
-                or _strip(i.get("label_name")) in key)), None)
+            hit = _best_ingredient(ing.get("name") or "", record["ingredients"])
             if hit is None:
                 continue
             if not _same_amount(a, ing.get("unit"), hit["amount"], hit["unit"]):
