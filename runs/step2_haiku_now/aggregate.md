@@ -26,4 +26,4 @@
 | rejected/R-S5 | 1/1 |
 | rejected/R-due | 1/1 |
 | rejected/R-refill | 1/1 |
-모델 anthropic:claude-haiku-5-5, 1회. 토큰 in 126,050 / out 6,014, 추정 비용 $0.0156 (Haiku 5.5 단가 기준)
+모델 anthropic:claude-haiku-5-5, 1회. 토큰 in 149,702 / out 6,332, 추정 비용 $0.0181 (Haiku 5.5 단가 기준)

@@ -215,14 +215,23 @@ def build_restore(ctx: Context) -> dict:
     restored: dict[str, list[str]] = {}
     for e in supp:
         restored.setdefault(e["ref"], []).append(e["time"])
+    # supplements paused for another reason (e.g. a new product kept paused until a consult) keep their slot in the
+    # entries but are no change to show: they stay paused whatever this restore does
+    this = {p["id"] for p in d.get("paused", [])}
+    kept = [s for s in store.supplements() if not s["active"] and s["id"] not in this]
+    kept_nos = {s["report_no"] for s in kept}
     changes = [{"report_no": no, "name": next(e["name"] for e in supp if e["ref"] == no),
                 "from": current.get(no, []), "to": ts} for no, ts in restored.items()
-               if sorted(ts) != sorted(current.get(no, []))]
+               if sorted(ts) != sorted(current.get(no, [])) and no not in kept_nos]
     draft_id = "d-" + uuid.uuid4().hex[:8]
     plan = {"draft_id": draft_id, "entries": sorted(supp + meds, key=lambda e: e["time"]), "changes": changes,
             "ended": {k: d[k] for k in ("name", "atc", "event_id")},
             "paused_by_this_prescription": d.get("paused", []),
             "note": "처방 전 영양제 시간표로 되돌리는 안. changes가 비어 있으면 시간표는 그대로 둔다."}
+    if kept:
+        plan["kept_paused"] = [{"name": s["name"], "reason": s["paused_reason"]} for s in kept]
+        plan["note"] += (" kept_paused는 다른 이유로 쉬는 영양제다: 이 처방 종료와 상관없이 계속 쉬며(알림에서 빠짐), "
+                         "되돌리기·알림 대상이 아니다.")
     store.save_draft(draft_id, ctx.event_id or "", plan)
     return plan
 

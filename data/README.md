@@ -8,7 +8,7 @@
 |---|---|---|---|
 | `drugs` | 42,694 | 허가 의약품 전체: 품목코드, 이름, ATC 코드, 허가 상태 | 식약처 의약품 제품 허가정보 (공공데이터포털 `MFDS_DRUG`) |
 | `drug_ingredients` | 94,281 | 의약품별 성분 | 같음 |
-| `cautions` | 616 | 영양제 성분 × 약 계열 주의(큐레이션 327행 중 해당분 + 데모 제품 라벨의 공식 주의 문구) | NIH ODS 성분 설명서, 식약처 건강기능식품 의약품 병용 섭취정보(`MFDS_HID_DRUG`), 제품 신고 라벨(`MFDS_I0030`), 의약품 허가 사용상의 주의사항(`MFDS_DRUG_LABEL`) 등. 행마다 `source` |
+| `cautions` | 630 | 영양제 성분 × 약 계열 주의(큐레이션 327행 중 해당분 + 데모 제품 라벨의 공식 주의 문구) | NIH ODS 성분 설명서, 식약처 건강기능식품 의약품 병용 섭취정보(`MFDS_HID_DRUG`), 제품 신고 라벨(`MFDS_I0030`), 의약품 허가 사용상의 주의사항(`MFDS_DRUG_LABEL`) 등. 행마다 `source` |
 | `timing_rules` | 21 | 복용 간격·식사와 함께 규칙(예: 철분–레보티록신 4시간, 철분–시프로플록사신 6시간) | NIH ODS, MedlinePlus |
 | `upper_limits` / `intake_reference` | 77 / 672 | 상한 섭취량, 권장·충분섭취량 | 2025 한국인 영양소 섭취기준(`KDRI2025`) |
 | `unit_conversions` | 13 | IU·RAE·DFE 등 단위 환산 | KDRI 각주, NIH ODS |
@@ -17,8 +17,8 @@
 | `user_conditions` / `user_allergy_options` / `conditions` / `condition_evidence` | 17 / 14 / 15 / 142 | 질환·알레르기 선택지와 질환별 근거 | 식약처, 진료지침 등(행마다 `source`) |
 | `source_materials` | 23 | 원재료명 → 성분 공급원 규칙 | 식약처 |
 | `sources` | 139 | 위 모든 `source` ID의 제목·발행처·링크 | — |
-| `products` 외 5개 | 13 | 데모 제품(아래)과 그 성분·형태·알레르기·속성 행: `products` 13, `product_ingredients` 64, `product_forms` 29, `product_allergens` 10, `product_attributes` 22, `product_unread` 0 | 식약처 식품안전나라 건강기능식품 품목제조신고(`MFDS_I0030`) |
-| `demo_products` | 13 | 이 프로젝트가 추가한 표: 제품이 페르소나 영양제(`persona`)인지 대체 후보(`alternative`)인지 | — |
+| `products` 외 5개 | 16 | 데모 제품(아래)과 그 성분·형태·알레르기·속성 행: `products` 16, `product_ingredients` 71, `product_forms` 33, `product_allergens` 12, `product_attributes` 25, `product_unread` 0 | 식약처 식품안전나라 건강기능식품 품목제조신고(`MFDS_I0030`) |
+| `demo_products` | 16 | 이 프로젝트가 추가한 표: 제품이 페르소나 영양제(`persona`)인지 대체 후보(`alternative`)인지 새로 살 제품(`addable`)인지 | — |
 | `easy_drug` | 1,320 | e약은요 중 음주 관련 문장이 있는 약의 품목코드·이름·문장만(나머지 열은 비움) | 식약처 의약품개요정보(`MFDS_EASY`) |
 | `build_info` | 12 | 원본 DB 빌드 기록 | — |
 | `recalls`, `drug_dur`, `dur_rules` | 0 | 엔진이 조회하므로 구조만 두고 비움(회수, DUR 병용금기 등은 이 비서에 쓰지 않음) | — |
@@ -33,6 +33,14 @@
 | 오메가3 | GC녹십자웰빙 초임계 알티지 오메가3 (EPA+DHA 600 mg) | 200600200081475 |
 | 칼슘+비타민 D | Calcium 600mg (탄산칼슘 600 mg + D 10 µg) | 200400200061000 |
 | 철분 | 대원헬스 철분35 (철 35 mg + 비타민 C 30 mg) | 20172880193513 |
+
+새로 살 제품(`addable`, 영양제 추가 장면 `supplement_added`용):
+
+| 칸 | 제품 | report_no | 쓰는 곳 |
+|---|---|---|---|
+| 칼슘마그네슘 | 뼈 건강엔 칼슘마그네슘 (칼슘 300 mg, 마그네슘 150 mg, D 10 µg, 아연 8.5 mg, 망간 3 mg) | 200400150831812 | 데모 M1(추가)·M2(같은 제품 재입력) |
+| 홍삼 | 홍삼정에브리타임마일드 (한국인삼공사, 진세노사이드 Rg1+Rb1+Rg3 7.7 mg) | 2015000215265 | 데모 HS1(와파린 복용 중 홍삼) |
+| 홍삼 | 에브리타임로얄 (한국인삼공사) | 2015000215226 | "에브리타임"처럼 애매한 입력의 두 번째 후보 |
 
 ## 알아둘 점
 
@@ -58,4 +66,5 @@ uv run python scripts/compare_with_full_kb.py <기존 프로젝트>   # 원본 �
 
 ## 갱신 기록
 
+- 2026-12-11: 같은 원본(`a7692e0`)에서 새로 살 제품 3개(`addable`)를 더해 다시 만듦: 200400150831812(뼈 건강엔 칼슘마그네슘), 2015000215265(홍삼정에브리타임마일드), 2015000215226(에브리타임로얄). 제품 16개, 라벨 주의 `cautions` 616 → 630행(홍삼 제품 라벨의 "항응고제 복용 시 상담" 등). 인삼×항응고제 큐레이션 주의(`MFDS_HID_DRUG`, `MFDS_I2710`)는 이미 들어 있었다.
 - 2026-12-10: 원본 `kb.sqlite`를 파트너 저장소 main `a7692e0`(결정 #237) 기준으로 다시 잘라 만듦. 약–영양제 주의(`cautions`) 525 → 616행, 새 출처 `MFDS_DRUG_LABEL`(식약처 전문의약품 허가 '사용상의 주의사항') 91행. 데모 약에서는 레보티록신↔비오틴·요오드(갑상선 검사 간섭, 안내 등급)가 새로 잡힌다.

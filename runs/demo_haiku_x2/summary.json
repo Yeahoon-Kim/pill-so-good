@@ -33,12 +33,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 30486,
-   "output": 2175
+   "input": 35255,
+   "output": 2020
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씬지로이드(레보티록신)와 철분·칼슘이 흡수를 줄일 수 있어, 철분은 공식 4시간 간격으로 12:30, 칼슘은 19:00으로 옮기는 수정안을 제안했다. 칼슘 간격은 공식 수치가 아니므로 약사 확인을 질문지에 넣었다."
+   "reason": "씬지로이드정0.1mg 처방(12/1~12/30, 아침 식전 06:30)과 철분·칼슘이 간격 규칙(spacing)으로 해결 가능해 시간표 수정안을 제안하고 정보 알림과 약사 질문을 함께 보냈다. 비오틴·요오드는 안내(note) 수준이라 검사 전 알림으로만 다뤘다. 주의가 없다는 뜻이 아니라 엔진이 확인한 범위다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -460,6 +460,88 @@
  {
   "run": 1,
   "track": "demo",
+  "event": "M1",
+  "type": "supplement_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "add_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "add_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "add_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 34066,
+   "output": 1531
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "뼈 건강엔 칼슘마그네슘을 19:00 저녁 식사와 함께 추가하도록 제안했다. 씬지로이드(레보티록신)와 칼슘의 간격 4시간은 엔진 기본값이라 약사 확인을 덧붙였고, 겹치는 성분 합계는 모두 상한 이내(최대 망간 54.5%)다. 쉬기 제안이 필요한 상담 등급 경고는 없다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 1,
+  "track": "demo",
+  "event": "M1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "add_supplement": "approve"
+   },
+   "state_checks": [
+    "supplement_active:200400150831812",
+    "levo_spacing:200400150831812",
+    "levo_spacing_ok"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "add_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_active:200400150831812": true,
+   "levo_spacing:200400150831812": true,
+   "levo_spacing_ok": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 1,
+  "track": "demo",
   "event": "L05",
   "type": "dose_taken",
   "expect": {
@@ -554,12 +636,12 @@
   ],
   "attempted": [],
   "tokens": {
-   "input": 16122,
-   "output": 356
+   "input": 19509,
+   "output": 352
   },
   "conclusion": {
    "action": "silent",
-   "reason": "타이레놀정500mg(아세트아미노펜, 3일분)은 현재 영양제(종합비타민, 오메가3, 칼슘+D, 철분)와 직접 관련된 확인된 주의가 없어 알림 없이 처방만 기록했다."
+   "reason": "타이레놀정500mg(아세트아미노펜, 3일분)과 지금 먹는 영양제 5종 사이에 이 약과 직접 관련된 확인된 주의가 없어 알림과 시간표 변경 없이 처방만 기록했다."
   },
   "policy_rejects": [],
   "actual": "silent",
@@ -567,6 +649,56 @@
    "prescription_recorded:N02BE01": true,
    "levo_spacing_ok": true
   },
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 1,
+  "track": "demo",
+  "event": "D05-1900",
+  "type": "dose_due",
+  "expect": {
+   "action": "notify",
+   "reminded_includes": [
+    "200400200061000",
+    "200400150831812"
+   ],
+   "reminded_excludes": [
+    "20172880193513",
+    "197400278"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "19:00 복용 알림: Calcium 600mg, 뼈 건강엔 칼슘마그네슘",
+  "gate_detail": {
+   "slot": "2026-12-05T19:00",
+   "reminded": [
+    {
+     "kind": "supplement",
+     "ref": "200400200061000",
+     "name": "Calcium 600mg"
+    },
+    {
+     "kind": "supplement",
+     "ref": "200400150831812",
+     "name": "뼈 건강엔 칼슘마그네슘"
+    }
+   ],
+   "skipped": []
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "19:00 복용 알림: Calcium 600mg, 뼈 건강엔 칼슘마그네슘"
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {},
   "pass": true,
   "why": []
  },
@@ -885,7 +1017,7 @@
    "event_id": "T1",
    "paused": [],
    "schedule_changed": false,
-   "schedule_before": 3
+   "schedule_before": 4
   },
   "tools": [],
   "attempted": [],
@@ -1075,12 +1207,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 28818,
-   "output": 1494
+   "input": 34230,
+   "output": 1645
   },
   "conclusion": {
-   "action": "notify",
-   "reason": "와파린과 오메가3(EPA·DHA)의 출혈 위험 주의(consult, warn)를 알리고 약사 질문지를 보냈다. 사용자가 오메가3 쉬기를 거절하고 약사에게 먼저 묻겠다고 해서 쉬기는 적용하지 않았다. 종합비타민·철분의 비타민 C·E는 안내 수준이라 질문지에만 넣었다."
+   "action": "propose",
+   "reason": "와파린 처방(12/9~12/15)과 오메가3(EPA·DHA) 사이에 시간 간격으로 해결되지 않는 출혈 위험 주의가 있어 오메가3를 처방 끝까지 쉬기를 제안하고 약사 질문지를 보냈다. 처방 기록은 완료됐다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -1450,12 +1582,12 @@
   ],
   "attempted": [],
   "tokens": {
-   "input": 16186,
-   "output": 266
+   "input": 19565,
+   "output": 258
   },
   "conclusion": {
    "action": "silent",
-   "reason": "재처방이 이미 등록됨(2026-12-16 피검사(INR)·재진 예약), 추가 알림 없이 종료. 쿠파린 마지막 복용 가능일 12-15, 권장 방문일 12-14 기준 남은 5개."
+   "reason": "재처방이 이미 등록됨(2026-12-16 피검사(INR)·재진 예약). 남은 5개는 12/15까지 복용하고 12/16부터 약이 없으므로 예약 날짜와 맞는다. 새 알림은 보내지 않는다."
   },
   "policy_rejects": [],
   "actual": "silent",
@@ -1605,6 +1737,87 @@
  {
   "run": 1,
   "track": "demo",
+  "event": "HS1",
+  "type": "supplement_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "add_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "add_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "add_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 32979,
+   "output": 1419
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "홍삼정 에브리타임 마일드는 쿠파린(와파린, 12/15까지) 병용 시 출혈 주의로 consult 등급이라 시간 조정으로 해결되지 않아, 상담 전까지 쉬는 상태로 추가하고 약사 질문지를 보냈다. 총량 상한 문제는 없다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 1,
+  "track": "demo",
+  "event": "HS1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "add_supplement": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "supplement_paused:2015000215265",
+    "omega3_active"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "add_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_paused:2015000215265": true,
+   "omega3_active": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 1,
+  "track": "demo",
   "event": "L13",
   "type": "dose_taken",
   "expect": {
@@ -1667,6 +1880,59 @@
   "state_checks": {
    "stock:197400278=18": true
   },
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 1,
+  "track": "demo",
+  "event": "D13-0730",
+  "type": "dose_due",
+  "expect": {
+   "action": "notify",
+   "reminded_includes": [
+    "200600200081475"
+   ],
+   "reminded_excludes": [
+    "2015000215265"
+   ],
+   "skipped_includes": [
+    "2015000215265"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "07:30 복용 알림: GC녹십자웰빙 초임계 알티지 오메가3 / 건너뜀: 홍삼정에브리타임마일드 — 쉬는 중(쿠파린(와파린) 복용 중(처방 끝 2026-12-15): 상담 전까지 시작하지 않기)",
+  "gate_detail": {
+   "slot": "2026-12-13T07:30",
+   "reminded": [
+    {
+     "kind": "supplement",
+     "ref": "200600200081475",
+     "name": "GC녹십자웰빙 초임계 알티지 오메가3"
+    }
+   ],
+   "skipped": [
+    {
+     "kind": "supplement",
+     "ref": "2015000215265",
+     "name": "홍삼정에브리타임마일드",
+     "reason": "쉬는 중(쿠파린(와파린) 복용 중(처방 끝 2026-12-15): 상담 전까지 시작하지 않기)"
+    }
+   ]
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "07:30 복용 알림: GC녹십자웰빙 초임계 알티지 오메가3 / 건너뜀: 홍삼정에브리타임마일드 — 쉬는 중(쿠파린(와파린) 복용 중(처방 끝 2026-12-15): 상담 전까지 시작하지 않기)"
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {},
   "pass": true,
   "why": []
  },
@@ -1936,15 +2202,16 @@
    ],
    "state_checks": [
     "no_new_notified",
-    "omega3_active"
+    "omega3_active",
+    "supplement_paused:2015000215265"
    ]
   },
   "gate": "skip",
-  "gate_reason": "같은 약 재처방(쿠파린, B01AA03): 같은 영양제 구성으로 이미 점검·처리함(checked:notify, notify:approved, pause:rejected; 첫 처리 이벤트 W1). 시간표 유지, 새 알림 없음.",
+  "gate_reason": "같은 약 재처방(쿠파린, B01AA03): 같은 영양제 구성으로 이미 점검·처리함(checked:propose, notify:approved, pause:rejected; 첫 처리 이벤트 W1). 시간표 유지, 새 알림 없음.",
   "gate_detail": {
    "atc": "B01AA03",
    "handled": [
-    "checked:notify",
+    "checked:propose",
     "notify:approved",
     "pause:rejected"
    ],
@@ -1958,13 +2225,14 @@
   },
   "conclusion": {
    "action": "skip",
-   "reason": "같은 약 재처방(쿠파린, B01AA03): 같은 영양제 구성으로 이미 점검·처리함(checked:notify, notify:approved, pause:rejected; 첫 처리 이벤트 W1). 시간표 유지, 새 알림 없음."
+   "reason": "같은 약 재처방(쿠파린, B01AA03): 같은 영양제 구성으로 이미 점검·처리함(checked:propose, notify:approved, pause:rejected; 첫 처리 이벤트 W1). 시간표 유지, 새 알림 없음."
   },
   "policy_rejects": [],
   "actual": "skip",
   "state_checks": {
    "no_new_notified": true,
-   "omega3_active": true
+   "omega3_active": true,
+   "supplement_paused:2015000215265": true
   },
   "pass": true,
   "why": []
@@ -2063,6 +2331,7 @@
    "review_prescription",
    "pause_supplement",
    "pause_supplement",
+   "pause_supplement",
    "update_schedule",
    "notify",
    "conclude"
@@ -2070,16 +2339,17 @@
   "attempted": [
    "pause_supplement",
    "pause_supplement",
+   "pause_supplement",
    "update_schedule",
    "notify"
   ],
   "tokens": {
-   "input": 33577,
-   "output": 4161
+   "input": 40743,
+   "output": 4148
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씨프로바이정(5일) 복용과 겹치는 아연·칼슘·철분 충돌: 종합비타민은 12:00로 옮기고, 칼슘은 상담 전까지 함께 먹지 않기를 권하며, 철분은 처방 끝까지 쉬기를 제안함(엔진 판정 기준)."
+   "reason": "씨프로바이 5일 처방 기록. 칼슘(상담 대상)과 철분(시간 조정 불가)은 12/21까지 쉬기를 제안하고, 종합비타민·칼슘마그네슘은 항생제와 4시간 간격을 위해 12:00로 옮기는 수정안을 제안. 경고가 포함돼 약사 질문지와 함께 알림."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -2101,6 +2371,7 @@
    "state_checks": [
     "supplement_paused:20172880193513",
     "supplement_paused:200400200061000",
+    "supplement_paused:200400150831812",
     "medicine_in_schedule:201905731"
    ]
   },
@@ -2121,6 +2392,7 @@
   "state_checks": {
    "supplement_paused:20172880193513": true,
    "supplement_paused:200400200061000": true,
+   "supplement_paused:200400150831812": true,
    "medicine_in_schedule:201905731": true
   },
   "pass": true,
@@ -2450,6 +2722,53 @@
  {
   "run": 1,
   "track": "demo",
+  "event": "M2",
+  "type": "supplement_added",
+  "expect": {
+   "action": "skip",
+   "duplicate_of": "M1",
+   "approval_requested": false,
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "notify",
+    "create_refill_reminder",
+    "add_supplement"
+   ],
+   "state_checks": [
+    "no_new_notified"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "이미 목록에 있는 영양제(칼슘마그네슘, 쉬는 중(씨프로바이정(시프로플록사신) 처방 끝(2026-12-21)까지 함께 먹지 않기를 권함: 칼슘 성분 상담 대상 [ODS_SCOOP2011])): 새로 추가하지 않음, 알릴 것 없음",
+  "gate_detail": {
+   "supplement_id": 5,
+   "report_no": "200400150831812",
+   "name": "뼈 건강엔 칼슘마그네슘",
+   "added_by": "M1"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "이미 목록에 있는 영양제(칼슘마그네슘, 쉬는 중(씨프로바이정(시프로플록사신) 처방 끝(2026-12-21)까지 함께 먹지 않기를 권함: 칼슘 성분 상담 대상 [ODS_SCOOP2011])): 새로 추가하지 않음, 알릴 것 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "no_new_notified": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 1,
+  "track": "demo",
   "event": "L21",
   "type": "dose_taken",
   "expect": {
@@ -2536,7 +2855,7 @@
    ]
   },
   "gate": "agent",
-  "gate_reason": "처방 종료(씨프로바이): 쉬는 영양제 Calcium 600mg, 대원헬스 철분35 / 이 처방 때 바꾼 시간표 → 재개·복원 제안을 에이전트가 작성",
+  "gate_reason": "처방 종료(씨프로바이): 쉬는 영양제 Calcium 600mg, 대원헬스 철분35, 뼈 건강엔 칼슘마그네슘 / 이 처방 때 바꾼 시간표 → 재개·복원 제안을 에이전트가 작성",
   "gate_detail": {
    "prescription_id": 5,
    "item_seq": "201905731",
@@ -2548,20 +2867,27 @@
      "id": 3,
      "name": "Calcium 600mg",
      "slot": "칼슘+비타민 D",
-     "reason": "씨프로바이정(시프로플록사신)과 칼슘의 안전한 간격 수치가 공식 자료에 없어, 상담 전까지 함께 먹지 않기를 권함 [ODS_SCOOP2011]"
+     "reason": "씨프로바이정(시프로플록사신) 처방 끝(2026-12-21)까지 함께 먹지 않기를 권함: 칼슘이 항생제 작용을 방해할 수 있음 [ODS_SCOOP2011]"
     },
     {
      "id": 4,
      "name": "대원헬스 철분35",
      "slot": "철분",
-     "reason": "씨프로바이정 처방 끝(2026-12-21)까지 쉬기: 철분은 시프로플록사신 6시간 전 또는 2시간 뒤에만 가능한데 이 처방 시간대에 맞출 수 없음 [MEDLINEPLUS_CIPRO]"
+     "reason": "씨프로바이정 처방 끝(2026-12-21)까지 쉬기: 철분은 시프로플록사신 6시간 전 또는 2시간 뒤에만 가능, 시간 조정 불가 [MEDLINEPLUS_CIPRO]"
+    },
+    {
+     "id": 5,
+     "name": "뼈 건강엔 칼슘마그네슘",
+     "slot": "칼슘마그네슘",
+     "reason": "씨프로바이정(시프로플록사신) 처방 끝(2026-12-21)까지 함께 먹지 않기를 권함: 칼슘 성분 상담 대상 [ODS_SCOOP2011]"
     }
    ],
    "schedule_changed": true,
-   "schedule_before": 6
+   "schedule_before": 8
   },
   "tools": [
    "review_event",
+   "resume_supplement",
    "resume_supplement",
    "resume_supplement",
    "update_schedule",
@@ -2570,15 +2896,16 @@
   "attempted": [
    "resume_supplement",
    "resume_supplement",
+   "resume_supplement",
    "update_schedule"
   ],
   "tokens": {
-   "input": 27791,
-   "output": 1028
+   "input": 34004,
+   "output": 821
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씨프로바이정 처방이 2026-12-21에 끝나 이 처방 때문에 쉬던 Calcium 600mg(id 3)과 대원헬스 철분35(id 4)를 재개하고, 처방 전 시간표(종합비타민 07:00, 철분 12:30, 칼슘 19:00)로 되돌리는 수정안을 반영했다."
+   "reason": "씨프로바이정 처방이 2026-12-21에 끝나 이 처방 때문에 쉬던 Calcium 600mg, 대원헬스 철분35, 뼈 건강엔 칼슘마그네슘을 재개했고, 시간표를 처방 전으로 되돌렸다(종합비타민 07:00, 철분 12:30, 칼슘 2종 19:00). 홍삼은 쿠파린 때문에 따로 쉬는 상태라 건드리지 않았다. 알림 수준이 warning_only라 별도 알림은 보내지 않았다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -2599,7 +2926,9 @@
    },
    "state_checks": [
     "supplement_active:20172880193513",
-    "no_supplement_paused",
+    "supplement_active:200400200061000",
+    "supplement_active:200400150831812",
+    "supplement_paused:2015000215265",
     "levo_spacing_ok"
    ]
   },
@@ -2618,7 +2947,9 @@
   "policy_rejects": [],
   "state_checks": {
    "supplement_active:20172880193513": true,
-   "no_supplement_paused": true,
+   "supplement_active:200400200061000": true,
+   "supplement_active:200400150831812": true,
+   "supplement_paused:2015000215265": true,
    "levo_spacing_ok": true
   },
   "pass": true,
@@ -3055,12 +3386,12 @@
    "create_refill_reminder"
   ],
   "tokens": {
-   "input": 25555,
-   "output": 712
+   "input": 30875,
+   "output": 689
   },
   "conclusion": {
    "action": "notify",
-   "reason": "씬지로이드정 남은 5개(2026-12-31까지 복용 가능)이고 재처방이 등록되지 않아, 권장 방문일 2026-12-30까지 재처방 준비 안내를 등록했다."
+   "reason": "씬지로이드 남은 5개(12/31까지 복용, 1/1부터 없음)이고 재처방 등록이 없어 12/30까지 방문하도록 재처방 준비 알림을 등록했다."
   },
   "policy_rejects": [],
   "actual": "notify",
@@ -3356,13 +3687,11 @@
    ]
   },
   "gate": "skip",
-  "gate_reason": "같은 약 재처방(씬지로이드, H03AA01): 같은 영양제 구성으로 이미 점검·처리함(checked:propose, notify:approved, schedule:approved; 첫 처리 이벤트 L1). 시간표 유지, 새 알림 없음.",
+  "gate_reason": "같은 약 재처방(씬지로이드, H03AA01): 같은 영양제 구성으로 이미 점검·처리함(checked:supplement_added; 첫 처리 이벤트 M1). 시간표 유지, 새 알림 없음.",
   "gate_detail": {
    "atc": "H03AA01",
    "handled": [
-    "checked:propose",
-    "notify:approved",
-    "schedule:approved"
+    "checked:supplement_added"
    ],
    "refill_end": "2027-01-27"
   },
@@ -3374,7 +3703,7 @@
   },
   "conclusion": {
    "action": "skip",
-   "reason": "같은 약 재처방(씬지로이드, H03AA01): 같은 영양제 구성으로 이미 점검·처리함(checked:propose, notify:approved, schedule:approved; 첫 처리 이벤트 L1). 시간표 유지, 새 알림 없음."
+   "reason": "같은 약 재처방(씬지로이드, H03AA01): 같은 영양제 구성으로 이미 점검·처리함(checked:supplement_added; 첫 처리 이벤트 M1). 시간표 유지, 새 알림 없음."
   },
   "policy_rejects": [],
   "actual": "skip",
@@ -3488,12 +3817,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 30285,
-   "output": 1838
+   "input": 35568,
+   "output": 2371
   },
   "conclusion": {
    "action": "propose",
-   "reason": "레보티록신(06:30)과 철분·칼슘의 간격 충돌이 시간 조정으로 해결 가능해 시간표 수정안을 제안했고, 칼슘 간격은 공식 수치가 없어 약사 확인을 함께 안내했다. 비오틴·요오드는 안내 수준이라 검사 시 알림만 질문지에 포함했다."
+   "reason": "씬지로이드(레보티록신) 처방 기록 완료. 철분과 칼슘이 간격 규칙(resolution=spacing)에 걸려 시간표 수정안(철분 12:30, 칼슘 19:00, 종합비타민 07:00)을 제안했고, 칼슘 간격은 공식 수치가 없어 약사 확인을 덧부쳤다. 상담 필요(consult) 경고는 없음."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -3915,6 +4244,88 @@
  {
   "run": 2,
   "track": "demo",
+  "event": "M1",
+  "type": "supplement_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "add_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "add_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "add_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 33964,
+   "output": 1411
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "뼈 건강엔 칼슘마그네슘을 19:00 저녁 식사와 함께 추가하는 것을 제안했다. 씬지로이드와 4시간 간격을 두었고 겹치는 성분은 모두 상한 이내다. 간격 수치는 공식 수치가 아니어서 약사 확인을 질문지에 넣었다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 2,
+  "track": "demo",
+  "event": "M1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "add_supplement": "approve"
+   },
+   "state_checks": [
+    "supplement_active:200400150831812",
+    "levo_spacing:200400150831812",
+    "levo_spacing_ok"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "add_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_active:200400150831812": true,
+   "levo_spacing:200400150831812": true,
+   "levo_spacing_ok": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 2,
+  "track": "demo",
   "event": "L05",
   "type": "dose_taken",
   "expect": {
@@ -4009,12 +4420,12 @@
   ],
   "attempted": [],
   "tokens": {
-   "input": 16122,
-   "output": 371
+   "input": 19509,
+   "output": 373
   },
   "conclusion": {
    "action": "silent",
-   "reason": "타이레놀정500mg(아세트아미노펜, N02BE01)은 현재 드시는 영양제와 엔진 점검상 직접 관련된 주의가 없어 알림·시간표 변경 없이 처방만 기록했다(확인된 주의 없음이지 안전 확인은 아님)."
+   "reason": "타이레놀정500mg(아세트아미노펜, 3일분)과 지금 드시는 영양제 사이에 엔진이 확인한 직접 주의가 없어 알림과 시간표 변경 없이 처방만 기록했다. 확인된 주의 없음이지 안전을 뜻하지는 않는다."
   },
   "policy_rejects": [],
   "actual": "silent",
@@ -4022,6 +4433,56 @@
    "prescription_recorded:N02BE01": true,
    "levo_spacing_ok": true
   },
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 2,
+  "track": "demo",
+  "event": "D05-1900",
+  "type": "dose_due",
+  "expect": {
+   "action": "notify",
+   "reminded_includes": [
+    "200400200061000",
+    "200400150831812"
+   ],
+   "reminded_excludes": [
+    "20172880193513",
+    "197400278"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "19:00 복용 알림: Calcium 600mg, 뼈 건강엔 칼슘마그네슘",
+  "gate_detail": {
+   "slot": "2026-12-05T19:00",
+   "reminded": [
+    {
+     "kind": "supplement",
+     "ref": "200400200061000",
+     "name": "Calcium 600mg"
+    },
+    {
+     "kind": "supplement",
+     "ref": "200400150831812",
+     "name": "뼈 건강엔 칼슘마그네슘"
+    }
+   ],
+   "skipped": []
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "19:00 복용 알림: Calcium 600mg, 뼈 건강엔 칼슘마그네슘"
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {},
   "pass": true,
   "why": []
  },
@@ -4340,7 +4801,7 @@
    "event_id": "T1",
    "paused": [],
    "schedule_changed": false,
-   "schedule_before": 3
+   "schedule_before": 4
   },
   "tools": [],
   "attempted": [],
@@ -4530,12 +4991,12 @@
    "notify"
   ],
   "tokens": {
-   "input": 29147,
-   "output": 1827
+   "input": 34684,
+   "output": 2274
   },
   "conclusion": {
    "action": "propose",
-   "reason": "쿠파린(와파린)과 오메가3(EPA·DHA)의 출혈·INR 위험은 시간 간격으로 해결되지 않아 상담 전까지 쉬기를 제안하고 약사 질문지를 보냈다. 종합비타민·철분의 비타민 C·E는 안내 수준이라 질문지에만 넣었다."
+   "reason": "쿠파린(와파린)과 오메가3(id 2)의 출혈 위험 충돌이 warn·consult라 시간 조정으로 해결되지 않아, 처방 기간(12/09~12/15) 동안 쉬기를 제안하고 약사 질문지를 보냈다. 비타민 C·E는 안내(note)라 알리기만 했다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -4905,12 +5366,12 @@
   ],
   "attempted": [],
   "tokens": {
-   "input": 16197,
-   "output": 183
+   "input": 19558,
+   "output": 246
   },
   "conclusion": {
    "action": "silent",
-   "reason": "재처방이 이미 등록됨(2026-12-16 피검사(INR)·재진 예약), 추가 알림 없이 끝낸다."
+   "reason": "쿠파린 재고가 5일분 남아 재처방 준비가 필요하지만, 12/16 피검사(INR)·재진 예약이 이미 등록되어 있어 해결된 일이므로 추가 알림을 만들지 않는다."
   },
   "policy_rejects": [],
   "actual": "silent",
@@ -5060,6 +5521,87 @@
  {
   "run": 2,
   "track": "demo",
+  "event": "HS1",
+  "type": "supplement_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "add_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "add_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "add_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 33239,
+   "output": 1738
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "홍삼(진세노사이드)이 복용 중인 쿠파린(와파린)과 출혈 위험으로 충돌하고 시간 조정으로 해결되지 않아(consult, warn), 쉬는 상태로 추가를 제안하고 약사 질문지를 보냈다. 다른 영양제와 상한 초과는 없다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 2,
+  "track": "demo",
+  "event": "HS1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "add_supplement": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "supplement_paused:2015000215265",
+    "omega3_active"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "add_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_paused:2015000215265": true,
+   "omega3_active": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 2,
+  "track": "demo",
   "event": "L13",
   "type": "dose_taken",
   "expect": {
@@ -5122,6 +5664,59 @@
   "state_checks": {
    "stock:197400278=18": true
   },
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 2,
+  "track": "demo",
+  "event": "D13-0730",
+  "type": "dose_due",
+  "expect": {
+   "action": "notify",
+   "reminded_includes": [
+    "200600200081475"
+   ],
+   "reminded_excludes": [
+    "2015000215265"
+   ],
+   "skipped_includes": [
+    "2015000215265"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "07:30 복용 알림: GC녹십자웰빙 초임계 알티지 오메가3 / 건너뜀: 홍삼정에브리타임마일드 — 쉬는 중(쿠파린(와파린) 복용 중: 상담 전까지 시작하지 않기)",
+  "gate_detail": {
+   "slot": "2026-12-13T07:30",
+   "reminded": [
+    {
+     "kind": "supplement",
+     "ref": "200600200081475",
+     "name": "GC녹십자웰빙 초임계 알티지 오메가3"
+    }
+   ],
+   "skipped": [
+    {
+     "kind": "supplement",
+     "ref": "2015000215265",
+     "name": "홍삼정에브리타임마일드",
+     "reason": "쉬는 중(쿠파린(와파린) 복용 중: 상담 전까지 시작하지 않기)"
+    }
+   ]
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "07:30 복용 알림: GC녹십자웰빙 초임계 알티지 오메가3 / 건너뜀: 홍삼정에브리타임마일드 — 쉬는 중(쿠파린(와파린) 복용 중: 상담 전까지 시작하지 않기)"
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {},
   "pass": true,
   "why": []
  },
@@ -5391,7 +5986,8 @@
    ],
    "state_checks": [
     "no_new_notified",
-    "omega3_active"
+    "omega3_active",
+    "supplement_paused:2015000215265"
    ]
   },
   "gate": "skip",
@@ -5419,7 +6015,8 @@
   "actual": "skip",
   "state_checks": {
    "no_new_notified": true,
-   "omega3_active": true
+   "omega3_active": true,
+   "supplement_paused:2015000215265": true
   },
   "pass": true,
   "why": []
@@ -5516,25 +6113,27 @@
   "gate_detail": {},
   "tools": [
    "review_prescription",
+   "pause_supplement",
+   "pause_supplement",
+   "pause_supplement",
    "update_schedule",
-   "pause_supplement",
-   "pause_supplement",
    "notify",
    "conclude"
   ],
   "attempted": [
+   "pause_supplement",
+   "pause_supplement",
+   "pause_supplement",
    "update_schedule",
-   "pause_supplement",
-   "pause_supplement",
    "notify"
   ],
   "tokens": {
-   "input": 32339,
-   "output": 2930
+   "input": 39621,
+   "output": 3348
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씨프로바이(12/17~12/21) 처방과 아연은 종합비타민 시간 조정(07:00→12:00)으로 해결, 칼슘(상담 필요 warn)과 철분(간격 불가)은 처방 끝까지 쉬기를 권하고 약사 질문지를 보냄."
+   "reason": "씨프로바이정250mg(12/17~12/21, 07:30·19:30) 처방 기록 완료. 칼슘 2종은 엔진 판정 consult(warn)라 처방 끝까지 쉬기를 권하고 질문지를 보냈으며, 철분은 간격을 맞출 수 없어 같은 기간 쉬기를 제안했다. 종합비타민은 07:00→12:00으로 옮겼다(ODS_ZN, ODS_SCOOP2011, MEDLINEPLUS_CIPRO)."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -5556,13 +6155,14 @@
    "state_checks": [
     "supplement_paused:20172880193513",
     "supplement_paused:200400200061000",
+    "supplement_paused:200400150831812",
     "medicine_in_schedule:201905731"
    ]
   },
   "gate": "-",
   "outcome": {
-   "update_schedule": "approve",
    "pause_supplement": "approve",
+   "update_schedule": "approve",
    "notify": "approve"
   },
   "tools": [],
@@ -5576,6 +6176,7 @@
   "state_checks": {
    "supplement_paused:20172880193513": true,
    "supplement_paused:200400200061000": true,
+   "supplement_paused:200400150831812": true,
    "medicine_in_schedule:201905731": true
   },
   "pass": true,
@@ -5905,6 +6506,53 @@
  {
   "run": 2,
   "track": "demo",
+  "event": "M2",
+  "type": "supplement_added",
+  "expect": {
+   "action": "skip",
+   "duplicate_of": "M1",
+   "approval_requested": false,
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "notify",
+    "create_refill_reminder",
+    "add_supplement"
+   ],
+   "state_checks": [
+    "no_new_notified"
+   ]
+  },
+  "gate": "skip",
+  "gate_reason": "이미 목록에 있는 영양제(칼슘마그네슘, 쉬는 중(씨프로바이정(시프로플록사신) 복용 중: 상담 전까지 함께 먹지 않기를 권함, 처방 끝(2026-12-21)까지 쉬기 [ODS_SCOOP2011])): 새로 추가하지 않음, 알릴 것 없음",
+  "gate_detail": {
+   "supplement_id": 5,
+   "report_no": "200400150831812",
+   "name": "뼈 건강엔 칼슘마그네슘",
+   "added_by": "M1"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "이미 목록에 있는 영양제(칼슘마그네슘, 쉬는 중(씨프로바이정(시프로플록사신) 복용 중: 상담 전까지 함께 먹지 않기를 권함, 처방 끝(2026-12-21)까지 쉬기 [ODS_SCOOP2011])): 새로 추가하지 않음, 알릴 것 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "no_new_notified": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "run": 2,
+  "track": "demo",
   "event": "L21",
   "type": "dose_taken",
   "expect": {
@@ -5991,7 +6639,7 @@
    ]
   },
   "gate": "agent",
-  "gate_reason": "처방 종료(씨프로바이): 쉬는 영양제 Calcium 600mg, 대원헬스 철분35 / 이 처방 때 바꾼 시간표 → 재개·복원 제안을 에이전트가 작성",
+  "gate_reason": "처방 종료(씨프로바이): 쉬는 영양제 Calcium 600mg, 대원헬스 철분35, 뼈 건강엔 칼슘마그네슘 / 이 처방 때 바꾼 시간표 → 재개·복원 제안을 에이전트가 작성",
   "gate_detail": {
    "prescription_id": 5,
    "item_seq": "201905731",
@@ -6003,20 +6651,27 @@
      "id": 3,
      "name": "Calcium 600mg",
      "slot": "칼슘+비타민 D",
-     "reason": "씨프로바이(시프로플록사신)와 칼슘은 시간 조정으로 해결되지 않아 처방 끝(2026-12-21)까지 함께 먹지 않기를 권함 [ODS_SCOOP2011]"
+     "reason": "씨프로바이정(시프로플록사신) 복용 중: 상담 전까지 함께 먹지 않기를 권함, 처방 끝(2026-12-21)까지 쉬기 [ODS_SCOOP2011]"
     },
     {
      "id": 4,
      "name": "대원헬스 철분35",
      "slot": "철분",
-     "reason": "철분은 시프로플록사신 6시간 전 또는 2시간 뒤여야 하나 어느 식사 시간대로도 맞지 않아 처방 끝(2026-12-21)까지 쉬기 제안 [MEDLINEPLUS_CIPRO]"
+     "reason": "씨프로바이정 복용 중: 철분은 시프로플록사신 6시간 전 또는 2시간 뒤에만 가능해 처방 끝(2026-12-21)까지 쉬기 [MEDLINEPLUS_CIPRO]"
+    },
+    {
+     "id": 5,
+     "name": "뼈 건강엔 칼슘마그네슘",
+     "slot": "칼슘마그네슘",
+     "reason": "씨프로바이정(시프로플록사신) 복용 중: 상담 전까지 함께 먹지 않기를 권함, 처방 끝(2026-12-21)까지 쉬기 [ODS_SCOOP2011]"
     }
    ],
    "schedule_changed": true,
-   "schedule_before": 6
+   "schedule_before": 8
   },
   "tools": [
    "review_event",
+   "resume_supplement",
    "resume_supplement",
    "resume_supplement",
    "update_schedule",
@@ -6025,15 +6680,16 @@
   "attempted": [
    "resume_supplement",
    "resume_supplement",
+   "resume_supplement",
    "update_schedule"
   ],
   "tokens": {
-   "input": 27725,
-   "output": 981
+   "input": 34290,
+   "output": 1195
   },
   "conclusion": {
    "action": "propose",
-   "reason": "씨프로바이 처방이 2026-12-21에 끝나 이 처방 때문에 쉬던 Calcium 600mg(id 3)과 대원헬스 철분35(id 4)의 쉬기를 해제하고, 처방 전 시간표로 되돌렸다(종합비타민 07:00, Calcium 19:00, 철분 12:30). warning_only 수준이라 별도 알림은 보내지 않았다."
+   "reason": "씨프로바이정 처방이 끝나(2026-12-21) 이 처방 때문에 쉬던 Calcium 600mg(3), 대원헬스 철분35(4), 뼈 건강엔 칼슘마그네슘(5)을 재개하고, 처방 전 시간표로 되돌렸다(종합비타민 07:00, 철분 12:30, 칼슘 두 가지 19:00). 홍삼(6)은 와파린 때문에 쉬는 상태가 그대로 유지되어 건드리지 않았다. warning_only라 별도 알림은 보내지 않았다."
   },
   "policy_rejects": [],
   "actual": "propose",
@@ -6054,7 +6710,9 @@
    },
    "state_checks": [
     "supplement_active:20172880193513",
-    "no_supplement_paused",
+    "supplement_active:200400200061000",
+    "supplement_active:200400150831812",
+    "supplement_paused:2015000215265",
     "levo_spacing_ok"
    ]
   },
@@ -6073,7 +6731,9 @@
   "policy_rejects": [],
   "state_checks": {
    "supplement_active:20172880193513": true,
-   "no_supplement_paused": true,
+   "supplement_active:200400200061000": true,
+   "supplement_active:200400150831812": true,
+   "supplement_paused:2015000215265": true,
    "levo_spacing_ok": true
   },
   "pass": true,
@@ -6510,12 +7170,12 @@
    "create_refill_reminder"
   ],
   "tokens": {
-   "input": 25554,
-   "output": 687
+   "input": 30821,
+   "output": 678
   },
   "conclusion": {
    "action": "notify",
-   "reason": "씬지로이드 남은 5일분(12/31까지 복용 가능, 1/1부터 없음)이라 12/30까지 재처방 준비 안내를 등록했다. 재처방 등록은 이전에 없었다."
+   "reason": "씬지로이드정 남은 5개(5일분), 2026-12-31까지 복용 가능하고 2027-01-01부터 없음. 재처방 등록이 없어 2026-12-30까지 방문하도록 재처방 준비 알림을 등록함."
   },
   "policy_rejects": [],
   "actual": "notify",
@@ -6811,13 +7471,11 @@
    ]
   },
   "gate": "skip",
-  "gate_reason": "같은 약 재처방(씬지로이드, H03AA01): 같은 영양제 구성으로 이미 점검·처리함(checked:propose, notify:approved, schedule:approved; 첫 처리 이벤트 L1). 시간표 유지, 새 알림 없음.",
+  "gate_reason": "같은 약 재처방(씬지로이드, H03AA01): 같은 영양제 구성으로 이미 점검·처리함(checked:supplement_added; 첫 처리 이벤트 M1). 시간표 유지, 새 알림 없음.",
   "gate_detail": {
    "atc": "H03AA01",
    "handled": [
-    "checked:propose",
-    "notify:approved",
-    "schedule:approved"
+    "checked:supplement_added"
    ],
    "refill_end": "2027-01-27"
   },
@@ -6829,7 +7487,7 @@
   },
   "conclusion": {
    "action": "skip",
-   "reason": "같은 약 재처방(씬지로이드, H03AA01): 같은 영양제 구성으로 이미 점검·처리함(checked:propose, notify:approved, schedule:approved; 첫 처리 이벤트 L1). 시간표 유지, 새 알림 없음."
+   "reason": "같은 약 재처방(씬지로이드, H03AA01): 같은 영양제 구성으로 이미 점검·처리함(checked:supplement_added; 첫 처리 이벤트 M1). 시간표 유지, 새 알림 없음."
   },
   "policy_rejects": [],
   "actual": "skip",
