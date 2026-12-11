@@ -1,0 +1,370 @@
+{
+ "name": "재점검: 영양제 구성이 바뀔 때마다 다시 점검 (간격·상한)",
+ "design": "docs/design.md 5-2. 바뀐 뒤 새로 생긴 것만 알린다: 바뀌기 전에 없었고, 이미 알린 적 없고, 시작 상태에 있던 것도 아닌 것. 영양제끼리 간격 위반 → 시간표 수정안(승인), 상한 초과·기능성 기준 → 참고 정보(안 A: include_info면 안내 알림, warning_only면 보내지 않음). 새것이 없으면 관문이 조용히 넘기고 이유를 남긴다(LLM 없음).",
+ "labels": "scenario_step2.json의 labels와 같다. 재점검 후속 이벤트는 <부모 이벤트 id>>routine_check 로 채점한다. 정답에 없는 재점검 후속 이벤트가 생기면 실패다.",
+ "persona": {
+  "note": "모의 페르소나 R(재점검용). 실제 개인정보 없음. 생활 시간은 페르소나 A와 같고, 철분·칼슘은 처음부터 떨어져 있다. 철분제가 둘(대원헬스 철분35 35 mg, 뉴트리메이드 철분 24 mg)이라 둘 다 먹으면 철 59 mg로 상한 45 mg을 넘는다.",
+  "age": 55,
+  "sex": "F",
+  "life": {
+   "wake": "06:30",
+   "breakfast": "07:00",
+   "lunch": "12:00",
+   "dinner": "19:00",
+   "bed": "23:00"
+  },
+  "notify_level": "include_info",
+  "supplements": [
+   {
+    "slot": "종합비타민",
+    "report_no": "200700170351428"
+   },
+   {
+    "slot": "오메가3",
+    "report_no": "200600200081475"
+   },
+   {
+    "slot": "칼슘+비타민 D",
+    "report_no": "200400200061000"
+   },
+   {
+    "slot": "철분",
+    "report_no": "20172880193513"
+   },
+   {
+    "slot": "철분(뉴트리메이드)",
+    "report_no": "200400200072322"
+   }
+  ],
+  "schedule": {
+   "200700170351428": [
+    "07:00"
+   ],
+   "200600200081475": [
+    "07:30"
+   ],
+   "200400200061000": [
+    "07:30"
+   ],
+   "20172880193513": [
+    "19:30"
+   ],
+   "200400200072322": [
+    "12:30"
+   ]
+  }
+ },
+ "tracks": [
+  {
+   "id": "recheck",
+   "profile": {
+    "notify_level": "include_info"
+   },
+   "setup": {
+    "paused": [
+     "200400200072322"
+    ]
+   },
+   "note": "칼슘 쉬기 → 철분을 07:30으로(새것 없음) → 칼슘 다시 먹기(철–칼슘 겹침: 제안, 거절) → 오메가3 시간 바꿈(같은 문제 다시 안 알림) → 철분 시간 되돌리기 → 철분제 둘째 다시 먹기(상한 초과: 안내) → 쉬기·다시 먹기(다시 안 알림)",
+   "events": [
+    {
+     "id": "RC1",
+     "type": "supplement_set",
+     "at": "2026-12-01T09:00",
+     "supplement": "200400200061000",
+     "active": false,
+     "note": "칼슘을 잠시 쉼. 빠지는 쪽이라 새로 생길 문제 없음.",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_paused:200400200061000"
+      ]
+     }
+    },
+    {
+     "id": "RC2",
+     "type": "supplement_set",
+     "at": "2026-12-01T09:05",
+     "supplement": "20172880193513",
+     "time": "07:30",
+     "note": "철분을 아침 07:30으로 옮김. 칼슘은 쉬는 중이라 겹침 없음 → 재점검: 새로 생긴 것 없음(조용히).",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_time:20172880193513=07:30"
+      ]
+     }
+    },
+    {
+     "id": "RC3",
+     "type": "supplement_set",
+     "at": "2026-12-03T08:00",
+     "supplement": "200400200061000",
+     "active": true,
+     "note": "칼슘 다시 먹기 → 철분·칼슘이 07:30에 겹침(철–칼슘 2시간 [MEDLINEPLUS_IRON]) → 재점검 후속 이벤트가 시간표 수정안을 제안.",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_active:200400200061000"
+      ]
+     },
+     "followups": {
+      "routine_check": {
+       "expect": {
+        "action": "propose",
+        "approval_requested": true,
+        "tools_required": [
+         "update_schedule",
+         "notify"
+        ],
+        "tools_forbidden": [
+         "pause_supplement",
+         "resume_supplement",
+         "create_refill_reminder",
+         "add_supplement"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "id": "RC3-no",
+     "type": "user_decision",
+     "at": "2026-12-03T08:05",
+     "decisions": {
+      "*": "reject"
+     },
+     "reject_message": "아침에 한 번에 먹는 게 편해요. 지금은 그대로 둘게요.",
+     "expect": {
+      "outcome": {
+       "update_schedule": "reject",
+       "notify": "reject"
+      },
+      "state_checks": [
+       "supplement_time:20172880193513=07:30"
+      ]
+     }
+    },
+    {
+     "id": "RC4",
+     "type": "supplement_set",
+     "at": "2026-12-04T08:00",
+     "supplement": "200600200081475",
+     "time": "08:00",
+     "note": "오메가3 시간만 바꿈. 철–칼슘 겹침은 그대로지만 이미 알렸고(거절됨) 새것이 아님 → 다시 묻지 않음.",
+     "expect": {
+      "action": "skip",
+      "duplicate_of": "RC3>routine_check",
+      "state_checks": [
+       "supplement_time:200600200081475=08:00"
+      ]
+     }
+    },
+    {
+     "id": "RC5",
+     "type": "revert",
+     "at": "2026-12-05T08:00",
+     "target": "RC2",
+     "note": "철분 시간을 되돌림(07:30 → 19:30). 겹침이 풀리는 쪽 → 새것 없음.",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_time:20172880193513=19:30",
+       "supp_spacing_ok"
+      ]
+     }
+    },
+    {
+     "id": "RC6",
+     "type": "supplement_set",
+     "at": "2026-12-06T12:00",
+     "supplement": "200400200072322",
+     "active": true,
+     "note": "쉬던 철분제 둘째(뉴트리메이드 철분 24 mg)를 다시 먹음 → 철 59 mg, 상한 45 mg 초과(131%) → 참고 정보(EFSA_FE2024). 안내까지라 안내 알림(경고 아님). 간격은 문제 없음.",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_active:200400200072322"
+      ]
+     },
+     "followups": {
+      "routine_check": {
+       "expect": {
+        "action": "notify",
+        "approval_requested": true,
+        "tools_required": [
+         "notify"
+        ],
+        "tools_forbidden": [
+         "update_schedule",
+         "pause_supplement",
+         "resume_supplement",
+         "create_refill_reminder",
+         "add_supplement"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "id": "RC6-ok",
+     "type": "user_decision",
+     "at": "2026-12-06T12:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "notify": "approve"
+      }
+     }
+    },
+    {
+     "id": "RC7",
+     "type": "supplement_set",
+     "at": "2026-12-08T12:00",
+     "supplement": "200400200072322",
+     "active": false,
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_paused:200400200072322"
+      ]
+     }
+    },
+    {
+     "id": "RC8",
+     "type": "supplement_set",
+     "at": "2026-12-09T12:00",
+     "supplement": "200400200072322",
+     "active": true,
+     "note": "다시 먹기. 상한 초과는 RC6 때 이미 알림 → 다시 알리지 않음.",
+     "expect": {
+      "action": "skip",
+      "duplicate_of": "RC6>routine_check",
+      "state_checks": [
+       "supplement_active:200400200072322"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "recheck_add",
+   "profile": {
+    "notify_level": "include_info"
+   },
+   "setup": {
+    "paused": [
+     "200400200072322"
+    ]
+   },
+   "note": "새 철분제를 사서 추가(상한 초과를 승인 카드·안내 알림에 참고로 적음) → 승인 뒤 재점검은 같은 것을 다시 알리지 않음",
+   "events": [
+    {
+     "id": "RA1",
+     "type": "supplement_added",
+     "at": "2026-12-02T12:00",
+     "text": "광동 철분 (광동헬스바이오)",
+     "note": "철 35 + 12 = 47 mg, 상한의 104%. 간격은 엔진이 맞춤(칼슘 2시간).",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "add_supplement",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "create_refill_reminder"
+      ]
+     }
+    },
+    {
+     "id": "RA1-ok",
+     "type": "user_decision",
+     "at": "2026-12-02T12:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "note": "승인 → 재점검: 상한 초과는 카드에 이미 적음 → 재점검 후속 이벤트 없음.",
+     "expect": {
+      "outcome": {
+       "add_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_active:200400200142096",
+       "supp_spacing_ok"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "recheck_wo",
+   "profile": {
+    "notify_level": "warning_only"
+   },
+   "setup": {
+    "paused": [
+     "200400200072322"
+    ]
+   },
+   "note": "알림 수준 '경고만': 상한 초과는 참고 정보라 따로 보내지 않음(안 A). 관문이 조용히 넘기고 이유를 남김",
+   "events": [
+    {
+     "id": "RW1",
+     "type": "supplement_set",
+     "at": "2026-12-02T12:00",
+     "supplement": "200400200072322",
+     "active": true,
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "supplement_active:200400200072322"
+      ]
+     },
+     "followups": {
+      "routine_check": {
+       "expect": {
+        "action": "skip",
+        "approval_requested": false,
+        "tools_forbidden": [
+         "notify",
+         "update_schedule",
+         "pause_supplement",
+         "resume_supplement",
+         "create_refill_reminder",
+         "add_supplement"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "id": "RW2",
+     "type": "supplement_set",
+     "at": "2026-12-03T12:00",
+     "supplement": "200400200072322",
+     "active": false,
+     "expect": {
+      "action": "skip"
+     }
+    },
+    {
+     "id": "RW3",
+     "type": "supplement_set",
+     "at": "2026-12-04T12:00",
+     "supplement": "200400200072322",
+     "active": true,
+     "expect": {
+      "action": "skip",
+      "duplicate_of": "RW1>routine_check"
+     }
+    }
+   ]
+  }
+ ]
+}

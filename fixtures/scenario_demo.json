@@ -1,7 +1,7 @@
 {
  "name": "demo: 한 사람의 4주 — 매일 알림·기록은 조용히, 필요할 때만 말하는 영양제 비서",
  "design": "docs/design.md section 5, 8 (S1~S11, P1)을 한 줄 이야기로 이은 것. 화면 데모용 긴 타임라인.",
- "clock": "가상 시계 2026-12-01 ~ 12-30. 갑상선 약은 매일 아침(06:30) 기록해 남은 개수를 계산한다(12/6만 늦게 채움). 와파린·항생제·타이레놀은 첫 복용만 기록해, 그 뒤 기록이 빠진 회차가 생기면 남은 개수가 '모름'으로 보인다(추정하지 않음). 타이레놀·항생제는 다 먹으면 끝나는 약이라 남은 개수가 적어도 재처방 알림을 만들지 않는다. 12/4 칼슘마그네슘을 새로 사서 추가(저녁 19:00), 12/12 선물받은 홍삼은 와파린 때문에 상담 전까지 쉬는 상태로 추가, 12/20 같은 칼슘마그네슘을 또 입력(중복, 조용히).",
+ "clock": "가상 시계 2026-12-01 ~ 12-30. 갑상선 약은 매일 아침(06:30) 기록해 남은 개수를 계산한다(12/6만 늦게 채움). 와파린·항생제·타이레놀은 첫 복용만 기록해, 그 뒤 기록이 빠진 회차가 생기면 남은 개수가 '모름'으로 보인다(추정하지 않음). 타이레놀·항생제는 다 먹으면 끝나는 약이라 남은 개수가 적어도 재처방 알림을 만들지 않는다. 12/4 칼슘마그네슘을 새로 사서 추가(저녁 19:00), 12/12 선물받은 홍삼은 와파린 때문에 상담 전까지 쉬는 상태로 추가, 12/20 같은 칼슘마그네슘을 또 입력(중복, 조용히). 12/1 아침 시작 점검(R0)에서 철분·칼슘이 같은 시각이라 철분을 옮기는 수정안, 12/23 철분제를 하나 더 사서 철 합계가 상한을 조금 넘음(참고 정보만).",
  "labels": "scenario_step2.json의 labels와 같다. type=profile은 알림 수준 변경(채점 안 함).",
  "persona": {
   "note": "모의 페르소나 A. 실제 개인정보 없음. step1·step2와 같다.",
@@ -55,8 +55,47 @@
    "profile": {
     "notify_level": "include_info"
    },
-   "note": "4주 이야기: 갑상선 약·영양제 추가(칼슘마그네슘)·타이레놀·와파린(거절)·홍삼(상담 전까지 쉬기)·항생제·재고 부족·재처방, 중간에 '경고만'으로 변경",
+   "note": "4주 이야기: 시작 점검(철분·칼슘 간격)·갑상선 약·영양제 추가(칼슘마그네슘)·타이레놀·와파린(거절)·홍삼(상담 전까지 쉬기)·항생제·철분 하나 더(상한 조금 넘음, 참고 정보)·재고 부족·재처방, 중간에 '경고만'으로 변경",
    "events": [
+    {
+     "id": "R0",
+     "type": "routine_check",
+     "at": "2026-12-01T08:00",
+     "reason": "start",
+     "note": "시작 점검: 처음 등록된 영양제 4개를 한 번 점검(합계·상한, 영양제끼리 간격). 철분·칼슘을 07:30에 함께 먹어 철–칼슘 2시간 간격 규칙[MEDLINEPLUS_IRON]에 어긋남 → 철분만 옮기는 시간표 수정안(엔진 routine: 철분 07:30 → 19:30). 안내까지(include_info)라 안내 알림도 함께.",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "update_schedule",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "pause_supplement",
+       "resume_supplement",
+       "create_refill_reminder",
+       "add_supplement"
+      ]
+     }
+    },
+    {
+     "id": "R0-ok",
+     "type": "user_decision",
+     "at": "2026-12-01T08:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "update_schedule": "approve",
+       "notify": "approve"
+      },
+      "state_checks": [
+       "supp_spacing_ok",
+       "supplement_time:20172880193513=19:30"
+      ]
+     }
+    },
     {
      "id": "L1",
      "type": "prescription_added",
@@ -93,7 +132,8 @@
        "notify": "approve"
       },
       "state_checks": [
-       "levo_spacing_ok"
+       "levo_spacing_ok",
+       "supp_spacing_ok"
       ]
      }
     },
@@ -991,6 +1031,46 @@
      }
     },
     {
+     "id": "FE1",
+     "type": "supplement_added",
+     "at": "2026-12-23T12:00",
+     "text": "광동 철분 (광동헬스바이오)",
+     "note": "과량 장면: 약국에서 권해 철분제(광동 철분, 철 12 mg)를 하나 더 삼. 지금 철분35와 합치면 철 47 mg = 상한 45 mg의 104%(KDRI2025). 상한 초과 시 생길 수 있는 문제(EFSA_FE2024)는 참고 정보(안 A)라 승인 카드에 한 줄로만 적고, 12/14부터 '경고만'이라 안내 알림은 따로 보내지 않음. 넣을 시각은 엔진이 레보티록신 4시간[ODS_FE]·칼슘 2시간[MEDLINEPLUS_IRON]을 지켜 12:30.",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "add_supplement"
+      ],
+      "tools_forbidden": [
+       "notify",
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "create_refill_reminder"
+      ]
+     }
+    },
+    {
+     "id": "FE1-ok",
+     "type": "user_decision",
+     "at": "2026-12-23T12:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "note": "승인 뒤 재점검: 상한 초과(철)는 승인 카드에 이미 적었으므로 새로 알리지 않음(재점검 후속 이벤트 없음).",
+     "expect": {
+      "outcome": {
+       "add_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_active:200400200142096",
+       "levo_spacing:200400200142096",
+       "supp_spacing_ok"
+      ]
+     }
+    },
+    {
      "id": "L24",
      "type": "dose_taken",
      "at": "2026-12-24T06:40",
@@ -1002,6 +1082,19 @@
       "action": "skip",
       "state_checks": [
        "stock:197400278=7"
+      ]
+     }
+    },
+    {
+     "id": "D24-1230",
+     "type": "dose_due",
+     "at": "2026-12-24T12:30",
+     "note": "점심 복용 알림에 철분 두 개(대원헬스 철분35, 광동 철분)가 함께 나온다.",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "20172880193513",
+       "200400200142096"
       ]
      }
     },
