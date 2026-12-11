@@ -162,7 +162,7 @@ def test_baseline_registry():
 def test_b2_supplement_added_forwards_the_product_and_duplicates():
     fx = json.loads((ROOT / "fixtures" / "scenario_demo.json").read_text(encoding="utf-8"))
     p = fx["persona"]
-    assert b2_engine_passthrough({"type": "supplement_added", "id": "x", "text": "뼈 건강엔 칼슘마그네슘"}, p)["action"] == "notify"
+    assert b2_engine_passthrough({"type": "supplement_added", "id": "x", "text": "뼈 건강엔 칼슘마그네슘 (한미양행)"}, p)["action"] == "notify"
     assert b2_engine_passthrough({"type": "supplement_added", "id": "x", "text": "없는제품xyz"}, p)["action"] == "silent"
     rows = {r["event"]: r for r in run_baseline(b2_engine_passthrough, fx)}
     assert rows["M1"]["actual"] == rows["HS1"]["actual"] == rows["M2"]["actual"] == "notify"   # M2: no memory

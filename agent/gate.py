@@ -75,6 +75,9 @@ def decide(event: dict, store: StateStore) -> GateResult:
             return UNDO[kind](event, store)
     if kind == "supplement_added":
         return _supplement_added(event, store)
+    if kind == "wrong_item":
+        with store.acting(event["id"], "user"):
+            return _wrong_item(event, store)
     if kind == "stock_low":
         return GateResult("agent", "재고 부족: 재처방이 이미 등록됐는지 확인하고 준비 안내를 쓸지 에이전트가 판단", event.get("stock", {}))
     return GateResult("agent", f"{kind}: 규칙으로 정할 수 없어 에이전트가 판단")
@@ -537,6 +540,35 @@ def _prescription_cancel(event: dict, store: StateStore) -> GateResult:
            + ("; " + "; ".join(notes) if notes else ""))
     return _undo(why, changes, target=rx["event_id"], conflicts=conflicts,
                  extra={"item_seq": rx["item_seq"], "prescription_id": rx["id"]})
+
+
+def _wrong_item(event: dict, store: StateStore) -> GateResult:
+    """'다른 제품이에요': the record an earlier prescription / supplement event settled on is not what the person has.
+    Take back what that event changed (a prescription is cancelled like prescription_cancel, a supplement add is
+    reverted), then the agent runs the original input again and has the person pick from the other candidates."""
+    orig, target = event.get("original") or {}, event.get("target") or ""
+    item = orig.get("item") or {}
+    if not item.get("id"):
+        return GateResult("skip", f"다른 제품이에요: 이벤트 {target or '?'}에서 확인한 제품이 없어 바꾼 것 없음")
+    changes, conflicts, notes = [], [], []
+    if orig.get("type") == "prescription_added":
+        rx = next((r for r in reversed(store.prescriptions()) if r["event_id"] == target), None)
+        if rx:
+            res = _prescription_cancel({"id": event["id"], "target": target}, store)
+            changes, conflicts = res.detail["undo"]["changes"], res.detail["undo"].get("conflicts", [])
+    else:
+        changes, conflicts, _, sent = _revert_core(target, store)
+        if sent:
+            notes.append(f"이미 보낸 알림 {len(sent)}건은 되돌릴 수 없음")
+    if conflicts:
+        notes.append(_conflict_text(conflicts))
+    done = "; ".join(f"{c['what']} {c['before']} → {c['after']}" for c in changes)
+    return GateResult("agent", f"다른 제품이에요: 앞에서 확인한 '{item.get('name')}'이(가) 아님"
+                      + (f" → 되돌림({done})" if done else " (그 이벤트로 바뀐 것은 없었음)")
+                      + ("; " + "; ".join(notes) if notes else "") + ". 원래 입력으로 후보를 다시 보여 주고 고르게 함",
+                      {"undo": {"changed": bool(changes), "changes": changes, "conflicts": conflicts, "target": target},
+                       "original_type": orig.get("type"), "exclude": item.get("exclude") or [item["id"]],
+                       "wrong": {"id": item["id"], "name": item.get("name")}})
 
 
 UNDO = {"dose_untaken": _dose_untaken, "stock_set": _stock_set, "revert": _revert, "supplement_set": _supplement_set,

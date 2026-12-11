@@ -253,7 +253,7 @@ def test_live_add_supplement_card_evidence_and_revert(app):
     assert any(p["name"] == "뼈 건강엔 칼슘마그네슘" and p["role"] == "addable" for p in meta["products"])
     with pytest.raises(ApiError):
         app.post("/api/live/add_supplement", {"text": "  "})
-    v = app.post("/api/live/add_supplement", {"text": "뼈 건강엔 칼슘마그네슘", "at": "2026-12-04T20:10"})
+    v = app.post("/api/live/add_supplement", {"text": "뼈 건강엔 칼슘마그네슘 (한미양행)", "at": "2026-12-04T20:10"})
     st = v["steps"][-1]
     assert st["type"] == "supplement_added" and st["mark"] == "제안 · 승인 대기"
     assert st["product"]["name"] == "뼈 건강엔 칼슘마그네슘" and any("칼슘 합계 900 mg" in x for x in st["product"]["overlap"])

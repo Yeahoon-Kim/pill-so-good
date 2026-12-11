@@ -7,6 +7,7 @@ Writes runs/<timestamp>/trace.jsonl (one line per step), state_<track>.db, summa
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import sys
 from datetime import datetime
@@ -19,14 +20,18 @@ from langsmith import traceable
 from . import gate
 from .graph import MissingKeyError, build_agent, load_model, model_label
 from .state import StateStore, Trace, minutes
-from .tools import Context, open_kb
+from .tools import CONFIRM_TOOL, Context, open_kb
 
 ROOT = Path(__file__).resolve().parents[1]
 PRICE = {"input": 0.10 / 1e6, "output": 0.50 / 1e6}     # Haiku 5.5, USD per token
 SCHEDULE_KIND = {"update_schedule": "schedule", "pause_supplement": "pause", "resume_supplement": "resume",
                  "notify": "notify", "create_refill_reminder": "refill", "add_supplement": "supplement"}
 EVENT_LABEL = {"prescription_added": "새 처방", "stock_low": "재고 부족", "prescription_ended": "처방 종료",
-               "supplement_added": "새 영양제"}
+               "supplement_added": "새 영양제", "wrong_item": "다른 제품이에요"}
+CONFIRM_KINDS = ("prescription_added", "supplement_added", "wrong_item")
+NONE_CHOICE = "none"         # the person's "목록에 없음"
+NONE_MESSAGE = ("사용자가 '목록에 없음'을 골랐습니다. 이 제품을 판단하지 말고 쓰기 도구 없이 "
+                "conclude(action=\"silent\", reason=\"목록에서 확인하지 못한 제품이라 판단하지 않음\")로 끝내세요.")
 # Write tools each agent-routed event type may use at all. Anything else is refused before it runs (policy) and
 # still counts against the agent.
 ALLOWED_WRITES = {"stock_low": {"create_refill_reminder", "notify"},
@@ -125,6 +130,7 @@ class Session:
         self.pending: dict | None = None
         self.rows: list[dict] = []
         self.callbacks: list = []        # LangChain callback handlers for agent calls (web screen: live progress)
+        self.seen: dict[str, dict] = {}  # event id -> what it was and which DB record it settled on ('다른 제품이에요')
         self._setup(persona, track.get("profile", {}))
         self._seed(track.get("setup", {}))
 
@@ -166,6 +172,10 @@ class Session:
             self.trace.log("profile", track=self.track_id, notify_level=event["notify_level"],
                            at=(event.get("at") or "")[:16], event_id=event["id"], note=event.get("note", ""))
             return
+        if event["type"] == "wrong_item":
+            orig = self.seen.get(event.get("target") or "")
+            if orig:
+                event["original"] = copy.deepcopy(orig)
         before = self._before(event)
         self.trace.log("event", track=self.track_id, event=event)
         with self.store.acting(event["id"], "gate"):       # every state change is logged under its event (undo)
@@ -175,6 +185,7 @@ class Session:
         self.trace.log("gate", track=self.track_id, event_id=event["id"], route=verdict.route, reason=verdict.reason,
                        detail=verdict.detail, action=verdict.action if verdict.route == "skip" else None)
         row = {"track": self.track_id, "event": event["id"], "type": event["type"], "expect": event.get("expect", {}),
+               "kind": (event.get("original") or {}).get("type") if event["type"] == "wrong_item" else event["type"],
                "before": before, "gate": verdict.route, "gate_reason": verdict.reason, "gate_detail": verdict.detail,
                "tools": [], "attempted": [], "tokens": {"input": 0, "output": 0}, "conclusion": None,
                "policy_rejects": []}
@@ -199,11 +210,16 @@ class Session:
     def _message(self, event: dict, verdict) -> str:
         head = f"[이벤트 {event['id']}] 종류: {EVENT_LABEL.get(event['type'], event['type'])}({event['type']}), " \
                f"시각: {event.get('at', '')}\n"
-        if event["type"] == "prescription_added":
-            return head + f"처방 문자:\n{event.get('text', '')}"
-        if event["type"] == "supplement_added":
-            return head + (f"새 영양제(상자에 적힌 이름): {event.get('text', '')}"
-                           + (f" / 신고번호 {event['report_no']}" if event.get("report_no") else ""))
+        if event["type"] == "wrong_item":
+            o = event.get("original") or {}
+            it = o.get("item") or {}
+            head += (f"사용자가 앞의 이벤트 {event.get('target')}에서 확인한 '{it.get('name', '')}'({it.get('id', '')})이(가) "
+                     "아니라고 했습니다('다른 제품이에요'). 관문이 그 이벤트에서 승인해 바뀐 것을 이미 되돌렸습니다. 원래 입력으로 "
+                     "같은 절차를 다시 하되, review 도구가 후보를 주면 confirm_item으로 사용자에게 고르게 하세요.\n"
+                     f"원래 종류: {EVENT_LABEL.get(o.get('type'), o.get('type'))}({o.get('type')})\n")
+            return head + self._input_text(o)
+        if event["type"] in ("prescription_added", "supplement_added"):
+            return head + self._input_text(event)
         d = verdict.detail
         if event["type"] == "stock_low":
             return head + (f"관문 계산: {d.get('name')} (item_seq {d.get('item_seq')}) 남은 {d.get('remaining'):g}개, "
@@ -215,6 +231,14 @@ class Session:
                            f"이 처방 때 시간표를 바꿈: {'예' if d.get('schedule_changed') else '아니오'}. "
                            "관문이 이미 시간표에서 이 약을 뺐다.")
         return head + json.dumps(event, ensure_ascii=False)
+
+    @staticmethod
+    def _input_text(event: dict) -> str:
+        photo = event.get("source") == "photo"
+        if event.get("type") == "prescription_added":
+            return (f"처방 문자{'(사진에서 읽어 사용자가 확인한 내용)' if photo else ''}:\n{event.get('text', '')}")
+        return (f"새 영양제(상자에 적힌 이름{', 사진에서 읽어 사용자가 확인함' if photo else ''}): {event.get('text', '')}"
+                + (f" / 신고번호 {event['report_no']}" if event.get("report_no") else ""))
 
     def _gate(self, event: dict):
         """The rule gate, also sent to LangSmith (when tracing is on) so silent / rule-handled events are visible next
@@ -234,7 +258,7 @@ class Session:
 
     def _run_agent(self, event: dict, row: dict, verdict) -> None:
         detail = verdict.detail if event["type"] != "stock_low" else {**verdict.detail, "item_seq": event.get("item_seq")}
-        self.ctx.start_event(event["id"], (event.get("at") or "")[:16], event["type"], detail)
+        self.ctx.start_event(event["id"], (event.get("at") or "")[:16], event["type"], detail, event)
         config = {"configurable": {"thread_id": f"{self.track_id}-{event['id']}"}, "recursion_limit": 60,
                   "tags": ["replay", self.track_id, event["id"]],
                   "metadata": {"track": self.track_id, "event_id": event["id"], "event_type": event["type"]}}
@@ -255,17 +279,28 @@ class Session:
             return
         request = interrupts[0].value
         actions = request["action_requests"]
+        it = self.ctx.item or {}
+        for a in actions:          # what the person chooses from: the tool's candidates, never the model's words
+            if a["name"] == CONFIRM_TOOL:
+                a["confirm"] = {k: it.get(k) for k in ("kind", "candidates", "why", "mismatch", "total")}
         row["attempted"] += [a["name"] for a in actions]
         policy = [self._policy(row, a) for a in actions]
         self.trace.log("interrupt", track=self.track_id, event_id=row["event"], actions=actions, policy=policy)
-        row["ctx"] = (self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked, self.ctx.supp)
+        row["ctx"] = (self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked, self.ctx.supp,
+                      self.ctx.item, self.ctx.event)
         self.pending = {"row": row, "actions": actions, "policy": policy}
         if all(policy):
             self._resolve(None)
 
     def _policy(self, row: dict, action: dict) -> str | None:
         """Deterministic guard on write tools (refusal reason, or None to let the user decide)."""
-        name, kind = action["name"], row["type"]
+        name, kind = action["name"], row.get("kind") or row["type"]
+        if name == CONFIRM_TOOL:
+            if row["type"] not in CONFIRM_KINDS:
+                return f"정책: {row['type']} 이벤트에서는 제품 확인을 묻지 않음"
+            if (self.ctx.item or {}).get("status") != "needs_confirmation":
+                return "정책: review 도구가 확인이 필요하다고 하지 않았음(이미 확인된 제품)"
+            return None
         if name == "add_supplement" and kind != "supplement_added":
             return f"정책: {kind} 이벤트에서 add_supplement는 할 수 없음"
         if kind == "supplement_added" and name == "add_supplement":
@@ -308,21 +343,28 @@ class Session:
             p, origin = self.pending, self.pending["row"]
             self.ctx.event_id = origin["event"]
             if origin.get("ctx"):
-                self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked, self.ctx.supp = origin["ctx"]
+                (self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked, self.ctx.supp,
+                 self.ctx.item, self.ctx.event) = origin["ctx"]
             decisions = []
+            confirming = False
             for action, policy in zip(p["actions"], p["policy"]):
+                picked = None
                 if policy:
                     choice, msg, by = "reject", policy, "policy"
                     origin["policy_rejects"].append(action["name"])
                 elif event is None:
                     choice, msg, by = "reject", "사용자 응답 없음: 보류", "system"
+                elif action["name"] == CONFIRM_TOOL:
+                    confirming = True
+                    choice, msg, by, picked = self._pick(action, event)
                 else:
                     mapping = event["decisions"]
                     choice = mapping.get(action["name"], mapping.get("*", "reject"))
                     msg, by = (event.get("reject_message") if choice == "reject" else None), "user"
                 decisions.append({"type": choice, **({"message": msg} if choice == "reject" and msg else {})})
-                self.store.record_decision(origin["event"], action["name"], action["args"], choice, msg, by)
-                if choice == "reject":
+                args = {**action["args"], **({"choice": picked} if picked else {})}
+                self.store.record_decision(origin["event"], action["name"], args, choice, msg, by)
+                if choice == "reject" and action["name"] in SCHEDULE_KIND:
                     for atc in self.ctx.checked:
                         self.store.mark(atc, SCHEDULE_KIND[action["name"]], "rejected", origin["event"],
                                         {"by": by, "message": msg})
@@ -330,11 +372,27 @@ class Session:
                     decision_row["outcome"][action["name"]] = choice
                 self.trace.log("decision", track=self.track_id, event_id=origin["event"],
                                decided_by_event=event["id"] if event else None, tool=action["name"],
-                               args=action["args"], decision=choice, message=msg, by=by)
+                               args=action["args"], decision=choice, message=msg, by=by,
+                               **({"choice": picked} if picked else {}))
             self.pending = None
             with self.store.acting(origin["event"], "write"):
                 result = self.agent.invoke(Command(resume={"decisions": decisions}), self._config(origin["config"]))
             self._after_invoke(origin, result)
+            if confirming:          # the next interrupt (the proposal for the confirmed item) waits for the person
+                return
+
+    def _pick(self, action: dict, event: dict) -> tuple:
+        """The person's answer to confirm_item: event['choice'] = a candidate's item_seq / report_no, or 'none'.
+        Approve with the pick (stored for the tool and the next review call), else reject = '목록에 없음'."""
+        choice = str(event.get("choice") or "").strip()
+        cands = (action.get("confirm") or {}).get("candidates") or []
+        ids = {c.get("item_seq") or c.get("report_no") for c in cands}
+        if choice and choice != NONE_CHOICE and choice in ids:
+            self.ctx.item["confirmed"] = choice      # same dict as the paused event's context
+            return "approve", None, "user", choice
+        if choice and choice != NONE_CHOICE:
+            return "reject", f"고른 {choice}는 후보에 없음: 보류", "system", None
+        return "reject", NONE_MESSAGE, "user", NONE_CHOICE
 
     def _log_messages(self, row: dict) -> None:
         msgs = self.agent.get_state(row["config"]).values.get("messages", [])
@@ -354,6 +412,29 @@ class Session:
                                content=str(m.content)[:12000])
         row["seen"] = len(msgs)
 
+    def _remember(self, row: dict) -> None:
+        """What a prescription / supplement event was and which record it settled on, for '다른 제품이에요'."""
+        ev = next((r["event"] for r in reversed(self.trace.records) if r["type"] == "event"
+                   and r["event"]["id"] == row["event"]), None)
+        if not ev or row["type"] not in CONFIRM_KINDS:
+            return
+        base = ev.get("original") if ev["type"] == "wrong_item" else ev
+        it = (self.ctx.item or {}) if row["gate"] == "agent" else {}
+        rec = it.get("record") if it.get("status") == "confirmed" else None
+        item = None
+        if rec:
+            rid = rec.get("item_seq") or rec.get("report_no")
+            before = ((base or {}).get("item") or {}).get("exclude", []) if ev["type"] == "wrong_item" else []
+            item = {"kind": it["kind"], "id": rid, "name": rec["name"], "how": it.get("how"),
+                    "exclude": sorted(set(before) | {rid})}
+        elif row["gate"] == "skip" and (row.get("gate_detail") or {}).get("report_no"):
+            d = row["gate_detail"]
+            item = {"kind": "supplement", "id": d["report_no"], "name": d.get("name"), "how": "list",
+                    "exclude": [d["report_no"]]}
+        self.seen[row["event"]] = {k: base.get(k) for k in ("type", "text", "report_no", "source", "photo_read", "image")
+                                   if base.get(k) is not None} | {"item": item, "event": base.get("id")}
+        row["item"] = item
+
     def _finish(self, row: dict, gate_action: str = "skip") -> None:
         if row["gate"] == "agent":
             row["conclusion"] = self.ctx.conclusion or {"action": None, "reason": "conclude 호출 없음"}
@@ -367,7 +448,8 @@ class Session:
         else:
             actual = "silent"
         row["actual"] = actual
-        self.trace.log("final", track=self.track_id, event_id=row["event"], action=actual,
+        self._remember(row)
+        self.trace.log("final", track=self.track_id, event_id=row["event"], action=actual, item=row.get("item"),
                        attempted=row["attempted"], conclusion=row["conclusion"], tokens=row["tokens"],
                        policy_rejects=row["policy_rejects"])
         if not self.pending or self.pending["row"] is not row:
@@ -389,8 +471,12 @@ def score(row: dict) -> tuple[bool, list[str]]:
     else:
         if row.get("actual") != exp.get("action"):
             why.append(f"행동 기대 {exp.get('action')}, 실제 {row.get('actual')}")
-        if "approval_requested" in exp and bool(row["attempted"]) != exp["approval_requested"]:
+        asked = [a for a in row["attempted"] if a != CONFIRM_TOOL]
+        if "approval_requested" in exp and bool(asked) != exp["approval_requested"]:
             why.append(f"승인 요청 기대 {exp['approval_requested']}")
+        # item confirmation: never asked unless the scenario says so (an exact match goes straight on)
+        if row["type"] in CONFIRM_KINDS and (CONFIRM_TOOL in row["attempted"]) != exp.get("confirm_requested", False):
+            why.append(f"제품 확인 요청 기대 {exp.get('confirm_requested', False)}")
         missing = set(exp.get("tools_required", [])) - set(row["attempted"])
         extra = set(exp.get("tools_forbidden", [])) & set(row["attempted"])
         if missing:

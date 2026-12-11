@@ -11,7 +11,7 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.memory import InMemorySaver
 
 from .prompts import SYSTEM_PROMPT
-from .tools import WRITE_TOOLS, Context, make_tools
+from .tools import INTERRUPT_TOOLS, Context, make_tools
 
 DEFAULT_MODEL = "anthropic:claude-haiku-5-5"
 # Built-in file tools and the general-purpose subagent are not needed here: all data comes from our read tools, and
@@ -56,7 +56,7 @@ def build_agent(ctx: Context, model: BaseChatModel, checkpointer=None):
         model=model,
         tools=make_tools(ctx),
         system_prompt=SYSTEM_PROMPT,
-        interrupt_on={name: {"allowed_decisions": ["approve", "reject"]} for name in WRITE_TOOLS},
+        interrupt_on={name: {"allowed_decisions": ["approve", "reject"]} for name in INTERRUPT_TOOLS},
         checkpointer=checkpointer or InMemorySaver(),
         name="supplement-assistant",
     )

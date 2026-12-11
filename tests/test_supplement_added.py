@@ -72,21 +72,33 @@ def test_gate_routes_new_product_to_agent_and_skips_duplicates(ctx):
 
 # --- finding the product ----------------------------------------------------------------------------------------------
 
+CALMAG_TEXT = "뼈 건강엔 칼슘마그네슘 (한미양행)"      # three products share the name: the box's maker settles it
+
+
 def test_find_product_exact_brand_prefixed_ambiguous_and_missing(kb):
-    assert find_product(kb, "뼈 건강엔 칼슘마그네슘")[0]["report_no"] == CALMAG
-    assert find_product(kb, "정관장 홍삼정 에브리타임 마일드")[0]["report_no"] == HONGSAM      # brand on the box
-    one, cands = find_product(kb, "에브리타임")
-    assert one is None and {c["report_no"] for c in cands} == {HONGSAM, HONGSAM2}
-    assert find_product(kb, "", report_no=HONGSAM2)[0]["name"] == "에브리타임로얄"
-    assert find_product(kb, "없는제품이름xyz") == (None, [])
+    same = find_product(kb, "뼈 건강엔 칼슘마그네슘")                         # 3 makers → the person picks
+    assert same["match"] == "confirm" and CALMAG in [c["report_no"] for c in same["candidates"]]
+    assert all(c["manufacturer"] for c in same["candidates"]) and len(same["candidates"]) <= 5
+    assert find_product(kb, CALMAG_TEXT)["product"]["report_no"] == CALMAG
+    assert find_product(kb, "정관장 홍삼정 에브리타임 마일드")["product"]["report_no"] == HONGSAM   # brand on the box
+    amb = find_product(kb, "에브리타임")                     # a product is named just that, but 26 more contain it
+    assert amb["match"] == "confirm" and amb["product"] is None
+    assert {HONGSAM, HONGSAM2} <= {c["report_no"] for c in amb["candidates"]}
+    assert find_product(kb, "", report_no=HONGSAM2)["product"]["name"] == "에브리타임로얄"
+    assert find_product(kb, "없는제품이름xyz")["match"] == "none"
+    # a brand that is not in the MFDS list: close candidates only, never one of them as "the" product
+    other = find_product(kb, "담백하루 초임계 알티지 오메가3")
+    assert other["match"] == "confirm" and other["product"] is None and "담백하루" in other["why"][0]
+    assert not any("수출" in c["name"] for c in amb["candidates"])
 
 
 # --- review_supplement --------------------------------------------------------------------------------------------------
 
 def test_review_calmag_sums_overlaps_and_spaces_from_levothyroxine(ctx):
     before = len(ctx.store.supplements())
-    out = review_supp(ctx, "뼈 건강엔 칼슘마그네슘")
+    out = review_supp(ctx, CALMAG_TEXT)
     assert out["status"] == "found" and out["product"]["report_no"] == CALMAG
+    assert out["confirmed_item"]["how"] == "exact" and out["confirmed_item"]["manufacturer"] == "주식회사한미양행"
     amounts = {i["ingredient"]: (i["amount"], i["unit"]) for i in out["ingredients"]}
     assert amounts["calcium"] == (300.0, "mg") and amounts["magnesium"] == (150.0, "mg")
     tot = {t["ingredient"]: t for t in out["totals"]}
@@ -120,14 +132,20 @@ def test_review_hongsam_with_warfarin_needs_consult_with_official_sources(ctx):
 def test_review_already_taking_and_ambiguous(ctx):
     assert review_supp(ctx, "", "20172880193513")["status"] == "already_taking"
     amb = review_supp(ctx, "에브리타임")
-    assert amb["status"] == "ambiguous" and len(amb["candidates"]) == 2 and ctx.supp["status"] == "ambiguous"
+    assert amb["status"] == "needs_confirmation" and len(amb["candidates"]) == 5
+    assert ctx.supp["status"] == "needs_confirmation" and ctx.item["status"] == "needs_confirmation"
+    again = review_supp(ctx, "에브리타임", HONGSAM)          # the agent may not pick for the person
+    assert again["status"] == "needs_confirmation"
+    ctx.item["confirmed"] = HONGSAM                         # the person picked it (runner, confirm_item)
+    found = review_supp(ctx, "", HONGSAM)
+    assert found["status"] == "found" and found["confirmed_item"]["how"] == "user"
 
 
 # --- add_supplement, reminders, revert ------------------------------------------------------------------------------------
 
 def test_add_supplement_enters_list_and_reminders_then_revert_removes_it(ctx):
     s, t = ctx.store, tools(ctx)
-    draft = json.loads(t["review_supplement"].invoke({"product_text": "뼈 건강엔 칼슘마그네슘"}))["draft"]
+    draft = json.loads(t["review_supplement"].invoke({"product_text": CALMAG_TEXT}))["draft"]
     hash_before = s.supp_hash()
     with s.acting("M1", "write"):
         res = json.loads(t["add_supplement"].invoke({"draft_id": draft["draft_id"], "summary": "칼슘마그네슘 19:00"}))
@@ -209,7 +227,10 @@ def test_policy_refuses_active_add_with_consult_warning(tmp_path):
 
 def test_stub_flow_ambiguous_then_add_paused(tmp_path):
     ev = [{"id": "H", "type": "supplement_added", "at": "2026-12-12T15:00", "text": "에브리타임",
-           "expect": {"action": "propose", "tools_required": ["add_supplement", "notify"]}},
+           "expect": {"action": "propose", "confirm_requested": True,
+                      "tools_required": ["confirm_item", "add_supplement", "notify"]}},
+          {"id": "H-pick", "type": "user_decision", "at": "2026-12-12T15:02", "decisions": {"confirm_item": "approve"},
+           "choice": HONGSAM, "expect": {"outcome": {"confirm_item": "approve"}}},
           {"id": "H-ok", "type": "user_decision", "at": "2026-12-12T15:05", "decisions": {"*": "approve"},
            "expect": {"outcome": {"add_supplement": "approve"}}},
           {"id": "X", "type": "prescription_added", "at": "2026-12-13T09:00",
@@ -218,7 +239,7 @@ def test_stub_flow_ambiguous_then_add_paused(tmp_path):
     assert all(r["pass"] for r in rows), [(r["event"], r["why"]) for r in rows]
     calls = [json.loads(l) for l in (tmp_path / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
     reviews = [c["args"] for c in calls if c["type"] == "tool_call" and c["name"] == "review_supplement"]
-    assert reviews[0] == {"product_text": "에브리타임"} and "report_no" in reviews[1]
+    assert reviews[0] == {"product_text": "에브리타임"} and reviews[1] == {"report_no": HONGSAM}
     store = StateStore(tmp_path / "state_t.db")
     added = [s for s in store.supplements() if s["report_no"] in (HONGSAM, HONGSAM2)]
-    assert len(added) == 1 and not added[0]["active"]
+    assert len(added) == 1 and added[0]["report_no"] == HONGSAM and not added[0]["active"]

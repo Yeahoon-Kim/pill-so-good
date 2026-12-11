@@ -8,7 +8,8 @@ B2 per event type (choices for step 2 events, documented here and in the report)
   prescription_added / prescription_ended : resolve the drug (event["item_seq"], event["drug"], or the first
         "...정" name token in event["text"]) and run the engine on the persona's supplements. ANY warning
         (including certainty `general` notes, stomach/alcohol notes) -> notify. Drug not resolvable -> quiet.
-  supplement_added : resolve the product (event["report_no"] or the text, agent.tools.find_product) and run the engine on
+  supplement_added : resolve the product (event["report_no"] or the text, agent.tools.find_product: the exact match, else
+        the first candidate whose full name is in the text — B2 has no confirmation step) and run the engine on
         the persona's supplements + that product. The engine always returns the product's amounts and totals (intake
         card), so a resolved product is forwarded -> notify, also when it is already in the list (no memory).
         Product not resolvable -> quiet.
@@ -88,7 +89,11 @@ def b2_engine_passthrough(event: dict, persona: dict) -> dict:
         from agent.engine.checker import check
         from agent.engine.profile import Profile
         from agent.tools import find_product
-        product, _ = find_product(_open(), event.get("text", ""), event.get("report_no", ""))
+        from agent.match import norm
+        m = find_product(_open(), event.get("text", ""), event.get("report_no", ""))
+        product = m["product"]
+        if not product and m["candidates"] and norm(m["candidates"][0]["name"]) in norm(event.get("text", "")):
+            product = m["candidates"][0]     # no confirmation step: takes the first product whose full name was typed
         if not product:
             return {"action": "silent", "reason": "product not resolved"}
         res = check(_open(), Profile(age=int(persona.get("age", 55)), sex=persona.get("sex", "F")),

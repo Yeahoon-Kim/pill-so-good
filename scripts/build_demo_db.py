@@ -59,6 +59,11 @@ EASY_DRUG_SQL = ("insert into main.easy_drug (item_seq, name, alcohol_note) sele
                  "from src.easy_drug where coalesce(alcohol_note, '') != '' order by rowid")
 PRODUCT_TABLES = ["products", "product_ingredients", "product_forms", "product_unread", "product_allergens",
                   "product_attributes"]
+# The whole supplement catalog (all registered products, 2026-12-11) so a product the person types or photographs can
+# be found and checked: every product row with its search columns and the columns the engine reads for amounts and
+# spacing, all ingredient / form / unread rows, and the label cautions tied to a drug class. Long label texts
+# (functions, spec, warnings, packaging, other / capsule materials) and allergen / sugar rows stay only for the demo
+# products (the persona names no allergy or blood-sugar condition); this keeps the file small enough for GitHub.
 # `cautions` also holds the curated ingredient-drug rows (report_no is NULL); keep those plus the chosen products'.
 
 
@@ -73,7 +78,7 @@ def build(source: Path, out: Path) -> None:
                         "order by case type when 'table' then 0 else 1 end, rowid").fetchall()
     wanted = set(FULL_TABLES + EMPTY_TABLES + PRODUCT_TABLES + ["cautions", "easy_drug"])
     for kind, name, table, sql in schema:
-        if table in wanted:
+        if table in wanted and name != "pi_ingredient":   # nothing queries product rows by ingredient
             db.execute(sql)
     nos = [p[0] for p in PRODUCTS]
     marks = ",".join("?" * len(nos))
@@ -88,9 +93,57 @@ def build(source: Path, out: Path) -> None:
         db.execute(f"insert into main.{table} select * from src.{table} where report_no in ({marks}) order by rowid", nos)
     db.execute(f"insert into main.cautions select * from src.cautions where report_no is null or report_no in ({marks}) "
                "order by rowid", nos)
+    # catalog: every other product, slim. Repeated texts (label directions, ingredient names, label sentences) are
+    # stored once; `products`, `product_ingredients` and `cautions` become views over the demo rows (all columns) and the
+    # catalog rows, so the engine reads them unchanged.
+    q = f"where report_no not in ({marks})"
+    db.execute("create table intake_texts (id integer primary key, text text unique)")
+    db.execute(f"insert into intake_texts (text) select distinct intake_text from src.products {q} "
+               "and intake_text is not null order by intake_text", nos)
+    db.execute("create table catalog_products (report_no text primary key, name text, manufacturer text, "
+               "intake_id integer references intake_texts(id), daily_units real, per_day_factor real, per_day_method text) "
+               "without rowid")
+    db.execute(f"insert into catalog_products select p.report_no, p.name, p.manufacturer, t.id, p.daily_units, "
+               f"p.per_day_factor, p.per_day_method from src.products p left join intake_texts t on t.text = p.intake_text "
+               f"where p.report_no not in ({marks}) order by p.rowid", nos)
+    db.execute("create table ingredient_names (id integer primary key, raw_name text unique)")
+    db.execute(f"insert into ingredient_names (raw_name) select distinct raw_name from src.product_ingredients {q} "
+               "and raw_name is not null order by raw_name", nos)
+    db.execute("create table catalog_ingredients (report_no text, position integer, ingredient_id text, "
+               "name_id integer references ingredient_names(id), unit text, amount_per_day real, "
+               "primary key (report_no, position)) without rowid")
+    db.execute(f"insert into catalog_ingredients select i.report_no, i.position, i.ingredient_id, n.id, i.unit, "
+               f"i.amount_per_day from src.product_ingredients i left join ingredient_names n on n.raw_name = i.raw_name "
+               f"where i.report_no not in ({marks}) order by i.rowid", nos)
+    for table in ("product_forms", "product_unread"):
+        db.execute(f"insert into main.{table} select * from src.{table} {q} order by rowid", nos)
+    # Label cautions tied to a drug class (the general '의약품 복용 시 상담' sentence and allergy / condition sentences
+    # stay only for the demo products).
+    db.execute("create table label_quotes (id integer primary key, quote text unique)")
+    db.execute(f"insert into label_quotes (quote) select distinct quote from src.cautions where origin = 'official_warning' "
+               f"and report_no not in ({marks}) and atc_prefix is not null and atc_prefix != '*' order by quote", nos)
+    db.execute("create table label_cautions (report_no text, seq integer, atc_prefix text, class_ko text, source text, "
+               "quote_id integer references label_quotes(id), level text, primary key (report_no, seq)) without rowid")
+    db.execute(f"insert into label_cautions select c.report_no, c.rowid, c.atc_prefix, c.class_ko, c.source, q.id, c.level "
+               f"from src.cautions c join label_quotes q on q.quote = c.quote where c.origin = 'official_warning' and "
+               f"c.report_no not in ({marks}) and c.atc_prefix is not null and c.atc_prefix != '*' order by c.rowid", nos)
+    db.execute("alter table products rename to demo_product_rows")
+    db.execute("create view products as select * from demo_product_rows union all select c.report_no, c.name, "
+               "replace(c.name, ' ', ''), c.manufacturer, null, null, null, t.text, c.daily_units, c.per_day_factor, "
+               "c.per_day_method, null, null, null, null, null, null, null, null, null from catalog_products c "
+               "left join intake_texts t on t.id = c.intake_id")
+    db.execute("alter table product_ingredients rename to demo_ingredient_rows")
+    db.execute("create view product_ingredients as select * from demo_ingredient_rows union all select c.report_no, "
+               "c.position, c.ingredient_id, n.raw_name, null, c.unit, null, null, null, c.amount_per_day from "
+               "catalog_ingredients c left join ingredient_names n on n.id = c.name_id")
+    db.execute("alter table cautions rename to caution_rows")
+    db.execute("create view cautions as select origin, ingredient_id, report_no, atc_prefix, class_ko, condition, "
+               "effect_ko, advice_ko, evidence, source, quote, level from caution_rows union all "
+               "select 'official_warning', null, l.report_no, l.atc_prefix, l.class_ko, null, null, null, null, l.source, "
+               "q.quote, l.level from label_cautions l join label_quotes q on q.id = l.quote_id")
 
     # Which products are the persona's, and what role they play. New table, not in the source.
-    db.execute("create table demo_products (report_no text primary key references products(report_no), "
+    db.execute("create table demo_products (report_no text primary key, "
                "slot text, role text)")
     db.executemany("insert into demo_products values (?, ?, ?)", PRODUCTS)
     db.commit()
@@ -104,6 +157,14 @@ if __name__ == "__main__":
     ap.add_argument("source", type=Path, help="path to the supplement-partner data/kb.sqlite")
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / "data" / "demo.sqlite")
     args = ap.parse_args()
-    build(args.source, args.out)
+    tmp = args.out.with_suffix(".building")
+    build(args.source, tmp)
+    try:
+        tmp.replace(args.out)
+    except PermissionError:      # Windows: the file is open (a running web screen); copy the pages in through SQLite
+        src, dst = sqlite3.connect(tmp), sqlite3.connect(args.out)
+        src.backup(dst)
+        src.close(), dst.close()
+        tmp.unlink()
     size = args.out.stat().st_size
     print(f"wrote {args.out} ({size / 1e6:.1f} MB)")

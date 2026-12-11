@@ -65,11 +65,15 @@ def test_clear_match_records_and_drafts_for_spacing(ctx):
 
 def test_ambiguous_returns_candidates_and_records_nothing(ctx):
     r = review(ctx, drug_text="씬지로이드", slots=["아침 식전"], days=30, start="2026-12-10")
-    assert r["status"] == "ambiguous" and len(r["candidates"]) > 1
-    assert LEVO_SEQ in [c["item_seq"] for c in r["candidates"]]
+    assert r["status"] == "needs_confirmation" and len(r["candidates"]) > 1
+    assert LEVO_SEQ in [c["item_seq"] for c in r["candidates"]] and all(c["company"] for c in r["candidates"])
     assert ctx.store.prescriptions() == [] and not ctx.checked
+    # the agent may not pick a candidate itself: only the person's pick (confirm_item) settles it
     r2 = review(ctx, drug_text="씬지로이드", slots=["아침 식전"], days=30, start="2026-12-10", item_seq=LEVO_SEQ)
-    assert r2["status"] == "recorded" and r2["drug"]["item_seq"] == LEVO_SEQ
+    assert r2["status"] == "needs_confirmation" and ctx.store.prescriptions() == []
+    ctx.item["confirmed"] = LEVO_SEQ
+    r3 = review(ctx, drug_text="씬지로이드", slots=["아침 식전"], days=30, start="2026-12-10", item_seq=LEVO_SEQ)
+    assert r3["status"] == "recorded" and r3["drug"]["item_seq"] == LEVO_SEQ and r3["confirmed_item"]["how"] == "user"
 
 
 def test_not_found_records_nothing(ctx):

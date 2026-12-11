@@ -72,13 +72,13 @@ class RuleBasedChatModel(BaseChatModel):
             return self._ended(results)
         if "(supplement_added)" in event_text:
             return self._supplement(event_text, results)
-        rx = parse_prescription(event_text.split("처방 문자:", 1)[-1])
+        rx = parse_prescription(event_text.split("처방 문자", 1)[-1].split(":", 1)[-1])
         review = results.get("review_prescription")
-        if review is None or review.get("status") == "ambiguous":
-            args = dict(drug_text=rx["drug"], slots=rx["slots"], days=rx["days"], start=rx["start"])
-            if review:              # the bundled tool recorded nothing: pick the first candidate (shortest name)
-                args["item_seq"] = review["candidates"][0]["item_seq"]
+        args = dict(drug_text=rx["drug"], slots=rx["slots"], days=rx["days"], start=rx["start"])
+        if review is None:
             return AIMessage(content="", tool_calls=[self._call("review_prescription", **args)])
+        if review.get("status") == "needs_confirmation":      # never pick: the person does (confirm_item)
+            return self._confirm(results, "item_seq", lambda seq: self._call("review_prescription", **args, item_seq=seq))
         if review.get("status") != "recorded":
             return AIMessage(content="", tool_calls=[self._call("conclude", action="silent", reason="약을 찾지 못해 판단 보류")])
         drug = review["drug"]
@@ -128,6 +128,17 @@ class RuleBasedChatModel(BaseChatModel):
         return AIMessage(content="", tool_calls=[self._call("conclude", action=action, reason=f"{drug['name']}: {', '.join(done) or '변경 필요 없음'}")])
 
 
+    def _confirm(self, results: dict, key: str, again) -> AIMessage:
+        done = results.get("confirm_item")
+        review = results.get("review_prescription" if key == "item_seq" else "review_supplement") or {}
+        if done is None:
+            return AIMessage(content="", tool_calls=[self._call(
+                "confirm_item", reason="; ".join(review.get("why") or []) or "목록에서 하나로 정해지지 않음")])
+        if isinstance(done, dict) and done.get("confirmed"):
+            return AIMessage(content="", tool_calls=[again(done["confirmed"][key])])
+        return AIMessage(content="", tool_calls=[self._call(
+            "conclude", action="silent", reason="목록에서 확인하지 못한 제품이라 판단하지 않음")])
+
     @staticmethod
     def _unbundle(results: dict) -> None:
         """Bundled read results under the single tools' names, so the rules below read them the same way."""
@@ -149,12 +160,11 @@ class RuleBasedChatModel(BaseChatModel):
     # --- new supplement ------------------------------------------------------------------------------------------
     def _supplement(self, event_text: str, results: dict) -> AIMessage:
         review = results.get("review_supplement")
-        if review is None or (review.get("status") == "ambiguous" and review.get("candidates")):
-            text = event_text.split("상자에 적힌 이름):", 1)[-1].split(" / 신고번호")[0].strip()
-            args = {"product_text": text}
-            if review:            # pick the first candidate, like the prescription rule
-                args = {"report_no": review["candidates"][0]["report_no"]}
-            return AIMessage(content="", tool_calls=[self._call("review_supplement", **args)])
+        if review is None:
+            text = event_text.split("새 영양제(", 1)[-1].split("):", 1)[-1].split(" / 신고번호")[0].strip()
+            return AIMessage(content="", tool_calls=[self._call("review_supplement", product_text=text)])
+        if review.get("status") == "needs_confirmation":
+            return self._confirm(results, "report_no", lambda no: self._call("review_supplement", report_no=no))
         if review.get("status") != "found":
             return AIMessage(content="", tool_calls=[self._call(
                 "conclude", action="silent", reason=f"영양제: {review.get('status')} — 추가하지 않음")])

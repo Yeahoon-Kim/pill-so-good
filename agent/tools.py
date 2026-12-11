@@ -23,10 +23,13 @@ from .engine.checker import check
 from .engine.drugs import find_drug as engine_find_drug
 from .engine.profile import Profile
 from .engine.routine import routine
+from .match import compare_photo, drug_row, find_product, match_drug, norm_drug, product_row
 from .state import StateStore, minutes
 
 WRITE_TOOLS = ("update_schedule", "pause_supplement", "resume_supplement", "notify", "create_refill_reminder",
                "add_supplement")
+CONFIRM_TOOL = "confirm_item"            # the person picks the DB record (or "목록에 없음"); behind interrupt_on too
+INTERRUPT_TOOLS = WRITE_TOOLS + (CONFIRM_TOOL,)
 SHORT_COURSE_DAYS = 14        # a prescription this short can pause a supplement it cannot be spaced from
 UNSPECIFIED_GAP_HOURS = 4.0   # engine routine.UNSPECIFIED_GAP (240 min) when the source gives no hours
 
@@ -43,11 +46,21 @@ class Context:
     event_type: str | None = None
     detail: dict = field(default_factory=dict)               # the gate's detail for this event (stock, ended rx)
     supp: dict | None = None        # supplement_added: what review_supplement found (status, consult, draft_id)
+    event: dict = field(default_factory=dict)                 # the raw event (text, photo_read, original ...)
+    item: dict | None = None        # item confirmation: {kind, status needs_confirmation|confirmed|none, candidates,
+    #                                 why, mismatch, confirmed (id the person picked), record, how exact|user}
 
     def start_event(self, event_id: str, at: str | None = None, type_: str | None = None,
-                    detail: dict | None = None) -> None:
-        self.event_id, self.checked, self.conclusion, self.supp = event_id, {}, None, None
+                    detail: dict | None = None, event: dict | None = None) -> None:
+        self.event_id, self.checked, self.conclusion, self.supp, self.item = event_id, {}, None, None, None
         self.event_at, self.event_type, self.detail = at, type_, detail or {}
+        self.event = event or {}
+
+    def kind_of_event(self) -> str:
+        """wrong_item ('다른 제품이에요') re-runs the original event's procedure."""
+        if self.event_type == "wrong_item":
+            return (self.event.get("original") or {}).get("type") or ""
+        return self.event_type or ""
 
     def has_specific_conflict(self) -> bool:
         return any(c["has_specific"] for c in self.checked.values())
@@ -237,22 +250,13 @@ def build_restore(ctx: Context) -> dict:
 
 
 def _norm_drug(text: str) -> str:
-    """Name + strength + form for matching: no spaces, no '(ingredient)', mg/밀리그램/밀리그람/㎎ → 'mg'."""
-    t = re.sub(r"\(.*?\)|\(.*$|\s+", "", text)
-    return re.sub(r"밀리그램|밀리그람|㎎", "mg", t).lower()
+    return norm_drug(text)
 
 
-def pick_drug(kb, drug_text: str) -> tuple[dict | None, list[dict]]:
-    """(the one clear match, candidates). Clear = exactly one candidate whose name+strength+form equals the text's,
-    or a single candidate whose name contains the text. Otherwise (None, candidates) and the caller must choose."""
-    hits = lookup_drug(kb, drug_text)
-    q = _norm_drug(drug_text)
-    same = [h for h in hits if _norm_drug(h["name"]) == q]
-    if len(same) == 1:
-        return same[0], hits
-    if len(hits) == 1 and q and q in _norm_drug(hits[0]["name"]):
-        return hits[0], hits
-    return None, hits
+def pick_drug(kb, drug_text: str, event_text: str = "") -> tuple[dict | None, list[dict]]:
+    """(the one exact match, candidates) — see agent.match.match_drug (None when the person has to confirm)."""
+    m = match_drug(kb, drug_text, event_text)
+    return (m["drug"] if m["match"] == "exact" else None), m["candidates"]
 
 
 def state_brief(store: StateStore) -> dict:
@@ -269,23 +273,74 @@ def state_brief(store: StateStore) -> dict:
                           "message": d["message"]} for d in store.decisions() if d["decision"] == "reject"]}
 
 
+def _photo(ctx: Context) -> dict | None:
+    ev = ctx.event or {}
+    if ev.get("type") == "wrong_item":
+        ev = ev.get("original") or {}
+    return ev.get("photo_read") if ev.get("source") == "photo" else None
+
+
+def _event_text(ctx: Context) -> str:
+    ev = ctx.event or {}
+    return (ev.get("original") or {}).get("text", "") if ev.get("type") == "wrong_item" else ev.get("text", "")
+
+
+def _needs_confirmation(ctx: Context, kind: str, candidates: list[dict], why: list[str], mismatch: list[str],
+                        total: int) -> dict:
+    """Nothing is recorded: the person picks the record (confirm_item) before anything is judged."""
+    prev = ctx.item or {}
+    ctx.item = {"kind": kind, "status": "needs_confirmation", "candidates": candidates, "why": why, "mismatch": mismatch,
+                "total": total, "confirmed": None, "asked": prev.get("asked", 0)}
+    return {"status": "needs_confirmation", "candidates": candidates, "why": why, "photo_mismatch": mismatch,
+            "note": "기록하지 않음. 후보를 직접 고르지 말고 confirm_item(reason)을 불러 사용자에게 고르게 하세요(reason: 왜 확인이 "
+                    "필요한지 한 문장). 사용자가 고르면 confirm_item 결과의 " + ("item_seq" if kind == "medicine" else "report_no")
+                    + "로 이 도구를 다시 부르세요. 사용자가 '목록에 없음'을 고르면 conclude(action=\"silent\")."}
+
+
+def _wrong(ctx: Context) -> tuple:
+    return tuple(ctx.detail.get("exclude") or ()) if ctx.event_type == "wrong_item" else ()
+
+
+def resolve_drug_item(ctx: Context, drug_text: str, item_seq: str = "") -> tuple[dict | None, dict | None]:
+    """(drug row to use, None) once the record is settled (exact, or picked by the person in this event);
+    (None, tool output) when the person has to confirm, or nothing was found."""
+    kb = ctx.kb
+    chosen = (ctx.item or {}).get("confirmed")
+    if chosen and (not item_seq or item_seq == chosen):
+        drug = drug_row(kb, chosen)
+        ctx.item = {**ctx.item, "status": "confirmed", "how": "user", "record": drug, "mismatch": []}
+        return drug, None
+    m = match_drug(kb, drug_text or item_seq, _event_text(ctx), _wrong(ctx))
+    if m["match"] == "none":
+        ctx.item = {"kind": "medicine", "status": "none", "candidates": [], "why": m["why"]}
+        return None, {"status": "not_found", "candidates": [], "why": m["why"],
+                      "note": "허가 의약품에서 찾지 못함. conclude(action=\"silent\", reason=이유)로 판단 보류."}
+    mismatch = compare_photo("medicine", _photo(ctx), m["drug"]) if m["match"] == "exact" else []
+    forced = ["사용자가 앞에서 확인한 약이 아니라고 함"] if _wrong(ctx) else []
+    if m["match"] == "exact" and item_seq and item_seq != m["drug"]["item_seq"]:
+        forced.append("고른 item_seq가 처방 문자의 약과 다름")
+    if m["match"] != "exact" or mismatch or forced:
+        return None, _needs_confirmation(ctx, "medicine", m["candidates"], forced + m["why"] +
+                                         (["사진에서 읽은 내용이 목록과 다름"] if mismatch else []), mismatch, m["total"])
+    ctx.item = {"kind": "medicine", "status": "confirmed", "how": "exact", "record": m["drug"], "mismatch": []}
+    return m["drug"], None
+
+
+def confirmed_item(ctx: Context) -> dict | None:
+    it = ctx.item or {}
+    if it.get("status") != "confirmed":
+        return None
+    return {"how": it.get("how"), **it["record"]}
+
+
 def review_rx(ctx: Context, drug_text: str, slots: list[str], days: int, start: str = "", per_dose: float = 1.0,
               item_seq: str = "") -> dict:
-    """New prescription in one step: find the drug, record it, was_notified, check_conflicts, draft when spacing.
-    Ambiguous or unknown drug → candidates only, nothing recorded."""
+    """New prescription in one step: settle the drug (exact match or the person's pick), record it, was_notified,
+    check_conflicts, draft when spacing. Not settled → candidates only, nothing recorded."""
     store, kb = ctx.store, ctx.kb
-    if item_seq:
-        row = kb.execute("select item_seq, name, atc from drugs where item_seq = ?", (item_seq,)).fetchone()
-        if not row:
-            return {"status": "not_found", "error": f"item_seq {item_seq} 없음"}
-        drug = {"item_seq": row[0], "name": row[1], "atc": row[2]}
-    else:
-        drug, hits = pick_drug(kb, drug_text)
-        if not drug:
-            return {"status": "ambiguous" if hits else "not_found",
-                    "candidates": [{k: h[k] for k in ("item_seq", "name", "atc")} for h in hits],
-                    "note": ("기록하지 않음. 처방 문자의 함량·제형과 맞는 후보의 item_seq로 다시 부르세요." if hits else
-                             "허가 의약품에서 찾지 못함. 이름을 줄여 다시 부르거나 conclude(silent)로 판단 보류.")}
+    drug, out = resolve_drug_item(ctx, drug_text, item_seq)
+    if not drug:
+        return out
     ings = [i for (i,) in kb.execute("select name from drug_ingredients where item_seq = ?", (drug["item_seq"],))]
     rx = store.add_prescription(event_id=ctx.event_id or "", item_seq=drug["item_seq"], name=drug["name"],
                                 atc=drug["atc"], ingredients=ings, per_dose=per_dose, slots=slots, days=days,
@@ -296,7 +351,7 @@ def review_rx(ctx: Context, drug_text: str, slots: list[str], days: int, start: 
     items = [{k: it[k] for k in ("level", "ingredient", "title", "text", "advice")} | {
         "source": (it["source"] or {}).get("id"), "source_title": (it["source"] or {}).get("title")}
         for it in c["items"]]
-    out = {"status": "recorded", "drug": c["drug"],
+    out = {"status": "recorded", "drug": c["drug"], "confirmed_item": confirmed_item(ctx),
            "recorded": {k: rx[k] for k in ("slots", "times", "days", "start", "end")},
            "already_handled": handled,
            "conflicts": {"has_specific": c["has_specific"], "summary": c["summary"], "items": items, "note": c["note"]},
@@ -327,48 +382,9 @@ def review_ev(ctx: Context) -> dict:
 
 # --- a new supplement product (supplement_added) -------------------------------------------------------------------
 
-def _norm_product(text: str) -> str:
-    return re.sub(r"\s+", "", text or "").lower()
-
-
-def find_product(kb, text: str, report_no: str = "") -> tuple[dict | None, list[dict]]:
-    """(the one product the text names, candidates). Products are the demo DB's registered supplements.
-
-    Clear: the report number, a name equal to the text, exactly one (or one longest) name inside the text (the box often
-    adds the brand: '정관장 홍삼정 에브리타임 마일드'), or the text inside exactly one name. Words of the text that
-    appear in several names → (None, candidates): the caller picks one by report_no."""
-    rows = kb.execute("select p.report_no, p.name, p.manufacturer, coalesce(d.slot, '') from products p "
-                      "left join demo_products d using (report_no) order by p.report_no").fetchall()
-    items = [{"report_no": r[0], "name": r[1], "manufacturer": r[2], "category": r[3]} for r in rows]
-    if report_no:
-        hit = [i for i in items if i["report_no"] == report_no.strip()]
-        return (hit[0], hit) if hit else (None, [])
-    q = _norm_product(text)
-    if len(q) < 2:
-        return None, []
-    same = [i for i in items if _norm_product(i["name"]) == q]
-    if len(same) == 1:
-        return same[0], same
-    inside = [i for i in items if _norm_product(i["name"]) in q]
-    if inside:
-        longest = max(len(_norm_product(i["name"])) for i in inside)
-        top = [i for i in inside if len(_norm_product(i["name"])) == longest]
-        return (top[0], inside) if len(top) == 1 else (None, inside)
-    contains = [i for i in items if q in _norm_product(i["name"])]
-    if len(contains) == 1:
-        return contains[0], contains
-    if contains:
-        return None, contains
-    words = [w for w in re.split(r"[\s,()/]+", (text or "").lower()) if len(w) >= 2]
-    loose = [i for i in items if any(w in _norm_product(i["name"]) for w in words)]
-    return None, loose
-
-
 def _product_ingredients(kb, report_no: str) -> list[dict]:
-    names = dict(kb.execute("select id, name_ko from ingredients"))
-    return [{"ingredient": i, "name": names.get(i, raw), "amount": a, "unit": u}
-            for i, raw, a, u in kb.execute("select ingredient_id, raw_name, amount_per_day, unit from product_ingredients "
-                                           "where report_no = ? order by rowid", (report_no,))]
+    return [{k: i[k] for k in ("ingredient", "name", "amount", "unit")} for i in (product_row(kb, report_no) or
+                                                                               {"ingredients": []})["ingredients"]]
 
 
 def _specific(w: dict) -> bool:
@@ -456,16 +472,41 @@ def supplement_draft(ctx: Context, report_no: str, name: str, category: str) -> 
     return plan
 
 
+def resolve_product_item(ctx: Context, product_text: str, report_no: str = "") -> tuple[dict | None, dict | None]:
+    """Same as resolve_drug_item for a supplement product (whole MFDS catalog)."""
+    kb = ctx.kb
+    chosen = (ctx.item or {}).get("confirmed")
+    if chosen and (not report_no or report_no == chosen):
+        p = product_row(kb, chosen)
+        ctx.item = {**ctx.item, "status": "confirmed", "how": "user", "record": p, "mismatch": []}
+        return p, None
+    ev_no = ((ctx.event.get("original") or {}) if ctx.event_type == "wrong_item" else ctx.event).get("report_no") or ""
+    text = "" if ev_no else (product_text or _event_text(ctx))
+    if not ev_no and not text and report_no:      # nothing typed to compare with: the number is the input
+        ev_no = report_no
+    m = find_product(kb, text, ev_no, _wrong(ctx))
+    picked = []
+    if report_no and m["match"] == "exact" and m["product"]["report_no"] != report_no:
+        picked = ["고른 신고번호가 입력한 제품과 다름"]
+    if m["match"] == "none":
+        ctx.item = {"kind": "supplement", "status": "none", "candidates": [], "why": m["why"]}
+        return None, {"status": "not_found", "candidates": [], "why": m["why"],
+                      "note": "신고된 건강기능식품 목록에서 찾지 못함. conclude(action=\"silent\", reason=이유)로 판단 보류."}
+    mismatch = compare_photo("supplement", _photo(ctx), m["product"]) if m["match"] == "exact" else []
+    forced = (["사용자가 앞에서 확인한 제품이 아니라고 함"] if _wrong(ctx) else []) + picked
+    if m["match"] != "exact" or mismatch or forced:
+        return None, _needs_confirmation(ctx, "supplement", m["candidates"], forced + m["why"] +
+                                         (["사진에서 읽은 내용이 목록과 다름"] if mismatch else []), mismatch, m["total"])
+    ctx.item = {"kind": "supplement", "status": "confirmed", "how": "exact", "record": m["product"], "mismatch": []}
+    return m["product"], None
+
+
 def review_supp(ctx: Context, product_text: str = "", report_no: str = "") -> dict:
     """New supplement in one step: find the product, its ingredients and daily amounts, totals with what she takes
     (overlaps, upper limits: engine intake), conflicts with active prescriptions (engine), a slot draft. Records nothing."""
     store, kb = ctx.store, ctx.kb
-    product, cands = find_product(kb, product_text, report_no)
+    product, out = resolve_product_item(ctx, product_text, report_no)
     if not product:
-        out = {"status": "ambiguous" if cands else "not_found",
-               "candidates": [{k: c[k] for k in ("report_no", "name", "manufacturer")} for c in cands[:8]],
-               "note": ("기록하지 않음. 상자 이름과 맞는 후보의 report_no로 다시 부르세요." if cands else
-                        "신고된 건강기능식품(데모 DB)에서 찾지 못함. conclude(silent)로 판단 보류.")}
         ctx.supp = {"status": out["status"]}
         return out
     no, name = product["report_no"], product["name"]
@@ -493,7 +534,7 @@ def review_supp(ctx: Context, product_text: str = "", report_no: str = "") -> di
     draft = supplement_draft(ctx, no, name, product["category"] or name)
     ctx.supp = {"status": "found", "report_no": no, "consult_warning": conf["consult_warning"],
                 "has_specific": conf["has_specific"], "draft_id": draft["draft_id"]}
-    return {"status": "found",
+    return {"status": "found", "confirmed_item": confirmed_item(ctx),
             "product": {"report_no": no, "name": name, "manufacturer": product["manufacturer"],
                         "category": product["category"], "label_directions": label},
             "ingredients": ings,
@@ -694,7 +735,22 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
         return _dump({"added": plan["name"], "id": sid, "times": [t["time"] for t in plan["times"]],
                       "status": "쉬는 중" if paused else "먹는 중"})
 
-    fns = [review_prescription, review_event, review_supplement, find_drug, get_state, check_conflicts, timing_rules, was_notified, draft_schedule, record_prescription,
+    def confirm_item(reason: str) -> str:
+        """[사용자 확인] review_prescription·review_supplement가 status=needs_confirmation을 주면 부른다. 사용자가 후보
+        (이름·제조사·함량/성분·품목기준코드 또는 신고번호) 중에서 고르거나 '목록에 없음'을 고른다. 후보는 도구 결과의 것이 그대로
+        사용자에게 보이므로 넘기지 않는다. 직접 고르지 않는다. reason: 왜 확인이 필요한지 한 문장(사용자가 읽음).
+        결과의 confirmed(item_seq 또는 report_no)로 review 도구를 다시 불러 원래 절차를 잇는다."""
+        it = ctx.item or {}
+        chosen = it.get("confirmed")
+        cand = next((c for c in it.get("candidates", []) if chosen and chosen in (c.get("item_seq"), c.get("report_no"))),
+                    None)
+        if not cand:
+            return _dump({"error": "사용자가 고른 후보가 없음. conclude(action=\"silent\")로 판단 보류."})
+        med = it.get("kind") == "medicine"
+        return _dump({"confirmed": cand, "next": (f"review_prescription(drug_text, slots, days, start, item_seq=\"{chosen}\")"
+                      if med else f"review_supplement(report_no=\"{chosen}\")") + "를 다시 불러 원래 절차를 이어 가세요."})
+
+    fns = [review_prescription, review_event, review_supplement, confirm_item, find_drug, get_state, check_conflicts, timing_rules, was_notified, draft_schedule, record_prescription,
            stock_status, draft_restore, conclude, update_schedule, pause_supplement, resume_supplement, notify,
            create_refill_reminder, add_supplement]
     # conclude ends the run (return_direct): the user never reads a closing summary, and skipping it saves a

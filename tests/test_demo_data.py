@@ -144,4 +144,5 @@ def test_persona_products_are_complete(db):
 
 
 def test_db_is_small(db):
-    assert DEFAULT_DB.stat().st_size <= 25 * 1024 * 1024
+    # 2026-12-11: the whole supplement catalog (46,105 products) is in; budget raised from 25 MB to 40 MB (GitHub-safe)
+    assert DEFAULT_DB.stat().st_size <= 40 * 1024 * 1024
