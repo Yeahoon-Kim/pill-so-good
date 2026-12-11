@@ -155,3 +155,43 @@ def test_wrong_item_refused_without_a_settled_item(tmp_path):
     app.post("/api/live/start", {"track": "demo"})
     with pytest.raises(ApiError):
         app.post("/api/live/wrong_item", {"target": "nope"})
+
+
+def test_vision_call_is_never_traced(monkeypatch):
+    """LangSmith tracing on in .env must not upload the image: the call runs with tracing disabled."""
+    import sys
+    import types
+
+    from langsmith.run_helpers import get_tracing_context
+    seen = {}
+
+    class FakeModel:
+        def invoke(self, msgs):
+            seen["enabled"] = get_tracing_context().get("enabled")
+            return types.SimpleNamespace(text='{"drugs": []}', usage_metadata={})
+
+    fake = types.ModuleType("langchain.chat_models")
+    fake.init_chat_model = lambda *a, **k: FakeModel()
+    monkeypatch.setitem(sys.modules, "langchain.chat_models", fake)
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    photo.call_model("AAAA", "image/png", "x")
+    assert seen["enabled"] is False
+
+
+def test_web_medicine_photo_records_hash_and_drops_edited_name(tmp_path, fake_model):
+    from agent.web.server import App
+    app = App("stub", out_root=tmp_path)
+    app.post("/api/live/start", {"track": "demo"})
+    data = base64.b64encode((IMG / "mock_rx_bag_coumadin.png").read_bytes()).decode()
+    read = app.post("/api/live/photo", {"kind": "medicine", "filename": "bag.png", "data": data})
+    v = app.post("/api/live/prescription", {"text": read["text"], "at": "2026-12-09T18:40",
+                                             "photo": {"fields": read["fields"], "image": read["image"]}})
+    ev = v["steps"][-1]["event"]
+    assert ev["source"] == "photo" and ev["photo_read"]["drug_name"].startswith("쿠파린정5") and len(ev["image"]["sha256"]) == 64
+    assert "base64" not in json.dumps(v, ensure_ascii=False)
+    if v.get("pending"):
+        app.post("/api/live/decide", {"decisions": {"*": "reject"}})
+    edited = read["text"].replace("쿠파린정5밀리그램", "쿠파린정2밀리그램")      # the person corrected the name
+    v = app.post("/api/live/prescription", {"text": edited, "at": "2026-12-09T19:00",
+                                             "photo": {"fields": read["fields"], "image": read["image"]}})
+    assert "drug_name" not in v["steps"][-1]["event"]["photo_read"]

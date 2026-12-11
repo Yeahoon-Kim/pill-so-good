@@ -40,9 +40,8 @@ class PhotoError(RuntimeError):
 
 def available() -> tuple[bool, str]:
     """Photo input needs the vision model (an API key). Without one the screen keeps text input only."""
-    from dotenv import load_dotenv
-    load_dotenv(override=True)
-    if os.getenv("ANTHROPIC_API_KEY"):
+    from dotenv import dotenv_values
+    if os.getenv("ANTHROPIC_API_KEY") or dotenv_values(".env").get("ANTHROPIC_API_KEY"):
         return True, ""
     return False, "사진 입력은 API 키가 있을 때만 됩니다(.env의 ANTHROPIC_API_KEY). 글자로 입력은 그대로 됩니다."
 
@@ -52,13 +51,18 @@ def media_type(data: bytes) -> str | None:
 
 
 def call_model(image_b64: str, mime: str, prompt: str) -> tuple[str, dict]:
-    """One vision call (tests replace this function: no network). Returns (text, usage)."""
+    """One vision call (tests replace this function: no network). Returns (text, usage).
+    Never traced: with LangSmith tracing on, a traced run would upload the image to LangSmith."""
+    from dotenv import load_dotenv
     from langchain.chat_models import init_chat_model
     from langchain_core.messages import HumanMessage
+    from langsmith import tracing_context
+    load_dotenv()                         # the key from .env when not already in the environment (no override)
     model = init_chat_model(MODEL, max_tokens=800)
     msg = HumanMessage(content=[{"type": "image", "source_type": "base64", "mime_type": mime, "data": image_b64},
                                 {"type": "text", "text": prompt}])
-    out = model.invoke([msg])
+    with tracing_context(enabled=False):
+        out = model.invoke([msg])
     return out.text, dict(out.usage_metadata or {})
 
 
