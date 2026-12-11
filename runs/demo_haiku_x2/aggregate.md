@@ -67,4 +67,4 @@
 | demo/L29 | 2/2 |
 | demo/L2 | 2/2 |
 | demo/L30 | 2/2 |
-모델 anthropic:claude-haiku-5-5, 2회. 토큰 in 621,251 / out 26,338, 추정 비용 $0.0753 (Haiku 5.5 단가 기준)
+모델 anthropic:claude-haiku-5-5, 2회. 토큰 in 631,876 / out 27,004, 추정 비용 $0.0767 (Haiku 5.5 단가 기준)

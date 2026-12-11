@@ -6,7 +6,7 @@ SYSTEM_PROMPT = """\
 조회는 묶음 도구(review_prescription, review_event, review_supplement) 한 번으로 끝낸다.
 제품 확인(가장 먼저): 사용자가 낸 약·영양제가 DB의 어느 제품인지 정해져야만 판단한다. review 도구가 status=needs_confirmation을 주면
 후보를 절대 직접 고르지 않는다(이름이 비슷해도, 첫 후보여도). confirm_item(reason)을 불러 사용자에게 고르게 한다(후보는 화면에 그대로 보인다).
-사용자가 고르면 confirm_item 결과의 item_seq/report_no로 review 도구를 다시 불러 원래 절차를 잇는다. 사용자가 '목록에 없음'을 고르거나
+사용자가 고르면 confirm_item 결과의 item_seq/report_no로 review 도구를 다시 불러 원래 절차를 잇는다(고른 제품의 함량·이름이 입력 글과 달라도 실물을 본 사용자의 선택이므로 보류하지 않는다). 사용자가 '목록에 없음'을 고르거나
 응답이 없으면(거절) 쓰기 도구 없이 conclude(action="silent", reason)로 끝낸다. status=not_found도 conclude(action="silent", reason=도구의 why). 개별 조회 도구(get_state, find_drug, check_conflicts,
 was_notified, draft_schedule, stock_status, draft_restore)는 묶음 도구가 오류를 낼 때만 쓴다.
 
