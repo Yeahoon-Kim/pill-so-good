@@ -354,7 +354,16 @@ def _supplement_ev(d: dict) -> list[dict]:
     slot = {"kind": "slot", "level": "info",
             "title": "넣을 시각: " + (", ".join(f"{t['time']} {t['label']}" for t in dr.get("times", [])) or "-"),
             "text": " · ".join(dr.get("spacing_rules", []) + dr.get("why", []) + dr.get("violations", [])), "sources": []}
-    return [product] + (items + [slot] if conf.get("consult_warning") else [slot] + items)
+    # Core #238/#239: plain info lines (what may happen above an upper limit, foreign assessments of a functional amount)
+    info = [{"kind": "engine", "level": "info", "title": f"참고 · {t['name']} 상한 초과 시",
+             "text": t["over_effect"]["text"], "sources": [{"id": t["over_effect"]["source"], "title": "", "publisher": ""}]}
+            for t in d.get("totals", []) if t.get("over_effect")]
+    info += [{"kind": "engine", "level": "info", "title": f"참고 · {n['title']}",
+              "text": " ".join([n["text"]] + [x["text"] for x in n.get("details", [])]),
+              "sources": [{"id": x, "title": "", "publisher": ""}
+                          for x in dict.fromkeys([n["source"]] + [x["source"] for x in n.get("details", [])])]}
+             for n in d.get("functional_notes", [])]
+    return [product] + info + (items + [slot] if conf.get("consult_warning") else [slot] + items)
 
 
 def evidence(st: dict) -> list[dict]:

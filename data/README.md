@@ -16,7 +16,9 @@
 | `atc_names` / `drug_classes` / `user_medicine_classes` | 147 / 22 / 34 | ATC 코드 한글 이름, 라벨 문구→ATC 계열, 약 계열 선택지 | WHO ATC 지수 |
 | `user_conditions` / `user_allergy_options` / `conditions` / `condition_evidence` | 17 / 14 / 15 / 142 | 질환·알레르기 선택지와 질환별 근거 | 식약처, 진료지침 등(행마다 `source`) |
 | `source_materials` | 23 | 원재료명 → 성분 공급원 규칙 | 식약처 |
-| `sources` | 139 | 위 모든 `source` ID의 제목·발행처·링크 | — |
+| `overdose_effects` | 15 | 상한 영양소별로 많이 먹으면 생길 수 있는 문제 한 줄(엔진이 상한 초과 항목에만 붙임, 참고 정보) | MedlinePlus 13, EFSA(철·망간) 2. 행마다 `source`와 원문 `quote` |
+| `functional_limits` | 2 | 한국 상한이 없는 기능성 성분의 외국 공식 평가 양: 모나콜린 K 하루 3 mg, EPA+DHA 하루 5 g(엔진 note) | EFSA 2018·2012, NCCIH, FDA, 식약처 I2710 |
+| `sources` | 159 | 위 모든 `source` ID의 제목·발행처·링크 | — |
 | `products` (view) | 46,105 | 데모 제품 16개의 전체 행(`demo_product_rows`) + 나머지 카탈로그(`catalog_products`: 신고번호, 이름, 제조사, 섭취방법(`intake_texts`로 중복 제거), 하루 섭취 단위·배수). 카탈로그 행은 긴 글 열(기능성·원재료·규격 등)을 비움 | 식약처 식품안전나라 건강기능식품 품목제조신고(`MFDS_I0030`) |
 | `product_ingredients` (view) | 158,925 | 데모 제품 성분 행(`demo_ingredient_rows`) + 카탈로그 성분(`catalog_ingredients`: 성분 id, 라벨 성분명 `ingredient_names`, 하루 양·단위) — 상한·겹침 계산에 쓰는 값 | 같음 |
 | `product_forms`, `product_unread` | 전체 | 성분 형태, 읽지 못한 성분 행 | 같음 |
@@ -29,7 +31,7 @@
 ## 카탈로그와 크기
 
 - 엔진(`agent/engine/`, 기존 코드 그대로)은 `products`·`product_ingredients`·`cautions`를 읽는다. 이 셋을 view로 만들어 데모 제품의 전체 행과 카탈로그의 가벼운 행을 합친다. 엔진 코드는 바꾸지 않았다.
-- 크기: 전체 열을 다 넣으면 70.7 MB → 긴 글 열 비움·글 중복 제거·`WITHOUT ROWID`·쓰지 않는 색인 제거로 **39.1 MB**(GitHub 파일 한도 100 MB 안, 테스트 상한 40 MB).
+- 크기: 전체 열을 다 넣으면 70.7 MB → 긴 글 열 비움·글 중복 제거·`WITHOUT ROWID`·쓰지 않는 색인 제거로 **39.1 MB**(2026-12-12 과량 표 추가 후 39,100,416 바이트)(GitHub 파일 한도 100 MB 안, 테스트 상한 40 MB).
 - 이름 찾기는 이름 열 LIKE(약 8 ms)와 `agent/match.py`의 정규화·유사도. "수출" 제품은 후보에서 뺀다.
 - 만들 때 원본은 읽기 전용(`mode=ro`)으로만 연다. 대상 파일이 다른 프로세스(실행 중인 화면)에 열려 있으면 `.building`에 만든 뒤 SQLite backup API로 덮어쓴다(내용 같음, 헤더의 변경 카운터만 다름).
 
@@ -75,6 +77,8 @@ uv run python scripts/compare_with_full_kb.py <기존 프로젝트>   # 원본 �
 같은 원본이면 `demo.sqlite`는 바이트 단위로 같게 만들어진다.
 
 ## 갱신 기록
+
+- 2026-12-12: 원본 main `7498067`(결정 #238·#239)로 다시 만든 `kb.sqlite`(12/12 01:07 빌드)에서 다시 자름. 새 표 `overdose_effects` 15행·`functional_limits` 2행, `sources` 140 → 159행(MEDLINEPLUS_* 13, EFSA_FE2024, EFSA_MN2023, EFSA_MONACOLIN2018, NCCIH_RYR, EFSA_OMEGA3_2012, FDA_EPADHA2019). 다른 표 행 수는 그대로. 39,075,840 → 39,100,416 바이트. 두 번 만들어 해시 같음. (앞 기록의 `sources` 139는 140이 맞다.)
 
 - 2026-12-11 (2): 같은 원본(`a7692e0`)에서 영양제 카탈로그 전체(46,105개)를 넣음. `products`·`product_ingredients`·`cautions`를 view로 바꿈. 16 MB → 39.1 MB. 데모 이야기 결과는 그대로(stub·Haiku 재생으로 확인). 데모 M1 입력은 같은 이름의 제품이 제조사별로 3개라 "뼈 건강엔 칼슘마그네슘 (한미양행)"으로 바꿈.
 - 2026-12-11: 같은 원본(`a7692e0`)에서 새로 살 제품 3개(`addable`)를 더해 다시 만듦: 200400150831812(뼈 건강엔 칼슘마그네슘), 2015000215265(홍삼정에브리타임마일드), 2015000215226(에브리타임로얄). 제품 16개, 라벨 주의 `cautions` 616 → 630행(홍삼 제품 라벨의 "항응고제 복용 시 상담" 등). 인삼×항응고제 큐레이션 주의(`MFDS_HID_DRUG`, `MFDS_I2710`)는 이미 들어 있었다.

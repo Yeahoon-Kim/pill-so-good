@@ -18,6 +18,12 @@ PERSONA = [("200700170351428", 1.0), ("200600200081475", 1.0), ("200400200061000
 LIFE = {"wake": "06:30", "breakfast": "07:00", "lunch": "12:00", "dinner": "19:00", "bed": "23:00"}
 DRUGS = {"씬지로이드": ("197400278", "07:00"), "쿠파린": ("200502107", "07:00"), "씨프로": ("201905731", "07:30"),
          "타이레놀": ("202106092", "07:00")}
+# Cases that reach the core's overdose additions (decisions #238, #239, core 7498067): iron over its upper limit
+# (persona iron at 2 servings -> over_effect), a red yeast rice product with monacolin K 4 mg (functional_limit note)
+# and a 2,250 mg EPA+DHA fish oil at 2 servings on top of the persona's omega-3 (>= 5 g, functional_limit note).
+EXTRA = {"철분 2회분(상한 초과)": PERSONA[:3] + [("20172880193513", 2.0)],
+         "홍국 모나콜린 K 4 mg": PERSONA + [("200400150831016", 1.0)],
+         "EPA+DHA 5 g 이상": PERSONA + [("200400200061175", 2.0)]}
 
 
 def main(source_repo: Path) -> int:
@@ -53,6 +59,15 @@ def main(source_repo: Path) -> int:
             for w in b["warnings"]:
                 if w not in a["warnings"]:
                     print("  only in demo:", w["level"], w["kind"], w["title"])
+    for label, products in EXTRA.items():
+        a = src_checker.check(full, SrcProfile(age=55, sex="F", medicines=[]), products)
+        b = checker.check(demo, Profile(age=55, sex="F", medicines=[]), products)
+        same = json.dumps(a, sort_keys=True, ensure_ascii=False) == json.dumps(b, sort_keys=True, ensure_ascii=False)
+        effects = [e["ingredient"] for e in b["ingredients"] if e.get("over_effect")]
+        notes = [w["ingredient"] for w in b["warnings"] if w["kind"] == "functional_limit"]
+        print(f"{label}: check same={same}  over_effect={effects}  functional_limit={notes}")
+        if not same or not (effects or notes):
+            bad += 1
     print("IDENTICAL" if not bad else f"{bad} case(s) differ")
     return bad
 

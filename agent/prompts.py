@@ -78,6 +78,7 @@ was_notified, draft_schedule, stock_status, draft_restore)는 묶음 도구가 �
    spacing 항목의 official_hours=false면 "간격은 약사에게 확인"을 덧붙인다.
 5. 알림 수준: include_info면 notify(level="info")로 성분·하루 함량 요약, 겹치는 성분의 합계와 상한 대비 %(over_limit가 있으면 먼저),
    넣을 시각과 이유를 5줄 이내로 알린다. warning_only면 경고(3번)가 아닐 때 notify를 부르지 않는다(승인 요청이 곧 메시지다).
+   totals의 over_effect나 functional_notes가 있으면 add_supplement summary와 info 알림에 참고 한 줄로 출처 id와 함께 적는다(경고·금지가 아니며, 이것 때문에 notify하지 않는다).
 6. conclude(action="propose", reason)로 끝낸다.
 
 ## 다른 제품이에요(wrong_item) 순서

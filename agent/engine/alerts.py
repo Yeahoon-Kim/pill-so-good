@@ -1,6 +1,6 @@
 # Copied unchanged from supplement-partner (same author, MIT license).
 # Source: 2026-10_supplements-info/src/supplement_checker/engine/alerts.py
-# Commit: f2c8a5d8a5981bea3280004e9f15dca264f54a65
+# Commit: 7498067bc71409d480a20183e994497384059653
 """Warnings for one person and a list of products: recalls, allergens, official label warnings, supplement-medicine
 cautions, spacing, conditions, and the safe-use rules of the person's own medicines.
 
@@ -376,6 +376,21 @@ def stomach_notes(db, out: Collector, ingredients: dict[str, dict], names: dict[
                     "흔해요). 식사와 함께, 한 번에 적게 나눠 드세요.", "ODS_CA", report_no=report_no)
 
 
+def functional_limit_notes(db, out: Collector, ingredients: dict[str, dict]) -> None:
+    """Functional ingredients with no Korean upper limit whose total reaches an amount an official foreign body
+    assessed (overdose research 2026-12-11). A note, not a warning: the source assesses risk, it does not forbid,
+    and the Korean standard allows the amount (decision #232 grading)."""
+    rules = _rules(db)
+    for ingredient, threshold, unit, title, text, source, detail, detail_source in db.execute(
+            "select ingredient, threshold, unit, title_ko, text_ko, source, detail_ko, detail_source from functional_limits"):
+        e = ingredients.get(ingredient)
+        total = convert(rules, ingredient, e["total"], e["unit"], unit) if e else None
+        if total is not None and total >= threshold:
+            details = [{"text": t, "source": src} for t, src in zip(detail.split("|"), detail_source.split("|"))] if detail else []
+            out.add("note", "functional_limit", title, text.format(total=f"{total:g}"), source,
+                    details=details, ingredient=ingredient)
+
+
 def check_warnings(db: sqlite3.Connection, profile: Profile, products: list[tuple[str, float]], intake: dict) -> dict:
     person = _person(db, profile)
     names = {no: name for no, name in db.execute(
@@ -390,5 +405,6 @@ def check_warnings(db: sqlite3.Connection, profile: Profile, products: list[tupl
     unread_warnings(db, out, intake)
     sugar_notes(db, out, profile, person, names)
     stomach_notes(db, out, ingredients, names)
+    functional_limit_notes(db, out, ingredients)
     medicines = medicine_warnings(db, out, profile, person)
     return {"warnings": out.sorted(), "medicines": medicines, "unknown_medicines": person["unknown_medicines"]}

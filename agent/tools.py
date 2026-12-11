@@ -531,7 +531,13 @@ def review_supp(ctx: Context, product_text: str = "", report_no: str = "") -> di
         totals.append({"ingredient": e["ingredient"], "name": e["name"], "total": e["total"], "unit": e["unit"],
                        "products": [{"name": u["product"], "amount": u["amount"]} for u in e["products"]],
                        "overlap": e["product_count"] >= 2,
-                       "limit": {k: lim[k] for k in ("value", "unit", "percent", "status", "source")} if lim else None})
+                       "limit": {k: lim[k] for k in ("value", "unit", "percent", "status", "source")} if lim else None}
+                      # core #238: what may happen above the limit (info only, not a warning), only when over
+                      | ({"over_effect": e["over_effect"]} if e.get("over_effect") else {}))
+    # core #239: functional ingredients the new product adds to, at an amount a foreign body assessed (level note, info)
+    functional = [{"ingredient": w["ingredient"], "title": w["title"], "text": w["text"], "source": w["source"],
+                   "details": w.get("details") or []}
+                  for w in intake["warnings"] if w["kind"] == "functional_limit" and w.get("ingredient") in mine]
     conf = supplement_conflicts(ctx, no, name, mine)
     draft = supplement_draft(ctx, no, name, product["category"] or name)
     ctx.supp = {"status": "found", "report_no": no, "consult_warning": conf["consult_warning"],
@@ -545,7 +551,7 @@ def review_supp(ctx: Context, product_text: str = "", report_no: str = "") -> di
             "over_limit": [t["name"] for t in totals if t["limit"] and t["limit"]["status"] != "within"],
             "conflicts": conf,
             "draft": {k: draft[k] for k in ("draft_id", "times", "why", "spacing_rules", "violations")},
-            "state": state_brief(store)}
+            "state": state_brief(store)} | ({"functional_notes": functional} if functional else {})
 
 
 def make_tools(ctx: Context) -> list[StructuredTool]:
@@ -568,7 +574,8 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
         지금 먹는 영양제와 합친 총량(겹치는 성분, 상한 대비 %: 기존 엔진) → 진행 중 처방과 부딪히는지(기존 엔진, 출처 id) →
         시간표에 넣을 시각 안(draft: 라벨·식사 규칙·간격 규칙, 다른 시각은 그대로). product_text: 상자에 적힌 제품 이름 그대로.
         status=ambiguous면 candidates의 report_no로 다시 부른다. not_found·already_taking이면 conclude(silent).
-        반환: product, ingredients, totals(total, limit.percent·status, overlap), overlap, over_limit,
+        반환: product, ingredients, totals(total, limit.percent·status, overlap, 상한 초과면 over_effect{text, source}),
+        overlap, over_limit, functional_notes(있을 때만: 외국 공식 평가 양에 닿은 기능성 성분, 참고 정보),
         conflicts(has_specific, consult_warning, summary[drug, ingredient, level, resolution, sources], items), draft
         (draft_id, times, why, spacing_rules, violations), state."""
         return _dump(review_supp(ctx, product_text, report_no))

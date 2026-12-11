@@ -50,6 +50,9 @@ FULL_TABLES = [
     "upper_limits", "intake_reference", "timing_rules", "atc_names", "drug_classes", "user_medicine_classes",
     "user_conditions", "user_allergy_options", "conditions", "condition_evidence", "source_materials",
     "drugs", "drug_ingredients",
+    # core decisions #238/#239 (core 7498067): what may happen above an upper limit, and functional ingredients whose
+    # total reaches an amount a foreign body assessed (red yeast rice monacolin K, EPA+DHA)
+    "overdose_effects", "functional_limits",
 ]
 # Schema only (the engine queries them; the demo carries no rows).
 EMPTY_TABLES = ["recalls", "drug_dur", "dur_rules"]

@@ -1,6 +1,6 @@
 # Copied unchanged from supplement-partner (same author, MIT license).
 # Source: 2026-10_supplements-info/src/supplement_checker/engine/intake.py
-# Commit: f2c8a5d8a5981bea3280004e9f15dca264f54a65
+# Commit: 7498067bc71409d480a20183e994497384059653
 """Sums, duplicates and upper limits for a list of products.
 
 Amounts are the daily amounts stored in the knowledge base (the official amount counts as one day unless the
@@ -37,6 +37,20 @@ NOTE_TOTAL ="상한은 식사와 보충제를 합친 총량 기준이에요. 식
 OVER_NOTES = {"vitamin_d": "하루 100 µg(4,000 IU)을 넘는 비타민 D는 결핍을 진단받고 의사 감독과 혈액검사 아래 몇 주 쓰는 치료 용량이에요. 의사가 권한 경우가 아니라면 상담해 주세요. 골다공증에도 일반 권고는 하루 800~1,000 IU예요."}
 # Within the upper limit but at a dose where large trials reported harm (decisions #82).
 HIGH_DOSE = {"vitamin_e": (180, "mg α-TE", "하루 180 mg α-TE(합성 400 IU) 이상이에요. 상한 안이지만, 대규모 시험에서 이 정도 용량의 비타민 E는 출혈성 뇌졸중과 전립선암 위험을 높였어요. 꼭 필요한지 의사·약사와 상담해 주세요.")}
+# Above the limit: what the source says may happen (overdose research 2026-12-11). The limit itself is the most
+# that is taken to cause no harm, so the text says what may happen, not that it will.
+SOURCE_KO = {"MEDLINEPLUS": "미국 국립의학도서관 MedlinePlus", "EFSA": "유럽식품안전청"}
+
+
+def over_effect(db: sqlite3.Connection, nutrient: str) -> dict | None:
+    row = memo(db, ("overdose_effects", nutrient), lambda: db.execute(
+        "select effect_ko, source from overdose_effects where nutrient = ?", (nutrient,)).fetchone())
+    if not row:
+        return None
+    who = SOURCE_KO.get(row[1].split("_")[0], row[1])
+    return {"text": row[0], "source": row[1], "note": f"많이 먹으면 생길 수 있는 문제({who}): {row[0]} 상한을 넘었다고 바로 이런 문제가 생긴다는 뜻은 아니에요."}
+
+
 NOTE_UNREAD = "이 성분이 들어 있다고 적혀 있지만 함량을 읽지 못한 제품이 있어요. 실제 합계는 이보다 많을 수 있어요. 해당 제품 라벨의 함량을 확인해 주세요."
 
 
@@ -197,6 +211,10 @@ def check_intake(db: sqlite3.Connection, profile: Profile, products: list[tuple[
             entry["limit"] = {**limit, "percent": percent, "status": "over" if percent > 100 else "within"}
             if entry["limit"]["status"] == "over" and ingredient in OVER_NOTES:
                 notes.append(OVER_NOTES[ingredient])
+            effect = over_effect(db, ul_nutrient) if entry["limit"]["status"] == "over" else None
+            if effect:
+                entry["over_effect"] = {"text": effect["text"], "source": effect["source"]}
+                notes.append(effect["note"])
             if form:
                 notes.append(FORM_NOTES[form])
             alternative = upper_limit(db, ALT_LIMIT[ul_nutrient], profile) if ul_nutrient in ALT_LIMIT and not form else None
