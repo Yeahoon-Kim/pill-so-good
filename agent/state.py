@@ -239,6 +239,14 @@ class StateStore:
         self.db.commit()
         return cur.lastrowid
 
+    def add_supplement_logged(self, report_no: str, name: str, slot: str, active: bool = True,
+                              reason: str | None = None, event_id: str | None = None) -> int:
+        """A supplement the person adds later (supplement_added): logged in `changes`, so `revert` removes it."""
+        return self._logged_insert(
+            "supplements", "insert into supplements (report_no, slot, name, servings, active, paused_reason, paused_event)"
+            " values (?,?,?,?,?,?,?)", (report_no, slot, name, 1.0, 1 if active else 0, None if active else reason,
+                                        None if active else event_id))
+
     def supplements(self, active_only: bool = False) -> list[dict]:
         q = "select * from supplements" + (" where active = 1" if active_only else "") + " order by id"
         return [dict(r) for r in self.db.execute(q)]

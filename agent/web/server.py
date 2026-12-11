@@ -37,7 +37,8 @@ RUNS = ROOT / "runs"
 
 
 PROGRESS_WHAT = {"/api/live/next": "다음 이벤트", "/api/live/decide": "승인·거절 반영",
-                 "/api/live/prescription": "처방 문자", "/api/live/taken": "먹었어"}
+                 "/api/live/prescription": "처방 문자", "/api/live/taken": "먹었어",
+                 "/api/live/add_supplement": "영양제 추가"}
 CORRECTIONS = {"/api/live/untake": "dose_untaken", "/api/live/stock": "stock_set", "/api/live/revert": "revert",
                "/api/live/cancel": "prescription_cancel", "/api/live/supplement": "supplement_set"}
 
@@ -109,6 +110,18 @@ class Progress(BaseCallbackHandler):
                     break
 
 
+def demo_products() -> list[dict]:
+    """Suggestions for the live '영양제 추가' box: the demo DB's products (names as on the box), addable ones first."""
+    from ..tools import open_kb
+    kb = open_kb()
+    try:
+        rows = kb.execute("select p.name, d.slot, d.role from demo_products d join products p using (report_no) "
+                          "order by d.role = 'addable' desc, d.role = 'alternative' desc, d.rowid").fetchall()
+    finally:
+        kb.close()
+    return [{"name": n, "slot": s, "role": r} for n, s, r in rows]
+
+
 class ApiError(Exception):
     def __init__(self, status: int, message: str):
         super().__init__(message)
@@ -156,6 +169,8 @@ def render(records: list[dict], stores: dict[str, StateStore | None], snapshots:
         st["tokens"], st["cost"] = tok, views.cost(tok)
         st["expect"] = ((st["event"] or {}).get("expect") or {}).get("action")
         st["plain_steps"] = views.plain_steps([t["name"] for t in st["tools"]])
+        if st["type"] == "supplement_added":
+            st["product"] = views.product_summary(st)
         if st["type"] == "dose_taken":       # what was taken: what the gate recorded (old runs have no items)
             d = (st["gate"] or {}).get("detail") or {}
             got = [{"ref": r["ref"], "name": r["name"]} for r in d.get("recorded", []) + d.get("duplicate", [])]
@@ -239,6 +254,13 @@ class Live:
         if not text.strip():
             raise ApiError(HTTPStatus.BAD_REQUEST, "처방 문자를 입력해 주세요.")
         self._handle({"id": self._uid(), "type": "prescription_added", "at": (at or self.clock)[:16], "text": text.strip()})
+
+    def add_supplement(self, text: str, at: str | None) -> None:
+        """'영양제 추가': the product name as on the box (supplement_added; the gate / agent decide)."""
+        self._need_no_pending()
+        if not text.strip():
+            raise ApiError(HTTPStatus.BAD_REQUEST, "영양제 제품 이름을 입력해 주세요.")
+        self._handle({"id": self._uid(), "type": "supplement_added", "at": (at or self.clock)[:16], "text": text.strip()})
 
     def taken(self, at: str | None, items: list[str] | None, slot: str | None = None) -> None:
         """'먹었어': items = refs or names (empty = everything due at the slot); slot = that dose time (the reminder's,
@@ -393,7 +415,7 @@ class App:
         trs = tracks()
         return {"default_model": self.default_model or os.getenv("AGENT_MODEL") or "기본(Haiku)",
                 "tracks": [{k: v for k, v in t.items() if k in ("id", "fixture", "note", "events")} for t in trs.values()],
-                "runs": list_runs(), "live": self.live is not None,
+                "runs": list_runs(), "live": self.live is not None, "products": demo_products(),
                 "persona": persona_summary(next(iter(trs.values()))["persona"])}
 
     def post(self, path: str, body: dict) -> dict:
@@ -420,6 +442,8 @@ class App:
             live.decide(body.get("decisions") or {}, body.get("message"))
         elif path == "/api/live/prescription":
             live.prescription(body.get("text", ""), body.get("at"))
+        elif path == "/api/live/add_supplement":
+            live.add_supplement(body.get("text", ""), body.get("at"))
         elif path == "/api/live/taken":
             live.taken(body.get("at"), body.get("items"), body.get("slot"))
         elif path in CORRECTIONS:

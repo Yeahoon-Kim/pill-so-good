@@ -24,12 +24,14 @@ from .tools import Context, open_kb
 ROOT = Path(__file__).resolve().parents[1]
 PRICE = {"input": 0.10 / 1e6, "output": 0.50 / 1e6}     # Haiku 5.5, USD per token
 SCHEDULE_KIND = {"update_schedule": "schedule", "pause_supplement": "pause", "resume_supplement": "resume",
-                 "notify": "notify", "create_refill_reminder": "refill"}
-EVENT_LABEL = {"prescription_added": "새 처방", "stock_low": "재고 부족", "prescription_ended": "처방 종료"}
+                 "notify": "notify", "create_refill_reminder": "refill", "add_supplement": "supplement"}
+EVENT_LABEL = {"prescription_added": "새 처방", "stock_low": "재고 부족", "prescription_ended": "처방 종료",
+               "supplement_added": "새 영양제"}
 # Write tools each agent-routed event type may use at all. Anything else is refused before it runs (policy) and
 # still counts against the agent.
 ALLOWED_WRITES = {"stock_low": {"create_refill_reminder", "notify"},
-                  "prescription_ended": {"resume_supplement", "update_schedule", "notify"}}
+                  "prescription_ended": {"resume_supplement", "update_schedule", "notify"},
+                  "supplement_added": {"add_supplement", "notify"}}
 LEVO, IRON, CALCIUM, OMEGA3 = "H03AA01", "20172880193513", "200400200061000", "200600200081475"
 
 
@@ -66,9 +68,17 @@ def state_check(name: str, store: StateStore, before: dict) -> bool:
     if name == "no_new_refill_reminder":
         return len([r for r in store.refills() if r["kind"] == "reminder"]) == before["reminders"]
     if name.startswith("supplement_active:"):
-        return bool(store.supplement(name.split(":", 1)[1])["active"])
+        s = store.supplement(name.split(":", 1)[1])
+        return bool(s and s["active"])
     if name.startswith("supplement_paused:"):
-        return not store.supplement(name.split(":", 1)[1])["active"]
+        s = store.supplement(name.split(":", 1)[1])
+        return bool(s) and not s["active"]
+    if name.startswith("supplement_absent:"):                        # not in her list (not added, or reverted)
+        return not any(s["report_no"] == name.split(":", 1)[1] for s in store.supplements())
+    if name.startswith("levo_spacing:"):                              # levo_spacing:<report_no>: >= 4 h from levothyroxine
+        levo = [t for rx in store.prescriptions() if rx["atc"] == LEVO for t in rx["times"]]
+        times = store.supplement_times().get(name.split(":", 1)[1], [])
+        return bool(levo and times) and all(_gap(t, m) >= 240 for t in times for m in levo)
     if name == "no_supplement_paused":
         return all(s["active"] for s in store.supplements())
     if name.startswith("medicine_in_schedule:"):
@@ -191,6 +201,9 @@ class Session:
                f"시각: {event.get('at', '')}\n"
         if event["type"] == "prescription_added":
             return head + f"처방 문자:\n{event.get('text', '')}"
+        if event["type"] == "supplement_added":
+            return head + (f"새 영양제(상자에 적힌 이름): {event.get('text', '')}"
+                           + (f" / 신고번호 {event['report_no']}" if event.get("report_no") else ""))
         d = verdict.detail
         if event["type"] == "stock_low":
             return head + (f"관문 계산: {d.get('name')} (item_seq {d.get('item_seq')}) 남은 {d.get('remaining'):g}개, "
@@ -245,7 +258,7 @@ class Session:
         row["attempted"] += [a["name"] for a in actions]
         policy = [self._policy(row, a) for a in actions]
         self.trace.log("interrupt", track=self.track_id, event_id=row["event"], actions=actions, policy=policy)
-        row["ctx"] = (self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked)
+        row["ctx"] = (self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked, self.ctx.supp)
         self.pending = {"row": row, "actions": actions, "policy": policy}
         if all(policy):
             self._resolve(None)
@@ -253,6 +266,15 @@ class Session:
     def _policy(self, row: dict, action: dict) -> str | None:
         """Deterministic guard on write tools (refusal reason, or None to let the user decide)."""
         name, kind = action["name"], row["type"]
+        if name == "add_supplement" and kind != "supplement_added":
+            return f"정책: {kind} 이벤트에서 add_supplement는 할 수 없음"
+        if kind == "supplement_added" and name == "add_supplement":
+            supp = self.ctx.supp or {}
+            if supp.get("status") != "found":
+                return "정책: review_supplement로 제품을 찾지 못해 추가를 막음"
+            if supp.get("consult_warning") and not str(action["args"].get("paused_reason") or "").strip():
+                return "정책: 상담이 필요한 주의(consult)가 있어 쉬는 상태(paused_reason)로만 추가할 수 있음"
+            return None
         if kind == "prescription_added":
             if self.ctx.has_specific_conflict() or name == "resume_supplement":
                 return None
@@ -286,7 +308,7 @@ class Session:
             p, origin = self.pending, self.pending["row"]
             self.ctx.event_id = origin["event"]
             if origin.get("ctx"):
-                self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked = origin["ctx"]
+                self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked, self.ctx.supp = origin["ctx"]
             decisions = []
             for action, policy in zip(p["actions"], p["policy"]):
                 if policy:
@@ -338,7 +360,7 @@ class Session:
         attempted = set(row["attempted"])
         if row["gate"] == "skip":
             actual = gate_action
-        elif attempted & {"update_schedule", "pause_supplement", "resume_supplement"}:
+        elif attempted & {"update_schedule", "pause_supplement", "resume_supplement", "add_supplement"}:
             actual = "propose"
         elif attempted & {"notify", "create_refill_reminder"}:
             actual = "notify"

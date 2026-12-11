@@ -242,3 +242,32 @@ def test_evidence_from_bundled_review_results():
     assert old and old[0]["title"] == "철 → 갑상선호르몬" and old[0]["sources"][0]["id"] == "ODS_FE"
     clean = {"status": "recorded", "drug": {"name": "타이레놀"}, "conflicts": {"items": [], "note": "없음"}}
     assert views.evidence({"tools": [{"name": "review_prescription", "result": json.dumps(clean)}], "gate": None})[0]["level"] == "none"
+
+
+def test_live_add_supplement_card_evidence_and_revert(app):
+    """'영양제 추가' in live mode: product card in the feed, approval card, evidence table, then 되돌리기."""
+    app.post("/api/live/start", {"track": "demo"})
+    v = app.post("/api/live/next", {})                           # L1 → proposal, approve it
+    v = app.post("/api/live/decide", {"decisions": {"update_schedule": "approve", "notify": "approve"}})
+    meta = app.meta()
+    assert any(p["name"] == "뼈 건강엔 칼슘마그네슘" and p["role"] == "addable" for p in meta["products"])
+    with pytest.raises(ApiError):
+        app.post("/api/live/add_supplement", {"text": "  "})
+    v = app.post("/api/live/add_supplement", {"text": "뼈 건강엔 칼슘마그네슘", "at": "2026-12-04T20:10"})
+    st = v["steps"][-1]
+    assert st["type"] == "supplement_added" and st["mark"] == "제안 · 승인 대기"
+    assert st["product"]["name"] == "뼈 건강엔 칼슘마그네슘" and any("칼슘 합계 900 mg" in x for x in st["product"]["overlap"])
+    card = next(a for a in v["pending"]["actions"] if a["tool"] == "add_supplement")
+    assert card["slot"] == "칼슘마그네슘" and card["changes"][0]["to"] == ["19:00"]
+    kinds = [e["kind"] for e in st["evidence"]]
+    assert kinds[:2] == ["product", "slot"] and "engine" in kinds
+    assert any(r["name"] == "칼슘" and r["total"] == "900 mg" for r in st["evidence"][0]["rows"])
+    assert any("ODS_SCOOP2011" in e["text"] for e in st["evidence"] if e["kind"] == "slot")
+    v = app.post("/api/live/decide", {"decisions": {"add_supplement": "approve", "notify": "approve"}})
+    assert any(s["report_no"] == "200400150831812" for s in v["current_state"]["supplements"])
+    uid = st["id"]
+    v = app.post("/api/live/revert", {"target": uid})
+    assert v["steps"][-1]["mark"] == "되돌림"
+    assert not any(s["report_no"] == "200400150831812" for s in v["current_state"]["supplements"])
+    v = app.post("/api/live/add_supplement", {"text": "대원헬스 철분35"})          # already in her list: gate, quiet
+    assert v["steps"][-1]["mark"] == "건너뜀" and v["pending"] is None

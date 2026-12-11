@@ -42,3 +42,11 @@ def test_demo_replays_with_stub(tmp_path):
     assert data["states"][by_step["L07"]["key"]]["stock"][0]["status"] == "unknown"
     assert data["states"][by_step["L06-late"]["key"]]["stock"][0]["remaining"] == 24
     assert by_step["PROF"]["mark"] == "설정"
+    # new supplements: recognised product + slot (M1), ginseng kept paused with warfarin (HS1), duplicate quiet (M2)
+    assert by["M1"]["actual"] == "propose" and by["HS1"]["actual"] == "propose" and by["M2"]["gate"] == "skip"
+    st = data["states"][by_step["HS1-ok"]["key"]]
+    hs = next(s for s in st["supplements"] if s["report_no"] == "2015000215265")
+    assert not hs["active"] and "상담 전까지" in hs["paused_reason"]
+    srcs = {x["id"] for e in by_step["HS1"]["evidence"] for x in e["sources"]}
+    assert {"MFDS_HID_DRUG", "MFDS_I2710"} <= srcs                       # official ginseng × anticoagulant sources
+    assert by["W2"]["gate"] == "skip" and by["L2"]["gate"] == "skip"     # refills not re-asked after the adds

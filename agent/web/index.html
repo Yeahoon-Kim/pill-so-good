@@ -95,6 +95,18 @@
   .noti.warnc { border-left-color: var(--warn); }
   .noti.warnc .nt { color: var(--warn); }
   .noti .sub { font-size: 13px; color: var(--sub); }
+  .prod { align-self: flex-start; max-width: 92%; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+          border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+  .prod.warnc { border-left-color: var(--warn); }
+  .prod .nt { font-weight: 700; color: var(--accent); font-size: 13.5px; }
+  .prod.warnc .nt { color: var(--warn); }
+  .prod .pn { font-weight: 700; }
+  .prod .sub { font-size: 13px; color: var(--sub); margin-top: 2px; }
+  table.ing { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 5px 0 3px; font-variant-numeric: tabular-nums; }
+  table.ing th { text-align: left; font-weight: 600; color: var(--sub); font-size: 12.5px; padding: 2px 6px 2px 0; border-bottom: 1px solid var(--line); }
+  table.ing td { padding: 3px 6px 3px 0; border-bottom: 1px solid var(--line2); vertical-align: top; }
+  table.ing td.over { color: var(--warn); font-weight: 700; }
+  table.ing .w { font-size: 12px; color: var(--faint); }
   .quiet { align-self: center; font-size: 13px; color: var(--quiet); padding: 1px 10px; text-align: center; }
   .quiet::before { content: ""; display: inline-block; width: 18px; height: 1px; background: #c8c7c0; vertical-align: middle; margin-right: 8px; }
   .quiet::after { content: ""; display: inline-block; width: 18px; height: 1px; background: #c8c7c0; vertical-align: middle; margin-left: 8px; }
@@ -129,6 +141,7 @@
 
   #composer { border-top: 1px solid var(--line2); background: var(--panel); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
   #composer textarea { width: 100%; height: 54px; resize: vertical; font-size: 14px; }
+  #composer #sup-text { flex: 1; min-width: 0; font-size: 14px; }
   #composer .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   #composer .row .lbl { font-size: 13px; color: var(--sub); }
   #composer input[type=datetime-local] { font-size: 13.5px; flex: 1; min-width: 0; }
@@ -279,6 +292,8 @@
       <textarea id="rx-text" placeholder="처방 문자 붙여넣기 (예: 씬지로이드정0.1mg 1정 1일 1회 아침 식전 30일분)"></textarea>
       <div class="row"><button id="rx-send">처방 문자 입력</button><button id="taken">먹었어</button>
         <span class="lbl">시각</span><input type="datetime-local" id="clock"></div>
+      <div class="row"><input id="sup-text" list="sup-list" placeholder="새 영양제 · 상자에 적힌 제품 이름 (예: 뼈 건강엔 칼슘마그네슘)" aria-label="새 영양제 제품 이름">
+        <datalist id="sup-list"></datalist><button id="sup-send">영양제 추가</button></div>
       <div id="taken-pick" hidden></div>
     </div>
   </section>
@@ -330,7 +345,8 @@ async function api(path, body) {
 // Nothing shows for the first 350 ms, so rule-gate events (instant) never flicker.
 function watchProgress(path) {
   const t0 = Date.now(), nx = S.view && S.view.next_event;
-  const opening = /prescription/.test(path) || (/next/.test(path) && nx && nx.type === "새 처방") ? "처방 문자 읽는 중"
+  const opening = /add_supplement/.test(path) || (/next/.test(path) && nx && nx.type === "영양제 추가") ? "제품 이름 읽는 중"
+    : /prescription/.test(path) || (/next/.test(path) && nx && nx.type === "새 처방") ? "처방 문자 읽는 중"
     : /decide/.test(path) ? "승인한 내용 반영 중" : "상황 읽는 중";
   let el = null, timer = null, last = null, alive = true;
   const draw = () => {
@@ -382,6 +398,7 @@ function quietWhy(st) {
   if (st.type === "prescription_added") return g.route === "skip" ? "같은 약 재처방 · 이미 점검함" : "확인된 충돌 없음 · 알릴 것 없음";
   if (st.type === "stock_low") return /이미/.test(r) ? "약이 곧 떨어지지만 진료 예약이 이미 있음" : first(r, 40);
   if (st.type === "prescription_ended") return "되돌릴 영양제·시간표 없음";
+  if (st.type === "supplement_added") return g.route === "skip" ? "이미 목록에 있는 영양제 · 새로 넣지 않음" : first(r, 40);
   return first(r, 40);
 }
 
@@ -399,6 +416,9 @@ function actTitle(a) {
     case "resume_supplement": return `${who.replace(/ 다시 먹기$/, "")} 다시 먹기`;
     case "notify": return /^\[경고\]/.test((a.lines || [])[0] || "") ? "주의 알림 보내기" : "안내 알림 보내기";
     case "create_refill_reminder": return `재처방 준비 알림 (${md((a.args || {}).date)}까지 방문)`;
+    case "add_supplement": {
+      const who = a.slot || a.product || "새 영양제", to = ((a.changes || [])[0] || {}).to || [];
+      return (a.args || {}).paused_reason ? `${who} 목록에 추가 · 상담 전까지 쉬는 상태` : `${who} 추가 · ${to.join(", ")}에 먹기`; }
   }
   return a.label;
 }
@@ -407,10 +427,15 @@ function actLine(a) {
   if (a.tool === "notify") return first(L[0].replace(/^\[(경고|안내)\]\s*/, ""), 120);
   if (a.tool === "pause_supplement" || a.tool === "resume_supplement") return L[1] ? first(L[1].replace(/^이유:\s*/, ""), 110) : "";
   if (a.tool === "create_refill_reminder") return first(L[1] || "", 110);
+  if (a.tool === "add_supplement") return first((a.args || {}).paused_reason || L[0] || "", 120);
   if (a.tool === "update_schedule" && !(a.changes || []).length) return first(L[0], 110);
   return "";
 }
 function actChanges(a) {
+  if (a.tool === "add_supplement") {
+    const c = (a.changes || [])[0];
+    return c ? `<div class="chg"><span>${esc(c.name)} <s>없음</s> → <b>${esc(c.to.join(", "))}</b>${(a.args || {}).paused_reason ? " (쉬는 중)" : ""}</span></div>` : "";
+  }
   const ch = (a.changes || []).filter((c) => c.from.join() !== c.to.join());
   return ch.length ? `<div class="chg">${ch.map((c) => `<span>${esc(nm(c.name))} <s>${esc(c.from.join(", ") || "-")}</s> → <b>${esc(c.to.join(", ") || "-")}</b></span>`).join("")}</div>` : "";
 }
@@ -420,6 +445,7 @@ function actMore(a) {
     const q = (a.questions || []).length ? `\n\n약사에게 물어볼 것\n` + a.questions.map((x, i) => `${i + 1}. ${x}`).join("\n") : "";
     return `<details onclick="event.stopPropagation()"><summary>알림 전문 보기</summary><div>${esc(msg + q)}</div></details>`;
   }
+  if (a.tool === "add_supplement" && a.lines[0]) return `<details onclick="event.stopPropagation()"><summary>제안 전문 보기</summary><div>${esc(a.lines.join("\n"))}</div></details>`;
   if (a.tool === "create_refill_reminder" && a.lines[1]) return `<details onclick="event.stopPropagation()"><summary>전문 보기</summary><div>${esc(a.lines[1])}</div></details>`;
   return "";
 }
@@ -539,6 +565,14 @@ function feedStep(st, undone = {}) {
     case "setup": B.push(`<div class="sys">시작 상태${st.text ? " · " + esc(first(st.text, 60)) : ""}</div>`); break;
     case "prescription_added":
       B.push(`<div class="from in">약국 문자</div><div class="bubble sms in">${esc(st.text)}</div>`); assistant(); break;
+    case "supplement_added": {
+      me(`새 영양제 · ${st.text}`);
+      const p = st.product;
+      if (p) B.push(`<div class="prod ${p.warning ? "warnc" : ""}"><div class="nt">비서 · 제품 확인</div><div class="pn">${esc(p.name)}</div>
+        <div class="sub">하루 ${esc(p.ingredients.join(" · "))}</div>
+        ${p.overlap.length ? `<div class="sub">겹치는 성분 · ${esc(p.overlap.join(" · "))}</div>` : ""}
+        ${p.warning ? `<div class="sub" style="color:var(--warn)">지금 먹는 약과 함께 먹을 때 주의가 있어요 (공식 자료)</div>` : p.times.length ? `<div class="sub">넣을 시각 · ${esc(p.times.join(", "))}</div>` : ""}</div>`);
+      assistant(); break; }
     case "dose_due":
       if (c === "act") {
         const names = (d.reminded || []).map((x) => nm(x.name, x.ref));
@@ -560,7 +594,7 @@ function feedStep(st, undone = {}) {
       me(`진료 예약 등록 · ${(ev.note || "").startsWith(md(ev.date)) ? "" : md(ev.date) + " "}${ev.note || ""}`.trim()); B.push(`<div class="rec">✓ 기록함 · 재처방 예약으로 저장</div>`); break;
     case "user_decision": {
       const ds = st.decisions.filter((x) => x.by === "user");
-      const parts = ds.map((x) => `${(x.tool === "notify" ? "알림" : x.tool === "update_schedule" ? "시간표 변경" : x.tool === "create_refill_reminder" ? "재처방 알림" : x.tool === "pause_supplement" ? "영양제 쉬기" : "다시 먹기")} ${x.decision === "approve" ? "승인" : "거절"}`);
+      const parts = ds.map((x) => `${(x.tool === "notify" ? "알림" : x.tool === "update_schedule" ? "시간표 변경" : x.tool === "create_refill_reminder" ? "재처방 알림" : x.tool === "pause_supplement" ? "영양제 쉬기" : x.tool === "add_supplement" ? "영양제 추가" : "다시 먹기")} ${x.decision === "approve" ? "승인" : "거절"}`);
       const msg = (ds.find((x) => x.message) || {}).message;
       me((parts.length ? [...new Set(parts)].join(" · ") : "결정 없음") + (msg ? `\n"${msg}"` : "")); break; }
     case "profile": {
@@ -659,7 +693,13 @@ function diffStates(a, b, only) {
   }
   for (const [k, { e }] of A) if (!Bm.has(k)) out.push(`<b>${esc(label(e))}</b> 시간표에서 뺌`);
   const sa = new Map((a.supplements || []).map((s) => [s.id, s]));
-  for (const s of b.supplements || []) { const o = sa.get(s.id); if (o && !!o.active !== !!s.active) out.push(`<b>${esc(s.slot)}</b> ${s.active ? "다시 먹기 시작" : "잠시 쉬기 시작"}`); }
+  for (const s of b.supplements || []) {
+    const o = sa.get(s.id);
+    if (!o) out.push(`<b>${esc(s.slot)}</b> 영양제 목록에 추가${s.active ? "" : ` · 쉬는 상태 (${esc(first(s.paused_reason || "", 40))})`}`);
+    else if (!!o.active !== !!s.active) out.push(`<b>${esc(s.slot)}</b> ${s.active ? "다시 먹기 시작" : "잠시 쉬기 시작"}`);
+  }
+  const sb = new Set((b.supplements || []).map((s) => s.id));
+  for (const s of a.supplements || []) if (!sb.has(s.id)) out.push(`<b>${esc(s.slot)}</b> 영양제 목록에서 뺌`);
   const ka = new Map((a.stock || []).map((s) => [s.item_seq, s]));
   for (const s of b.stock || []) {
     const o = ka.get(s.item_seq);
@@ -702,7 +742,7 @@ function judgeCard(st) {
     <div class="what">${esc(st.type === "dose_taken" ? "사용자가 ‘먹었어’를 누름" : st.type === "stock_low" ? "약이 곧 떨어짐" : st.type === "user_decision" ? "사용자가 승인·거절함" : st.type_label)}</div>
     <div class="when">${esc(fmtDay(day(st.at)))} ${esc(hm(st.at))}</div>`;
   if (ev.note && ev.text) h += `<div class="scene">장면 · ${esc(ev.note)}</div>`;
-  if (st.type === "prescription_added" && st.text) h += `<div class="input">${esc(st.text)}</div>`;
+  if ((st.type === "prescription_added" || st.type === "supplement_added") && st.text) h += `<div class="input">${esc(st.text)}</div>`;
   else if (st.type === "stock_low" && ev.stock) h += `<div class="input">${esc(stockLine(ev.stock))} · ${esc(md(ev.stock.last_dose_on))}까지 먹을 수 있음${ev.stock.refill_basis ? " · " + esc(ev.stock.refill_basis) : ""}</div>`;
   else if (st.type === "dose_untaken") h += `<div class="scene">${esc(undoText(st))}</div>`;
   else if (st.type === "dose_taken") h += `<div class="scene">먹었어${takenNames(st) ? " · " + esc(takenNames(st)) : ""}${(st.event || {}).slot ? ` · ${esc(md(day(st.event.slot)))} ${esc(hm(st.event.slot))} 회차` : ""}</div>`;
@@ -722,11 +762,14 @@ function judgeCard(st) {
   const diff = u && (u.changes || []).length ? null : diffStates(prevState(st), stateOf(st), only);   // undo: listed above
   if (diff) h += `<h3>바뀐 것</h3>` + (diff.length ? `<ul class="changes">${diff.map((x) => `<li>${x}</li>`).join("")}</ul>`
     : `<div class="none">${st.mark_class === "pending" ? "아직 없음 — 사용자의 답을 기다리는 중" : st.cards.length ? "승인한 뒤에 바뀜 — 바로 다음 ‘사용자 결정’ 항목에서 보입니다" : "바뀐 것 없음"}</div>`);
+  const ingT = (rows) => `<table class="ing"><tr><th>성분</th><th>이 제품 (하루)</th><th>합계</th><th>상한 대비</th></tr>` +
+    rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.amount)}</td><td>${esc(r.total)}${r.with.length ? `<div class="w">+ ${esc(r.with.map((x) => drug(x)).join(", "))}</div>` : ""}</td><td class="${r.status && r.status !== "within" ? "over" : ""}">${esc(r.limit)}</td></tr>`).join("") + `</table>`;
   const evH = (e) => `<div class="ev ${esc(e.level)}"><b>${esc(e.title)}</b>
-      ${e.text ? `<div>${esc(e.text)}${e.advice ? " — " + esc(e.advice) : ""}</div>` : ""}
+      ${e.text ? `<div>${esc(e.text)}${e.advice ? " — " + esc(e.advice) : ""}</div>` : ""}${e.rows ? ingT(e.rows) : ""}
       ${e.sources.map((s) => `<div class="src">출처 <code>${esc(s.id)}</code> ${esc(s.title || "")}${s.publisher ? " · " + esc(s.publisher) : ""}</div>`).join("")}</div>`;
-  if (st.evidence.length) h += `<h3>근거와 출처</h3>` + st.evidence.slice(0, 2).map(evH).join("") +
-    (st.evidence.length > 2 ? `<details class="made"><summary>근거 ${st.evidence.length - 2}개 더 보기</summary>${st.evidence.slice(2).map(evH).join("")}</details>` : "");
+  const shown = st.type === "supplement_added" ? 3 : 2;      // product table, slot or warning, first engine item
+  if (st.evidence.length) h += `<h3>근거와 출처</h3>` + st.evidence.slice(0, shown).map(evH).join("") +
+    (st.evidence.length > shown ? `<details class="made"><summary>근거 ${st.evidence.length - shown}개 더 보기</summary>${st.evidence.slice(shown).map(evH).join("")}</details>` : "");
   return h + devStep(st) + `</div>`;
 }
 
@@ -822,7 +865,7 @@ function renderHeader() {
       const ds = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
       const its = steps.filter((s) => day(s.at) === ds);
       const rej = its.some((s) => s.mark_class === "reject" && s.type !== "user_decision"), ask = its.some((s) => s.cards.length);
-      const tip = its.filter((s) => s.cards.length || ["prescription_added", "prescription_ended", "stock_low", "profile"].includes(s.type))
+      const tip = its.filter((s) => s.cards.length || ["prescription_added", "supplement_added", "prescription_ended", "stock_low", "profile"].includes(s.type))
         .map((s) => `${hm(s.at)} ${s.type_label} · ${kindOf(s).badge}`).join("\n");
       strip += `<button class="day ${ds === cur ? "cur" : cur && ds < cur ? "past" : ""}" data-day="${ds}" ${its.length ? "" : "disabled"} title="${esc(fmtDay(ds) + (tip ? "\n" + tip : ""))}">
         <span class="dot ${rej ? "rej" : ask ? "ask" : ""}"></span>${t.getDate()}<span class="bar"></span></button>`;
@@ -852,7 +895,8 @@ function renderHeader() {
   }
   $("composer").hidden = !(S.mode === "live" && v) || !!(v && v.pending);   // while a proposal waits, the phone shows only the approval card
   if (S.mode === "live" && v && document.activeElement !== $("clock")) $("clock").value = v.clock || "";
-  ["rx-send", "taken"].forEach((id) => $(id).disabled = !!(v && v.pending));
+  ["rx-send", "taken", "sup-send"].forEach((id) => $(id).disabled = !!(v && v.pending));
+  if (m && m.products && !$("sup-list").children.length) $("sup-list").innerHTML = m.products.map((x) => `<option value="${esc(x.name)}">${esc(x.slot)}</option>`).join("");
   renderPick();
   // developer bar
   $("dev").hidden = !S.dev;
@@ -919,6 +963,8 @@ $("mode").querySelectorAll("button").forEach((b) => b.onclick = () => { if (b.da
 $("devbtn").onclick = () => { S.dev = !S.dev; renderHeader(); };
 $("prev").onclick = () => move(-1);
 $("next").onclick = () => move(1);
+$("sup-send").onclick = async () => { const t = $("sup-text").value; setView(await api("/api/live/add_supplement", { text: t, at: $("clock").value || null }), true); $("sup-text").value = ""; };
+$("sup-text").onkeydown = (e) => { if (e.key === "Enter") $("sup-send").click(); };
 $("rx-send").onclick = async () => { const t = $("rx-text").value; setView(await api("/api/live/prescription", { text: t, at: $("clock").value || null }), true); $("rx-text").value = ""; };
 // "먹었어" before the reminder: a checklist of what is due in the nearest slot (all ticked), then 기록
 $("taken").onclick = () => { S.pick = S.pick ? null : {}; renderPick(); };

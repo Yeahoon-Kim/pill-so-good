@@ -70,6 +70,8 @@ class RuleBasedChatModel(BaseChatModel):
             if "review_event" not in results:
                 return AIMessage(content="", tool_calls=[self._call("review_event")])
             return self._ended(results)
+        if "(supplement_added)" in event_text:
+            return self._supplement(event_text, results)
         rx = parse_prescription(event_text.split("처방 문자:", 1)[-1])
         review = results.get("review_prescription")
         if review is None or review.get("status") == "ambiguous":
@@ -143,6 +145,49 @@ class RuleBasedChatModel(BaseChatModel):
         for r in (review, ev):
             if r and r.get("state"):
                 results["get_state"] = {"profile": {"notify_level": r["state"].get("notify_level")}}
+
+    # --- new supplement ------------------------------------------------------------------------------------------
+    def _supplement(self, event_text: str, results: dict) -> AIMessage:
+        review = results.get("review_supplement")
+        if review is None or (review.get("status") == "ambiguous" and review.get("candidates")):
+            text = event_text.split("상자에 적힌 이름):", 1)[-1].split(" / 신고번호")[0].strip()
+            args = {"product_text": text}
+            if review:            # pick the first candidate, like the prescription rule
+                args = {"report_no": review["candidates"][0]["report_no"]}
+            return AIMessage(content="", tool_calls=[self._call("review_supplement", **args)])
+        if review.get("status") != "found":
+            return AIMessage(content="", tool_calls=[self._call(
+                "conclude", action="silent", reason=f"영양제: {review.get('status')} — 추가하지 않음")])
+        name, conf, draft = review["product"]["name"], review["conflicts"], review["draft"]
+        if not {"add_supplement", "notify"} & results.keys():
+            when = ", ".join(f"{t['time']} {t['label']}" for t in draft["times"])
+            level = (review.get("state") or {}).get("notify_level", "include_info")
+            consult = [g for g in conf["summary"] if g["resolution"] == "consult" and g["level"] in ("warn", "critical")]
+            if consult:
+                drugs = ", ".join(sorted({g["drug"] for g in consult}))
+                srcs = sorted({x for g in consult for x in g["sources"]})
+                return AIMessage(content="", tool_calls=[
+                    self._call("add_supplement", draft_id=draft["draft_id"], summary=f"{name} {when} (쉬는 상태로 추가)",
+                               paused_reason=f"{drugs} 복용 중: 상담 전까지 시작하지 않기"),
+                    self._call("notify", level="warning",
+                               message=f"{name}: {drugs}와 함께 먹으면 주의가 필요해요({', '.join(srcs)}). "
+                                       "상담 전까지 시작하지 않기를 권해요.",
+                               questions=[f"{g['drug']} 복용 중에 {name}({g['name']})을 먹어도 되나요? "
+                                          f"({', '.join(g['sources'])})" for g in consult][:3])])
+            spacing = [r.split(":")[0] for r in draft.get("spacing_rules", [])]
+            calls = [self._call("add_supplement", draft_id=draft["draft_id"],
+                                summary=f"{name} {when}" + (f", 간격 규칙 {len(spacing)}개 반영" if spacing else ""))]
+            if level == "include_info":
+                amounts = ", ".join(f"{i['name']} {i['amount']:g}{i['unit']}" for i in review["ingredients"] if i["amount"])
+                tot = "; ".join(f"{t['name']} 합계 {t['total']:g}{t['unit']}"
+                                + (f"(상한의 {t['limit']['percent']:g}%)" if t["limit"] else "")
+                                for t in review["totals"] if t["overlap"])
+                calls.append(self._call("notify", level="info",
+                                        message=f"{name}: {amounts}. " + (f"겹치는 성분 {tot}. " if tot else "") + f"{when}에 넣을게요."))
+            return AIMessage(content="", tool_calls=calls)
+        done = [n for n in ("add_supplement", "notify") if n in results]
+        return AIMessage(content="", tool_calls=[self._call(
+            "conclude", action="propose", reason=f"{name}: {', '.join(done)}")])
 
     # --- step 2 --------------------------------------------------------------------------------------------------
     def _stock_low(self, results: dict) -> AIMessage:

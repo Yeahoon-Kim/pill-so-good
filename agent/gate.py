@@ -17,6 +17,10 @@ Step 2 rules (same answer every time, no LLM):
 - `prescription_ended`: mark ended, take its dose times out of the schedule; if a supplement was paused or the schedule
   changed because of that prescription → agent (resume / restore proposal, S11); otherwise silent with the reason.
 
+New supplement (`supplement_added`, the person types the product name from the box, or a report_no):
+- the same product is already in her list (report_no, or its full name in the text) → silent with the reason;
+- otherwise → agent (finding the product, reading its amounts and checking it needs interpretation).
+
 User corrections (undo; the person's own action, so no LLM and no approval; docs/design.md section 5-1):
 - `dose_untaken`: take back a "먹었어" (by `ref` = that event id, `slot`, or the latest press); stock is recomputed.
 - `stock_set`: the person counted the pills; the count replaces the history before it (also the way out of "모름").
@@ -69,6 +73,8 @@ def decide(event: dict, store: StateStore) -> GateResult:
     if kind in UNDO:
         with store.acting(event["id"], "user"):
             return UNDO[kind](event, store)
+    if kind == "supplement_added":
+        return _supplement_added(event, store)
     if kind == "stock_low":
         return GateResult("agent", "재고 부족: 재처방이 이미 등록됐는지 확인하고 준비 안내를 쓸지 에이전트가 판단", event.get("stock", {}))
     return GateResult("agent", f"{kind}: 규칙으로 정할 수 없어 에이전트가 판단")
@@ -99,6 +105,22 @@ def _prescription(event: dict, store: StateStore) -> GateResult:
         f"같은 약 재처방({rx['match_name']}, {rx['atc']}): 같은 영양제 구성으로 이미 점검·처리함"
         f"({', '.join(kinds)}; 첫 처리 이벤트 {handled[0]['event_id']}). 시간표 유지, 새 알림 없음.",
         {"atc": rx["atc"], "handled": kinds, "refill_end": refill["end"]})
+
+
+def _supplement_added(event: dict, store: StateStore) -> GateResult:
+    text, no = (event.get("text") or "").strip(), (event.get("report_no") or "").strip()
+    if not text and not no:
+        return GateResult("skip", "영양제 추가: 제품 이름(text)이나 신고번호(report_no)가 없어 처리하지 않음")
+    q = _norm(text)
+    for s in store.supplements():
+        if (no and s["report_no"] == no) or (q and len(_norm(s["name"])) >= 4 and _norm(s["name"]) in q):
+            state = "먹는 중" if s["active"] else f"쉬는 중({s['paused_reason'] or '이유 없음'})"
+            first = store.db.execute("select event_id from changes where kind = 'supplements' and target = ? "
+                                     "and before = 'null' order by id limit 1", (str(s["id"]),)).fetchone()
+            return GateResult("skip", f"이미 목록에 있는 영양제({s['slot'] or s['name']}, {state}): 새로 추가하지 않음, "
+                                      "알릴 것 없음", {"supplement_id": s["id"], "report_no": s["report_no"],
+                                                     "name": s["name"], "added_by": first[0] if first else "setup"})
+    return GateResult("agent", "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함")
 
 
 # --- step 2 ----------------------------------------------------------------------------------------------------------
@@ -374,7 +396,7 @@ def _describe(store: StateStore, c: dict, undone: bool = True) -> dict:
         return {"what": f"{_thing_name(store, kind, ref)} 시간", "before": times(a), "after": times(b)}
     if c["kind"] == "supplements":
         row = a or b
-        st = lambda x: "-" if not x else "먹는 중" if x["active"] else "쉬는 중"
+        st = lambda x: "목록에 없음" if not x else "먹는 중" if x["active"] else "쉬는 중"
         return {"what": row["slot"] or row["name"], "before": st(a), "after": st(b)}
     if c["kind"] == "refills":
         row = a or b

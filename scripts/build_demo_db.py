@@ -20,7 +20,8 @@ import argparse
 import sqlite3
 from pathlib import Path
 
-# Persona supplements first (종합비타민, 오메가3, 칼슘+비타민 D, 철분), then alternatives for each.
+# Persona supplements first (종합비타민, 오메가3, 칼슘+비타민 D, 철분), then alternatives for each, then products the
+# person can add during the story (role "addable").
 PRODUCTS = [
     ("200700170351428", "종합비타민", "persona"),   # 뉴라이프 뉴트리션 종합비타민16
     ("200600200081475", "오메가3", "persona"),                                      # GC녹십자웰빙 초임계 알티지 오메가3
@@ -35,6 +36,12 @@ PRODUCTS = [
     ("202500287596", "칼슘+비타민 D", "alternative"),                               # 3중케어 칼슘마그네슘비타민D
     ("20190009483948", "철분", "alternative"),                                      # 건기남의 액티브 철분 수용성 헴철
     ("200700170351271", "철분", "alternative"),                                     # 더팜 액상 철분
+    # Products the person may add later (supplement_added): a calcium-magnesium tablet (spacing from levothyroxine
+    # and iron, overlaps calcium / vitamin D / zinc / manganese) and two red ginseng products (ginsenosides:
+    # anticoagulant cautions MFDS_HID_DRUG / MFDS_I2710 and the label's own warning).
+    ("200400150831812", "칼슘마그네슘", "addable"),                                 # 뼈 건강엔 칼슘마그네슘
+    ("2015000215265", "홍삼", "addable"),                                           # 홍삼정에브리타임마일드 (한국인삼공사)
+    ("2015000215226", "홍삼", "addable"),                                           # 에브리타임로얄 (한국인삼공사)
 ]
 
 # Copied whole.

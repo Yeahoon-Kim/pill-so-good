@@ -25,7 +25,8 @@ from .engine.profile import Profile
 from .engine.routine import routine
 from .state import StateStore, minutes
 
-WRITE_TOOLS = ("update_schedule", "pause_supplement", "resume_supplement", "notify", "create_refill_reminder")
+WRITE_TOOLS = ("update_schedule", "pause_supplement", "resume_supplement", "notify", "create_refill_reminder",
+               "add_supplement")
 SHORT_COURSE_DAYS = 14        # a prescription this short can pause a supplement it cannot be spaced from
 UNSPECIFIED_GAP_HOURS = 4.0   # engine routine.UNSPECIFIED_GAP (240 min) when the source gives no hours
 
@@ -41,10 +42,11 @@ class Context:
     event_at: str | None = None
     event_type: str | None = None
     detail: dict = field(default_factory=dict)               # the gate's detail for this event (stock, ended rx)
+    supp: dict | None = None        # supplement_added: what review_supplement found (status, consult, draft_id)
 
     def start_event(self, event_id: str, at: str | None = None, type_: str | None = None,
                     detail: dict | None = None) -> None:
-        self.event_id, self.checked, self.conclusion = event_id, {}, None
+        self.event_id, self.checked, self.conclusion, self.supp = event_id, {}, None, None
         self.event_at, self.event_type, self.detail = at, type_, detail or {}
 
     def has_specific_conflict(self) -> bool:
@@ -314,6 +316,186 @@ def review_ev(ctx: Context) -> dict:
     return out
 
 
+# --- a new supplement product (supplement_added) -------------------------------------------------------------------
+
+def _norm_product(text: str) -> str:
+    return re.sub(r"\s+", "", text or "").lower()
+
+
+def find_product(kb, text: str, report_no: str = "") -> tuple[dict | None, list[dict]]:
+    """(the one product the text names, candidates). Products are the demo DB's registered supplements.
+
+    Clear: the report number, a name equal to the text, exactly one (or one longest) name inside the text (the box often
+    adds the brand: '정관장 홍삼정 에브리타임 마일드'), or the text inside exactly one name. Words of the text that
+    appear in several names → (None, candidates): the caller picks one by report_no."""
+    rows = kb.execute("select p.report_no, p.name, p.manufacturer, coalesce(d.slot, '') from products p "
+                      "left join demo_products d using (report_no) order by p.report_no").fetchall()
+    items = [{"report_no": r[0], "name": r[1], "manufacturer": r[2], "category": r[3]} for r in rows]
+    if report_no:
+        hit = [i for i in items if i["report_no"] == report_no.strip()]
+        return (hit[0], hit) if hit else (None, [])
+    q = _norm_product(text)
+    if len(q) < 2:
+        return None, []
+    same = [i for i in items if _norm_product(i["name"]) == q]
+    if len(same) == 1:
+        return same[0], same
+    inside = [i for i in items if _norm_product(i["name"]) in q]
+    if inside:
+        longest = max(len(_norm_product(i["name"])) for i in inside)
+        top = [i for i in inside if len(_norm_product(i["name"])) == longest]
+        return (top[0], inside) if len(top) == 1 else (None, inside)
+    contains = [i for i in items if q in _norm_product(i["name"])]
+    if len(contains) == 1:
+        return contains[0], contains
+    if contains:
+        return None, contains
+    words = [w for w in re.split(r"[\s,()/]+", (text or "").lower()) if len(w) >= 2]
+    loose = [i for i in items if any(w in _norm_product(i["name"]) for w in words)]
+    return None, loose
+
+
+def _product_ingredients(kb, report_no: str) -> list[dict]:
+    names = dict(kb.execute("select id, name_ko from ingredients"))
+    return [{"ingredient": i, "name": names.get(i, raw), "amount": a, "unit": u}
+            for i, raw, a, u in kb.execute("select ingredient_id, raw_name, amount_per_day, unit from product_ingredients "
+                                           "where report_no = ? order by rowid", (report_no,))]
+
+
+def _specific(w: dict) -> bool:
+    """Same filter as `conflicts`: only items tied to the drug (certainty exact/class), never the general label note."""
+    return w["kind"] in ("ingredient_medicine", "label_medicine", "timing") and w.get("certainty") in ("exact", "class")
+
+
+def supplement_conflicts(ctx: Context, report_no: str, name: str, ings: set[str]) -> dict:
+    """Engine check of each active prescription against the supplements + the new product, reduced to the items that
+    involve the new product. Grouped per (drug, ingredient): spacing when a timing rule gives a gap, else consult."""
+    store, kb = ctx.store, ctx.kb
+    products = _products(store) + [(report_no, 1.0)]
+    items, seen = [], set()
+    for rx in store.prescriptions():
+        if rx["item_seq"] in seen:
+            continue
+        seen.add(rx["item_seq"])
+        for w in check(kb, _person(store, [rx["item_seq"]]), products)["warnings"]:
+            if not _specific(w):
+                continue
+            prods = w.get("products") or ([w["product"]] if w.get("product") else [])
+            ing = w.get("ingredient") or (w.get("also") or [{}])[0].get("ingredient")
+            if not (name in prods or (w["kind"] == "timing" and ing in ings)):
+                continue
+            hours = w.get("hours")
+            srcs = [_source(kb, w.get("source"))] + [_source(kb, a.get("source")) for a in w.get("also") or []]
+            items.append({"drug": rx["match_name"], "item_seq": rx["item_seq"], "atc": rx["atc"], "level": w["level"],
+                          "kind": w["kind"], "ingredient": ing, "title": w["title"], "text": w["text"],
+                          "advice": w.get("advice"), "sources": [s for s in srcs if s],
+                          "spacing_hours": (float(hours) if hours not in (None, "") else
+                                            UNSPECIFIED_GAP_HOURS if w["kind"] == "timing" else None),
+                          "official_hours": hours not in (None, "") if w["kind"] == "timing" else None})
+    rank = ["critical", "warn", "note", "info"]
+    ing_names = dict(kb.execute("select id, name_ko from ingredients"))
+    groups: dict[tuple, dict] = {}
+    for it in items:
+        g = groups.setdefault((it["drug"], it["ingredient"] or it["title"]), {
+            "drug": it["drug"], "ingredient": it["ingredient"] or it["title"],
+            "name": ing_names.get(it["ingredient"], it["ingredient"] or it["title"]), "level": "info", "spacing_hours": None,
+            "official_hours": None, "sources": []})
+        g["sources"] += [s["id"] for s in it["sources"] if s["id"] not in g["sources"]]
+        if rank.index(it["level"]) < rank.index(g["level"]):
+            g["level"] = it["level"]
+        if it["kind"] == "timing":
+            g["spacing_hours"], g["official_hours"] = it["spacing_hours"], it["official_hours"]
+    summary = []
+    for g in groups.values():
+        resolution = "spacing" if g["spacing_hours"] else "consult"
+        summary.append({**g, "resolution": resolution, "needs_consult": resolution == "consult" or not g["official_hours"]})
+    consult = [g for g in summary if g["resolution"] == "consult" and g["level"] in ("warn", "critical")]
+    return {"has_specific": bool(items), "consult_warning": bool(consult), "summary": summary,
+            "items": [{k: it[k] for k in ("drug", "level", "ingredient", "title", "text", "advice")} | {
+                "source": it["sources"][0]["id"] if it["sources"] else None,
+                "source_title": it["sources"][0].get("title") if it["sources"] else None,
+                "also_sources": [s["id"] for s in it["sources"][1:]]} for it in items],
+            "note": ("지금 먹는 약과 직접 관련된 주의가 표에 없음(확인된 주의 없음 ≠ 안전)." if not items else
+                     "resolution=spacing: 시간 간격으로 해결(draft가 이미 반영). consult(warn·critical): 상담 전까지 "
+                     "시작하지 않기(쉬는 상태로 추가)를 권함.")}
+
+
+def supplement_draft(ctx: Context, report_no: str, name: str, category: str) -> dict:
+    """Engine routine with the current supplement times kept as they are: the new product gets the slot that fits its
+    label, meal rules and spacing from the fixed medicine times and the other products."""
+    store, kb = ctx.store, ctx.kb
+    med_times: dict[str, list[str]] = {}
+    for rx in store.prescriptions():
+        med_times[rx["item_seq"]] = sorted(set(med_times.get(rx["item_seq"], [])) | set(rx["times"]))
+    current = store.supplement_times()
+    products = _products(store) + [(report_no, 1.0)]
+    r = routine(kb, _person(store, list(med_times)), products, store.life(), med_times, schedule=current)
+    item = next(i for i in r["items"] if i["report_no"] == report_no)
+    rules = [x for x in r["rules"] if name in x["title"]]
+    violations = [v for v in r["violations"] if report_no in v.get("products", [])]
+    times = [{"time": t["time"], "label": t["label"]} for t in item["times"]]
+    draft_id = "d-" + uuid.uuid4().hex[:8]
+    plan = {"draft_id": draft_id, "kind": "add_supplement", "report_no": report_no, "name": name, "slot": category,
+            "times": times,
+            "why": [b["text"] + (f" [{b['source']}]" if b["source"] else "") for b in item["basis"]],
+            "spacing_rules": [f"{x['title']}: {x['minutes'] // 60}시간 [{x['source']}]" if x["minutes"] % 60 == 0 else
+                              f"{x['title']}: {x['minutes']}분 [{x['source']}]" for x in rules],
+            "violations": [v["text"] + (f" [{v['source']}]" if v.get("source") else "") for v in violations],
+            "entries": [{"kind": "supplement", "ref": report_no, "name": name, "time": t["time"], "label": t["label"]}
+                        for t in times]}
+    store.save_draft(draft_id, ctx.event_id or "", plan)
+    return plan
+
+
+def review_supp(ctx: Context, product_text: str = "", report_no: str = "") -> dict:
+    """New supplement in one step: find the product, its ingredients and daily amounts, totals with what she takes
+    (overlaps, upper limits: engine intake), conflicts with active prescriptions (engine), a slot draft. Records nothing."""
+    store, kb = ctx.store, ctx.kb
+    product, cands = find_product(kb, product_text, report_no)
+    if not product:
+        out = {"status": "ambiguous" if cands else "not_found",
+               "candidates": [{k: c[k] for k in ("report_no", "name", "manufacturer")} for c in cands[:8]],
+               "note": ("기록하지 않음. 상자 이름과 맞는 후보의 report_no로 다시 부르세요." if cands else
+                        "신고된 건강기능식품(데모 DB)에서 찾지 못함. conclude(silent)로 판단 보류.")}
+        ctx.supp = {"status": out["status"]}
+        return out
+    no, name = product["report_no"], product["name"]
+    label = (kb.execute("select intake_text from products where report_no = ?", (no,)).fetchone() or [""])[0]
+    have = next((s for s in store.supplements() if s["report_no"] == no), None)
+    if have:
+        ctx.supp = {"status": "already_taking"}
+        return {"status": "already_taking", "product": {"report_no": no, "name": name},
+                "supplement": {k: have[k] for k in ("id", "slot", "active", "paused_reason")},
+                "note": "이미 목록에 있는 제품. 새로 추가하지 않음 → conclude(silent)."}
+    ings = _product_ingredients(kb, no)
+    p = store.profile()
+    intake = check(kb, Profile(age=int(p.get("age", 55)), sex=p.get("sex", "F")), _products(store) + [(no, 1.0)])
+    mine = {i["ingredient"] for i in ings if i["ingredient"]}
+    totals = []
+    for e in intake["ingredients"]:
+        if e["ingredient"] not in mine:
+            continue
+        lim = e.get("limit")
+        totals.append({"ingredient": e["ingredient"], "name": e["name"], "total": e["total"], "unit": e["unit"],
+                       "products": [{"name": u["product"], "amount": u["amount"]} for u in e["products"]],
+                       "overlap": e["product_count"] >= 2,
+                       "limit": {k: lim[k] for k in ("value", "unit", "percent", "status", "source")} if lim else None})
+    conf = supplement_conflicts(ctx, no, name, mine)
+    draft = supplement_draft(ctx, no, name, product["category"] or name)
+    ctx.supp = {"status": "found", "report_no": no, "consult_warning": conf["consult_warning"],
+                "has_specific": conf["has_specific"], "draft_id": draft["draft_id"]}
+    return {"status": "found",
+            "product": {"report_no": no, "name": name, "manufacturer": product["manufacturer"],
+                        "category": product["category"], "label_directions": label},
+            "ingredients": ings,
+            "totals": totals,
+            "overlap": [t["name"] for t in totals if t["overlap"]],
+            "over_limit": [t["name"] for t in totals if t["limit"] and t["limit"]["status"] != "within"],
+            "conflicts": conf,
+            "draft": {k: draft[k] for k in ("draft_id", "times", "why", "spacing_rules", "violations")},
+            "state": state_brief(store)}
+
+
 def make_tools(ctx: Context) -> list[StructuredTool]:
     store, kb = ctx.store, ctx.kb
 
@@ -328,6 +510,16 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
         반환: drug, recorded, already_handled(was_notified), conflicts(has_specific, summary, items),
         draft(draft_id, changes, cannot_fix; 간격 항목이 없으면 null), state."""
         return _dump(review_rx(ctx, drug_text, slots, days, start, per_dose, item_seq))
+
+    def review_supplement(product_text: str = "", report_no: str = "") -> str:
+        """새 영양제(supplement_added)를 한 번에 점검한다(아무것도 기록하지 않음): 제품 찾기 → 성분·하루 함량 →
+        지금 먹는 영양제와 합친 총량(겹치는 성분, 상한 대비 %: 기존 엔진) → 진행 중 처방과 부딪히는지(기존 엔진, 출처 id) →
+        시간표에 넣을 시각 안(draft: 라벨·식사 규칙·간격 규칙, 다른 시각은 그대로). product_text: 상자에 적힌 제품 이름 그대로.
+        status=ambiguous면 candidates의 report_no로 다시 부른다. not_found·already_taking이면 conclude(silent).
+        반환: product, ingredients, totals(total, limit.percent·status, overlap), overlap, over_limit,
+        conflicts(has_specific, consult_warning, summary[drug, ingredient, level, resolution, sources], items), draft
+        (draft_id, times, why, spacing_rules, violations), state."""
+        return _dump(review_supp(ctx, product_text, report_no))
 
     def review_event() -> str:
         """재고 부족(stock_low)·처방 종료(prescription_ended) 이벤트를 한 번에 본다. 현재 상태(state)와 함께
@@ -466,9 +658,36 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
         rid = store.add_refill(seq, "reminder", date, note, ctx.event_id)
         return _dump({"created": rid, "date": date})
 
-    fns = [review_prescription, review_event, find_drug, get_state, check_conflicts, timing_rules, was_notified, draft_schedule, record_prescription,
+    def add_supplement(draft_id: str, summary: str, paused_reason: str = "") -> str:
+        """[승인 필요] 새 영양제를 목록과 시간표(복용 알림)에 넣는다. draft_id: review_supplement의 draft.draft_id.
+        summary: 한 줄(예: "칼슘마그네슘 19:00 저녁 식사와 함께, 씬지로이드와 4시간 [ODS_SCOOP2011]").
+        paused_reason: 상담이 필요한 주의(consult, warn·critical)가 있으면 반드시 적는다 → 쉬는 상태로 추가
+        (예: "와파린 복용 중: 상담 전까지 시작하지 않기"). 비우면 바로 먹는 상태로 추가."""
+        plan = store.draft(draft_id)
+        if not plan or plan.get("kind") != "add_supplement":
+            return _dump({"error": f"draft {draft_id} 없음. review_supplement의 draft.draft_id를 쓰세요."})
+        if any(s["report_no"] == plan["report_no"] for s in store.supplements()):
+            return _dump({"error": "이미 목록에 있는 영양제"})
+        paused = (paused_reason or "").strip()
+        sid = store.add_supplement_logged(plan["report_no"], plan["name"], plan["slot"], active=not paused,
+                                          reason=paused or None, event_id=ctx.event_id)
+        current = store.schedule()
+        store.set_schedule([e for e in current if not (e["kind"] == "supplement" and e["ref"] == plan["report_no"])]
+                           + [{**e, "label": e["label"] or "새 영양제"} for e in plan["entries"]])
+        # Adding it was checked against every active prescription (review_supplement): with the new supplement set,
+        # those drugs count as checked, so a later refill of the same drug is not re-asked.
+        for rx in store.prescriptions():
+            if rx["atc"] and not store.handled(rx["atc"]):
+                store.mark(rx["atc"], "checked", "supplement_added", ctx.event_id,
+                           {"reason": f"{plan['name']} 추가 때 점검", "summary": summary})
+        store.mark_key(f"supplement|{plan['report_no']}", "", "supplement", "paused" if paused else "approved",
+                       ctx.event_id, {"summary": summary, "paused_reason": paused})
+        return _dump({"added": plan["name"], "id": sid, "times": [t["time"] for t in plan["times"]],
+                      "status": "쉬는 중" if paused else "먹는 중"})
+
+    fns = [review_prescription, review_event, review_supplement, find_drug, get_state, check_conflicts, timing_rules, was_notified, draft_schedule, record_prescription,
            stock_status, draft_restore, conclude, update_schedule, pause_supplement, resume_supplement, notify,
-           create_refill_reminder]
+           create_refill_reminder, add_supplement]
     # conclude ends the run (return_direct): the user never reads a closing summary, and skipping it saves a
     # model call (~4 s) on every agent event, including the resume after an approval.
     return [StructuredTool.from_function(_serial(ctx, f), return_direct=f is conclude) for f in fns]

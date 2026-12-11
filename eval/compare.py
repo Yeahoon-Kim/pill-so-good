@@ -24,7 +24,8 @@ def compare(fixture_path: Path, run_dirs: list[Path]) -> dict:
     for s in systems.values():
         s["aggregate"] = aggregate(s["repeats"])
     return {"fixture": str(fixture_path), "n_events": len(items), "systems": systems,
-            "has_followups": any(i["type"] == "stock_low" for i in items)}
+            "has_followups": any(i["type"] == "stock_low" for i in items),
+            "has_supplements": any(i["type"] == "supplement_added" for i in items)}
 
 
 def _num(m: dict) -> str:
@@ -72,6 +73,10 @@ def interpret(res: dict) -> list[str]:
     if res.get("has_followups"):
         out.append("- 후속 이벤트 stock_low: B1·B2는 알림을 그대로 보내 S9>stock_low(이미 재진 예약이 있어 조용해야 함)에서 헛알림·중복이 되고, "
                    "S8>stock_low(재처방 준비 알림이 필요)는 놓치지 않는다. 에이전트는 S8에서 승인 대기 `create_refill_reminder`로 알리고 S9에서는 조용하다.")
+    if res.get("has_supplements"):
+        out.append("- 영양제 추가(supplement_added): B1·B2는 새 제품을 알리지만(엔진의 성분·합계 결과를 그대로 전달) 이미 목록에 있는 제품을 "
+                   "다시 입력한 경우에도 알려 헛알림·중복이 된다. 에이전트는 새 제품만 점검해 시간표 자리·상담 권유를 승인 요청으로 내고, "
+                   "같은 제품은 규칙 관문이 조용히 넘긴다.")
     out.append("- 차이는 이미 처리한 일의 기억(중복 처방·이미 먹은 회차·등록된 재진 예약·거절한 제안)과 약 직접 관련 충돌 필터(`general` 메모 무시)에서 나온다. "
                "표본은 이벤트 수가 적어(시나리오 1개 persona) 통계가 아니라 재현 가능한 판정이다.")
     return out

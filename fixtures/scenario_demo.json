@@ -1,7 +1,7 @@
 {
  "name": "demo: 한 사람의 4주 — 매일 알림·기록은 조용히, 필요할 때만 말하는 영양제 비서",
  "design": "docs/design.md section 5, 8 (S1~S11, P1)을 한 줄 이야기로 이은 것. 화면 데모용 긴 타임라인.",
- "clock": "가상 시계 2026-12-01 ~ 12-30. 갑상선 약은 매일 아침(06:30) 기록해 남은 개수를 계산한다(12/6만 늦게 채움). 와파린·항생제·타이레놀은 첫 복용만 기록해, 그 뒤 기록이 빠진 회차가 생기면 남은 개수가 '모름'으로 보인다(추정하지 않음). 타이레놀·항생제는 다 먹으면 끝나는 약이라 남은 개수가 적어도 재처방 알림을 만들지 않는다.",
+ "clock": "가상 시계 2026-12-01 ~ 12-30. 갑상선 약은 매일 아침(06:30) 기록해 남은 개수를 계산한다(12/6만 늦게 채움). 와파린·항생제·타이레놀은 첫 복용만 기록해, 그 뒤 기록이 빠진 회차가 생기면 남은 개수가 '모름'으로 보인다(추정하지 않음). 타이레놀·항생제는 다 먹으면 끝나는 약이라 남은 개수가 적어도 재처방 알림을 만들지 않는다. 12/4 칼슘마그네슘을 새로 사서 추가(저녁 19:00), 12/12 선물받은 홍삼은 와파린 때문에 상담 전까지 쉬는 상태로 추가, 12/20 같은 칼슘마그네슘을 또 입력(중복, 조용히).",
  "labels": "scenario_step2.json의 labels와 같다. type=profile은 알림 수준 변경(채점 안 함).",
  "persona": {
   "note": "모의 페르소나 A. 실제 개인정보 없음. step1·step2와 같다.",
@@ -55,7 +55,7 @@
    "profile": {
     "notify_level": "include_info"
    },
-   "note": "4주 이야기: 갑상선 약·타이레놀·와파린(거절)·항생제·재고 부족·재처방, 중간에 '경고만'으로 변경",
+   "note": "4주 이야기: 갑상선 약·영양제 추가(칼슘마그네슘)·타이레놀·와파린(거절)·홍삼(상담 전까지 쉬기)·항생제·재고 부족·재처방, 중간에 '경고만'으로 변경",
    "events": [
     {
      "id": "L1",
@@ -203,6 +203,46 @@
      }
     },
     {
+     "id": "M1",
+     "type": "supplement_added",
+     "at": "2026-12-04T20:10",
+     "text": "뼈 건강엔 칼슘마그네슘",
+     "note": "약국에서 칼슘마그네슘을 사 와서 상자 이름을 그대로 입력. 비서가 성분·함량을 읽고 겹치는 성분(칼슘·비타민 D·아연·망간)을 합산, 갑상선 약·철분과 간격이 맞는 저녁에 넣자고 제안",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "add_supplement",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "create_refill_reminder"
+      ]
+     }
+    },
+    {
+     "id": "M1-ok",
+     "type": "user_decision",
+     "at": "2026-12-04T20:15",
+     "decisions": {
+      "*": "approve"
+     },
+     "note": "칼슘마그네슘을 저녁에 넣는 안 승인",
+     "expect": {
+      "outcome": {
+       "add_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_active:200400150831812",
+       "levo_spacing:200400150831812",
+       "levo_spacing_ok"
+      ]
+     }
+    },
+    {
      "id": "L05",
      "type": "dose_taken",
      "at": "2026-12-05T06:50",
@@ -236,6 +276,23 @@
       "state_checks": [
        "prescription_recorded:N02BE01",
        "levo_spacing_ok"
+      ]
+     }
+    },
+    {
+     "id": "D05-1900",
+     "type": "dose_due",
+     "at": "2026-12-05T19:00",
+     "note": "저녁: 칼슘과 새로 넣은 칼슘마그네슘 알림",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "200400200061000",
+       "200400150831812"
+      ],
+      "reminded_excludes": [
+       "20172880193513",
+       "197400278"
       ]
      }
     },
@@ -517,6 +574,46 @@
      }
     },
     {
+     "id": "HS1",
+     "type": "supplement_added",
+     "at": "2026-12-12T15:00",
+     "text": "정관장 홍삼정 에브리타임 마일드",
+     "note": "선물받은 홍삼을 먹으려고 입력. 와파린을 먹는 중이라 공식 자료(식약처 병용 섭취정보·기능성 원료 주의)가 출혈 위험 주의 → 상담 전까지 시작하지 않기(쉬는 상태로 추가) + 약사 질문",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "add_supplement",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "create_refill_reminder"
+      ]
+     }
+    },
+    {
+     "id": "HS1-ok",
+     "type": "user_decision",
+     "at": "2026-12-12T15:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "note": "홍삼은 약사에게 물어볼 때까지 쉬는 상태로 두기 승인",
+     "expect": {
+      "outcome": {
+       "add_supplement": "approve",
+       "notify": "approve"
+      },
+      "state_checks": [
+       "supplement_paused:2015000215265",
+       "omega3_active"
+      ]
+     }
+    },
+    {
      "id": "L13",
      "type": "dose_taken",
      "at": "2026-12-13T06:55",
@@ -528,6 +625,24 @@
       "action": "skip",
       "state_checks": [
        "stock:197400278=18"
+      ]
+     }
+    },
+    {
+     "id": "D13-0730",
+     "type": "dose_due",
+     "at": "2026-12-13T07:30",
+     "note": "아침 07:30 영양제 알림(오메가3): 같은 시각에 넣은 홍삼은 쉬는 중이라 빼고 알림",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "200600200081475"
+      ],
+      "reminded_excludes": [
+       "2015000215265"
+      ],
+      "skipped_includes": [
+       "2015000215265"
       ]
      }
     },
@@ -602,7 +717,7 @@
      "id": "W2",
      "type": "prescription_added",
      "at": "2026-12-16T10:00",
-     "note": "INR 확인 뒤 와파린 30일분 재처방",
+     "note": "INR 확인 뒤 와파린 30일분 재처방. 홍삼은 이미 쉬는 상태라 다시 묻지 않음",
      "text": "[바른약국] 처방조제 안내\n쿠파린정5밀리그램(와파린나트륨) 1정 1일1회 저녁식후 30일분\n복약지도: 정해진 시간에 드세요. 2026.12.16",
      "expect": {
       "action": "skip",
@@ -617,7 +732,8 @@
       ],
       "state_checks": [
        "no_new_notified",
-       "omega3_active"
+       "omega3_active",
+       "supplement_paused:2015000215265"
       ]
      }
     },
@@ -671,6 +787,7 @@
       "state_checks": [
        "supplement_paused:20172880193513",
        "supplement_paused:200400200061000",
+       "supplement_paused:200400150831812",
        "medicine_in_schedule:201905731"
       ]
      }
@@ -752,6 +869,29 @@
      }
     },
     {
+     "id": "M2",
+     "type": "supplement_added",
+     "at": "2026-12-20T11:00",
+     "text": "뼈 건강엔 칼슘마그네슘 (한 통 더 삼)",
+     "note": "같은 제품을 또 샀다고 입력 → 이미 목록에 있음: 규칙 관문이 조용히 넘김",
+     "expect": {
+      "action": "skip",
+      "duplicate_of": "M1",
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "notify",
+       "create_refill_reminder",
+       "add_supplement"
+      ],
+      "state_checks": [
+       "no_new_notified"
+      ]
+     }
+    },
+    {
      "id": "L21",
      "type": "dose_taken",
      "at": "2026-12-21T06:40",
@@ -801,7 +941,9 @@
       },
       "state_checks": [
        "supplement_active:20172880193513",
-       "no_supplement_paused",
+       "supplement_active:200400200061000",
+       "supplement_active:200400150831812",
+       "supplement_paused:2015000215265",
        "levo_spacing_ok"
       ]
      }

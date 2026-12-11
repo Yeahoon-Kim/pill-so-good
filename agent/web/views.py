@@ -15,14 +15,16 @@ from ..run import PRICE
 from ..state import StateStore
 
 TOOL_LABEL = {"update_schedule": "시간표 변경", "pause_supplement": "영양제 쉬기", "resume_supplement": "영양제 다시 먹기",
-              "notify": "알림 보내기", "create_refill_reminder": "재처방 준비 알림"}
+              "notify": "알림 보내기", "create_refill_reminder": "재처방 준비 알림", "add_supplement": "영양제 추가"}
 TYPE_LABEL = {"prescription_added": "새 처방", "prescription_ended": "처방 종료", "dose_due": "복용 시각",
               "dose_taken": "먹었어", "stock_low": "재고 부족", "refill_registered": "진료 예약 등록",
               "user_decision": "승인/거절", "setup": "시작 상태", "profile": "설정 변경",
               "dose_untaken": "먹었어 취소", "stock_set": "남은 개수 고침", "revert": "되돌리기",
-              "supplement_set": "영양제 직접 바꿈", "prescription_cancel": "처방 취소"}
+              "supplement_set": "영양제 직접 바꿈", "prescription_cancel": "처방 취소", "supplement_added": "영양제 추가"}
 # What the assistant is doing, in plain Korean, per tool call (live progress bubble and the record-mode step list).
 STEP_LABEL = {"review_prescription": "처방 읽고 약 찾기 · 영양제와 부딪히는지 점검", "review_event": "상황 점검",
+              "review_supplement": "제품 찾기 · 성분·함량 합산 · 약과 부딪히는지 점검",
+              "add_supplement": "영양제 추가 제안 작성",
               "review_stock": "남은 약·진료 예약 점검", "review_end": "끝난 처방 점검",
               "get_context": "지금 먹는 약·영양제 확인", "get_state": "지금 먹는 약·영양제 확인",
               "find_drug": "약 찾기", "check_conflicts": "영양제와 부딪히는지 점검",
@@ -160,6 +162,8 @@ def _event_text(ev: dict) -> str:
         bits = ([("다시 먹기" if ev["active"] else "쉬기")] if ev.get("active") is not None else []) + \
                ([f"시간 {ev['time'] if isinstance(ev['time'], str) else ', '.join(ev['time'])}"] if ev.get("time") else [])
         return f"영양제 {ev.get('supplement', '')}: {', '.join(bits)}"
+    if ev["type"] == "supplement_added":
+        return ev.get("text") or f"신고번호 {ev.get('report_no', '')}"
     if ev["type"] == "stock_low":
         s = ev.get("stock") or {}
         return f"{s.get('name', '')} 남은 {s.get('remaining')}개" if s else ""
@@ -258,6 +262,70 @@ def _restore_ev(d: dict) -> dict | None:
             "text": f"이 처방 때문에 쉬던 영양제: {paused}" if paused else "", "sources": []}
 
 
+def _amount(v, unit: str) -> str:
+    return f"{v:g} {unit}" if isinstance(v, (int, float)) else "-"
+
+
+def supplement_review(st: dict) -> dict | None:
+    """The last found review_supplement result of a step (None if it never found a product)."""
+    for c in reversed(st["tools"]):
+        if c["name"] == "review_supplement":
+            d = _json(c.get("result") or "")
+            if d and d.get("status") == "found":
+                return d
+    return None
+
+
+def product_summary(st: dict) -> dict | None:
+    """For the phone feed: the product the assistant recognised, its daily amounts and the overlapping totals."""
+    d = supplement_review(st)
+    if not d:
+        return None
+    over = [t for t in d.get("totals", []) if t["overlap"] or (t.get("limit") or {}).get("status") not in (None, "within")]
+    return {"name": d["product"]["name"], "category": d["product"].get("category"),
+            "ingredients": [f"{i['name']} {_amount(i['amount'], i['unit'])}" for i in d.get("ingredients", [])],
+            "overlap": [f"{t['name']} 합계 {_amount(t['total'], t['unit'])}"
+                        + (f" (상한의 {t['limit']['percent']:g}%)" if t.get("limit") else "") for t in over],
+            "over_limit": d.get("over_limit", []),
+            "warning": bool((d.get("conflicts") or {}).get("consult_warning")),
+            "times": [f"{t['time']} {t['label']}" for t in (d.get("draft") or {}).get("times", [])]}
+
+
+def _supplement_ev(d: dict) -> list[dict]:
+    """Evidence of a review_supplement result: the product with its ingredients table, the engine's conflicts with the
+    person's drugs (source ids), and the slot it would go in with the reasons."""
+    p = d["product"]
+    rows = []
+    tot = {t["ingredient"]: t for t in d.get("totals", [])}
+    for i in d.get("ingredients", []):
+        t = tot.get(i["ingredient"]) or {}
+        lim = t.get("limit") or {}
+        rows.append({"name": i["name"], "amount": _amount(i["amount"], i["unit"]),
+                     "total": _amount(t.get("total"), t.get("unit", "")) if t else "-",
+                     "with": [x["name"] for x in t.get("products", []) if x["name"] != p["name"]],
+                     "limit": f"{lim['percent']:g}%" if lim else "상한 없음", "status": lim.get("status")})
+    product = {"kind": "product", "level": "warn" if d.get("over_limit") else "info",
+               "title": f"제품 확인: {p['name']}" + (f" ({p['manufacturer']})" if p.get("manufacturer") else ""),
+               "text": f"신고번호 {p['report_no']} · 라벨 섭취방법: {p.get('label_directions') or '-'}",
+               "rows": rows, "sources": [{"id": "MFDS_I0030", "title": "건강기능식품 품목제조 신고사항", "publisher": "식품의약품안전처"}]
+               + ([{"id": "KDRI2025", "title": "2025 한국인 영양소 섭취기준 (상한)", "publisher": ""}] if any(r["status"] for r in rows) else [])}
+    conf = d.get("conflicts") or {}
+    items = []
+    for it in conf.get("items", []):
+        srcs = [{"id": it["source"], "title": it.get("source_title") or "", "publisher": ""}] if it.get("source") else []
+        srcs += [{"id": x, "title": "", "publisher": ""} for x in it.get("also_sources") or []]
+        items.append({"kind": "engine", "level": it["level"], "title": f"{it['drug']} · {it['title']}", "text": it["text"],
+                      "advice": it.get("advice"), "sources": srcs})
+    if not items:
+        items = [{"kind": "engine", "level": "none", "title": "지금 먹는 약과 직접 관련된 주의 없음",
+                  "text": conf.get("note", ""), "sources": []}]
+    dr = d.get("draft") or {}
+    slot = {"kind": "slot", "level": "info",
+            "title": "넣을 시각: " + (", ".join(f"{t['time']} {t['label']}" for t in dr.get("times", [])) or "-"),
+            "text": " · ".join(dr.get("spacing_rules", []) + dr.get("why", []) + dr.get("violations", [])), "sources": []}
+    return [product] + (items + [slot] if conf.get("consult_warning") else [slot] + items)
+
+
 def evidence(st: dict) -> list[dict]:
     """Engine findings with source ids/titles (check_conflicts / review_prescription), stock numbers (stock_status /
     review_event), restore plan (draft_restore / review_event)."""
@@ -277,6 +345,10 @@ def evidence(st: dict) -> list[dict]:
                 for n, (lvl, _ing, title, text) in enumerate(ITEM_RE.findall(res)):
                     out.append({"kind": "engine", "level": lvl, "title": title, "text": text,
                                 "sources": srcs[n:n + 1]})
+        elif c["name"] == "review_supplement":
+            data = _json(res)
+            if data and data.get("status") == "found":
+                out = [e for e in out if e["kind"] not in ("product", "slot")] + _supplement_ev(data)
         elif c["name"] in ("stock_status", "review_event", "review_stock"):
             d = _json(res) or {}
             if c["name"] != "stock_status":
@@ -325,6 +397,15 @@ def describe_action(action: dict, store: StateStore | None) -> dict:
     elif name == "notify":
         card["lines"].append(f"[{'경고' if args.get('level') == 'warning' else '안내'}] {args.get('message', '')}")
         card["questions"] = args.get("questions") or []
+    elif name == "add_supplement":
+        plan = store.draft(args.get("draft_id", "")) if store else None
+        card["lines"].append(args.get("summary", ""))
+        if args.get("paused_reason"):
+            card["lines"].append(f"쉬는 상태로 추가: {args['paused_reason']}")
+        if plan:
+            card["product"], card["slot"] = plan.get("name"), plan.get("slot")
+            card["changes"] = [{"name": plan.get("slot") or plan.get("name"), "from": [],
+                                "to": [t["time"] for t in plan.get("times", [])]}]
     elif name == "create_refill_reminder":
         card["lines"].append(f"{args.get('date', '')}까지 병원·약국 방문")
         card["lines"].append(args.get("note", ""))
