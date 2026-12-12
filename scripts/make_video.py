@@ -1,0 +1,368 @@
+"""Assemble the demo video from the recorded shots (scripts/record_shots.py) and the script's timings.
+
+    uv run python scripts/make_video.py                       # draft: script timings, narration burned in as subtitles
+    uv run python scripts/make_video.py --audio narration.m4a # final: shot lengths from the narration's pauses, muxed
+        [--cuts 26.1,37.0,...]   12 boundaries (seconds) by hand instead of pause detection
+        [--subs]                 burn subtitles into the final too
+        [--out path.mp4]
+
+Shot timings and narration are read from submission/영상-대본.md (table "샷 목록", list "내레이션 전문"), so an edited
+script changes the draft. Each shot is fitted to its slot: long agent waits are cut down first (spans logged by
+record_shots.py; the first 1.6 s and last 0.8 s of the progress bubble stay), then the clip is sped up (at most
+MAX_SPEED x), then, only if still too long, its beginning is trimmed; a short clip holds its last frame. The end of a
+clip (the result) is never cut. Needs ffmpeg/ffprobe on PATH.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "submission" / "영상-대본.md"
+VID = ROOT / "submission" / "video"
+SHOTS, CARDS, FRAMES, WORK = VID / "shots", VID / "cards", VID / "frames", VID / "_work"
+W, H, FPS = 1920, 1080, 30
+MAX_SPEED = 2.0
+KEEP_HEAD, KEEP_TAIL = 1.6, 0.8          # seconds of an agent wait that stay on screen
+LIMIT = 180.0
+
+# what each shot shows: recorded clips (webm) or cards (png), with relative weights for cards
+PARTS = {
+    1: [("01a_person.png", 9), ("01b_schedule.png", 9), ("01c_think.png", 8)],
+    2: [("02a_title.png", 4), ("02b_screen.png", 7)],
+    3: [("03_arch.png", 1)],
+    4: ["04_start_check.webm"],
+    5: ["05_prescription.webm"],
+    6: ["06_taken_skip.webm"],
+    7: ["07_add_supplement.webm"],
+    8: ["08a_warfarin.webm", "08b_warfarin_again.webm"],
+    9: ["09_photo_hongsam.webm"],
+    10: ["10_undo.webm"],
+    11: ["11a_iron_info.webm", "11b_refill.webm"],
+    12: [("12a_numbers.png", 9), "12b_langsmith"],      # 12b: the user's LangSmith recording, else the placeholder card
+    13: [("13_end.png", 1)],
+}
+
+
+def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
+    if r.returncode != 0:
+        sys.exit(f"ffmpeg failed: {' '.join(cmd[:6])} …\n{r.stderr[-1500:]}")
+    return r
+
+
+def duration(path: Path) -> float:
+    """Decoded length (Playwright webm often has no duration in its header)."""
+    r = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)])
+    try:
+        d = float(r.stdout.strip())
+        if d > 0:
+            return d
+    except ValueError:
+        pass
+    r = subprocess.run(["ffmpeg", "-i", str(path), "-f", "null", "-"], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    t = re.findall(r"time=(\d+):(\d+):([\d.]+)", r.stderr)
+    h, m, s = t[-1]
+    return int(h) * 3600 + int(m) * 60 + float(s)
+
+
+def mmss(t: float) -> str:
+    return f"{int(t // 60)}:{t % 60:04.1f}"
+
+
+# --- the script ---------------------------------------------------------------------------------------------------
+
+def read_script() -> tuple[dict[int, tuple[float, float]], dict[int, str]]:
+    text = SCRIPT.read_text(encoding="utf-8")
+    slots = {}
+    for m in re.finditer(r"^\|\s*(\d+)\s*\|\s*(\d+):(\d+)\s*[–-]\s*(\d+):(\d+)\s*\|", text, re.M):
+        n, a1, a2, b1, b2 = map(int, m.groups())
+        slots[n] = (a1 * 60 + a2, b1 * 60 + b2)
+    narr = {}
+    sec = text.split("## 내레이션 전문", 1)[1].split("\n## ", 1)[0]
+    for m in re.finditer(r"^(\d+)\.\s+(.+)$", sec, re.M):
+        narr[int(m.group(1))] = m.group(2).strip()
+    if sorted(slots) != list(range(1, 14)) or sorted(narr) != list(range(1, 14)):
+        sys.exit(f"could not read 13 shots from {SCRIPT.name}: slots {sorted(slots)}, narration {sorted(narr)}")
+    return slots, narr
+
+
+def cues(text: str) -> list[str]:
+    """Subtitle lines: sentences, long ones split at commas (≤ ~34 chars a line)."""
+    out = []
+    for sent in re.findall(r"[^.?!]+[.?!']*\s*", text):
+        sent = sent.strip()
+        if not sent:
+            continue
+        if len(sent) <= 34:
+            out.append(sent)
+            continue
+        cur = ""
+        for piece in re.split(r"(?<=,)\s+", sent):
+            if cur and len(cur) + len(piece) > 34:
+                out.append(cur)
+                cur = piece
+            else:
+                cur = f"{cur} {piece}".strip()
+        if cur:
+            out.append(cur)
+    return out
+
+
+# --- fitting ------------------------------------------------------------------------------------------------------
+
+def keep_spans(meta: dict, length: float) -> list[tuple[float, float]]:
+    """The parts of a raw clip that stay: from 'ready' to the end, agent waits cut to head + tail."""
+    start = max(0.0, float(meta.get("ready", 0)) - 0.1)
+    spans, t = [], start
+    for s, e in sorted(meta.get("waits", [])):
+        if e - s <= KEEP_HEAD + KEEP_TAIL + 0.3 or s < t:
+            continue
+        spans.append((t, s + KEEP_HEAD))
+        t = e - KEEP_TAIL
+    spans.append((t, length))
+    return [(a, b) for a, b in spans if b - a > 0.05]
+
+
+def clip_source(name: str) -> tuple[Path, dict] | None:
+    for ext in (".webm", ".mp4", ".mov"):
+        p = SHOTS / (Path(name).stem + ext)
+        if p.exists():
+            mp = SHOTS / (Path(name).stem + ".json")
+            meta = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
+            return p, meta
+    return None
+
+
+def plan_shot(n: int) -> list[dict]:
+    """Parts of shot n with their usable length (clips: after cutting waits)."""
+    parts = []
+    for part in PARTS[n]:
+        if isinstance(part, tuple):
+            parts.append({"kind": "card", "src": CARDS / part[0], "weight": part[1]})
+            continue
+        got = clip_source(part)
+        if got is None and part == "12b_langsmith":
+            parts.append({"kind": "card", "src": CARDS / "12b_langsmith_placeholder.png", "weight": 8,
+                          "note": "placeholder"})
+            continue
+        if got is None:
+            sys.exit(f"missing shot clip {part} (run scripts/record_shots.py)")
+        src, meta = got
+        raw = duration(src)
+        spans = keep_spans(meta, raw)
+        parts.append({"kind": "clip", "src": src, "spans": spans, "raw": raw,
+                      "len": sum(b - a for a, b in spans)})
+    for p in parts:
+        if p["kind"] == "card" and not p["src"].exists():
+            sys.exit(f"missing card {p['src'].name} (run scripts/record_shots.py --only cards)")
+    return parts
+
+
+def split_slot(parts: list[dict], total: float) -> None:
+    """Give each part a target length: clips get their natural length (scaled down together if needed), cards share
+    what is left by weight."""
+    clips = [p for p in parts if p["kind"] == "clip"]
+    cards = [p for p in parts if p["kind"] == "card"]
+    natural = sum(p["len"] for p in clips)
+    card_min = 2.5 * len(cards)
+    room = total - card_min if cards else total
+    if clips:
+        k = min(1.0, room / natural) if natural > 0 else 1.0
+        if not cards:
+            k = room / natural                       # clips alone fill the slot (speed up or hold the last frame)
+        for p in clips:
+            p["target"] = p["len"] * k
+    left = total - sum(p.get("target", 0) for p in clips)
+    wsum = sum(p["weight"] for p in cards) or 1
+    for p in cards:
+        p["target"] = left * p["weight"] / wsum
+
+
+def render_part(p: dict, out: Path) -> str:
+    """One part → mp4 of exactly p['target'] seconds. Returns what was done (for the printout)."""
+    tgt = p["target"]
+    enc = ["-an", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS)]
+    if p["kind"] == "card":
+        run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", str(FPS), "-i", str(p["src"]), "-t", f"{tgt:.3f}",
+             "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=0xf4f3ee,"
+                    f"setsar=1,format=yuv420p", *enc, str(out)])
+        return f"card {p['src'].name} {tgt:.1f}s" + (" (자리 표시)" if p.get("note") else "")
+    spans, length = list(p["spans"]), p["len"]
+    speed, note = 1.0, []
+    if length > tgt + 0.05:
+        speed = min(MAX_SPEED, length / tgt)
+        if length / speed > tgt + 0.05:          # still too long: drop the beginning (never the end)
+            drop = length - tgt * speed
+            note.append(f"앞 {drop:.1f}s 자름")
+            while drop > 0 and spans:
+                a, b = spans[0]
+                if b - a <= drop:
+                    drop -= b - a
+                    spans.pop(0)
+                else:
+                    spans[0] = (a + drop, b)
+                    drop = 0
+            length = sum(b - a for a, b in spans)
+    sel = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in spans)
+    vf = (f"fps={FPS},select='{sel}',setpts=N/{FPS}/TB,setpts=PTS/{speed:.4f},fps={FPS},"
+          f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
+          f"tpad=stop_mode=clone:stop_duration={max(0.0, tgt - length / speed) + 1:.3f}")
+    run(["ffmpeg", "-y", "-v", "error", "-i", str(p["src"]), "-vf", vf, "-t", f"{tgt:.3f}", *enc, str(out)])
+    if speed > 1.01:
+        note.append(f"{speed:.2f}배속")
+    hold = tgt - length / speed
+    if hold > 0.05:
+        note.append(f"마지막 화면 {hold:.1f}s 유지")
+    cut = p["raw"] - p["len"]
+    return f"clip {p['src'].name} 원본 {p['raw']:.1f}s → 대기 줄여 {p['len']:.1f}s → {tgt:.1f}s" + \
+        (f" (대기 {cut:.1f}s 뺌)" if cut > 0.3 else "") + (" · " + ", ".join(note) if note else "")
+
+
+# --- narration pauses ---------------------------------------------------------------------------------------------
+
+def audio_segments(audio: Path, script_slots: dict[int, tuple[float, float]], cuts: str | None) -> list[float]:
+    total = duration(audio)
+    if cuts:
+        bounds = [float(x) for x in cuts.split(",") if x.strip()]
+        if len(bounds) != 12:
+            sys.exit("--cuts needs 12 boundaries")
+        print(f"경계: --cuts로 받은 12개 사용")
+    else:
+        r = subprocess.run(["ffmpeg", "-i", str(audio), "-af", "silencedetect=noise=-35dB:d=0.35", "-f", "null", "-"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", r.stderr)]
+        ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+        sil = [(s, e) for s, e in zip(starts, ends) if s > 0.3 and e < total - 0.3]     # inside the speech only
+        print(f"silencedetect: 말 사이 쉼 {len(sil)}개 (-35 dB, 0.35 s 이상)")
+        if len(sil) >= 12:
+            longest = sorted(sorted(sil, key=lambda x: x[1] - x[0], reverse=True)[:12])
+            bounds = [(s + e) / 2 for s, e in longest]
+            print("경계: 가장 긴 쉼 12개의 가운데" + ("" if len(sil) == 12 else f" (쉼 {len(sil)}개 중)"))
+        else:
+            k = total / script_slots[13][1]
+            bounds = [script_slots[n][1] * k for n in range(1, 13)]
+            print(f"경계: 쉼이 12개보다 적어 대본 시간 비율로 나눔 (x{k:.3f})")
+    edges = [0.0] + bounds + [total]
+    segs = [edges[i + 1] - edges[i] for i in range(13)]
+    if min(segs) <= 0.3:
+        sys.exit(f"segment too short: {segs}")
+    return segs
+
+
+# --- subtitles ----------------------------------------------------------------------------------------------------
+
+def ass_time(t: float) -> str:
+    cs = int(round(t * 100))
+    return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
+
+
+def write_ass(path: Path, timeline: list[tuple[int, float, float]], narr: dict[int, str], label: bool) -> None:
+    head = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {W}
+PlayResY: {H}
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sub,Malgun Gothic,50,&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0000000,1,0,0,0,100,100,0,0,3,14,0,2,120,120,46,1
+Style: Tag,Malgun Gothic,30,&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,1,0,0,0,100,100,0,0,3,8,0,7,20,20,16,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    lines = []
+    for n, a, b in timeline:
+        cs = cues(narr[n])
+        total_chars = sum(len(c) for c in cs) or 1
+        t = a
+        for c in cs:
+            d = (b - a) * len(c) / total_chars
+            lines.append(f"Dialogue: 0,{ass_time(t)},{ass_time(t + d - 0.05)},Sub,,0,0,0,,{c}")
+            t += d
+        if label:
+            lines.append(f"Dialogue: 1,{ass_time(a)},{ass_time(b - 0.02)},Tag,,0,0,0,,샷 {n} · {mmss(a)}–{mmss(b)}")
+    path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8-sig")
+
+
+# --- main ---------------------------------------------------------------------------------------------------------
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--audio", type=Path, help="narration audio: final.mp4 with shot lengths from its pauses")
+    ap.add_argument("--cuts", help="12 comma-separated boundaries in seconds (instead of pause detection)")
+    ap.add_argument("--subs", action="store_true", help="burn subtitles into the final too")
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--no-frames", action="store_true", help="skip the one-frame-per-shot review images")
+    args = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if not shutil.which("ffmpeg"):
+        sys.exit("ffmpeg not on PATH")
+
+    slots, narr = read_script()
+    if args.audio:
+        lengths = audio_segments(args.audio, slots, args.cuts)
+        out = args.out or VID / "final.mp4"
+    else:
+        lengths = [slots[n][1] - slots[n][0] for n in range(1, 14)]
+        out = args.out or VID / "draft.mp4"
+
+    shutil.rmtree(WORK, ignore_errors=True)
+    WORK.mkdir(parents=True)
+    seg_files, timeline, t = [], [], 0.0
+    print(f"{'샷':>3} {'대본':>12} {'이번':>6}  만든 방법")
+    for n in range(1, 14):
+        parts = plan_shot(n)
+        split_slot(parts, lengths[n - 1])
+        notes = []
+        for i, p in enumerate(parts):
+            f = WORK / f"s{n:02d}_{i}.mp4"
+            notes.append(render_part(p, f))
+            seg_files.append(f)
+        a, b = slots[n]
+        print(f"{n:>3} {mmss(a):>5}–{mmss(b):<6} {lengths[n - 1]:5.1f}s  " + " | ".join(notes))
+        timeline.append((n, t, t + lengths[n - 1]))
+        t += lengths[n - 1]
+
+    (WORK / "list.txt").write_text("".join(f"file '{f.name}'\n" for f in seg_files), encoding="utf-8")
+    run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "joined.mp4"],
+        cwd=WORK)
+    subs = not args.audio or args.subs
+    if subs:
+        write_ass(WORK / "subs.ass", timeline, narr, label=not args.audio)
+    vf = ["-vf", "ass=subs.ass"] if subs else []
+    enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"] if subs else ["-c:v", "copy"]
+    if args.audio:
+        cmd = ["ffmpeg", "-y", "-v", "error", "-i", "joined.mp4", "-i", str(args.audio.resolve()), *vf, *enc,
+               "-c:a", "aac", "-b:a", "192k", "-map", "0:v", "-map", "1:a", "-shortest", "-movflags", "+faststart",
+               "out.mp4"]
+    else:
+        cmd = ["ffmpeg", "-y", "-v", "error", "-i", "joined.mp4", *vf, *enc, "-movflags", "+faststart", "out.mp4"]
+    run(cmd, cwd=WORK)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(WORK / "out.mp4"), out)
+
+    total = duration(out)
+    print(f"\n{out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}: {mmss(total)} ({total:.2f}s)")
+    if total > LIMIT:
+        print(f"경고: 3:00({LIMIT:.0f}s)보다 {total - LIMIT:.1f}s 깁니다")
+    if not args.no_frames:
+        FRAMES.mkdir(parents=True, exist_ok=True)
+        for n, a, b in timeline:           # late in the shot: the result is on screen
+            run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a + (b - a) * 0.8:.2f}", "-i", str(out), "-frames:v", "1",
+                 str(FRAMES / f"{n:02d}.png")])
+        print(f"frames: {FRAMES.relative_to(ROOT)}/01.png … 13.png")
+    shutil.rmtree(WORK, ignore_errors=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
