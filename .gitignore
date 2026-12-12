@@ -14,3 +14,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# 녹화 원본(용량이 커서 git에 넣지 않음)
+submission/video/
