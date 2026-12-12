@@ -100,7 +100,7 @@ uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기
 | `InMemorySaver` + `thread_id` | 이벤트마다 thread, 승인 대기 중 상태 보관 (장기 기억은 [agent/state.py](agent/state.py) SQLite) | [agent/run.py](agent/run.py) (`_run_agent`) |
 | `init_chat_model` | Haiku 5.5, 키 없으면 `--model stub` 규칙 모델 | [agent/graph.py](agent/graph.py) (`load_model`), [agent/photo.py](agent/photo.py) |
 | LangSmith `@traceable` | 규칙 관문 판단도 `rule-gate · <종류>`로, 태그 = 트랙·이벤트 id | [agent/run.py](agent/run.py) (`_gate`) |
-| LangSmith 평가 | `[LangSmith 실험 결과: 추후 반영]` | [scripts/langsmith_eval.py](scripts/langsmith_eval.py) |
+| LangSmith 평가 | 판단 데이터셋 2개(demo 63, 재점검 15) + 비서·B1·B2 실험. demo 0/0/0 · 0/43/5 · 0/7/5 (놓침/헛알림/중복) | [scripts/langsmith_eval.py](scripts/langsmith_eval.py) |
 
 자세한 이유와 일부러 쓰지 않은 것: [submission/설명서.md](submission/설명서.md) 4장 "LangChain을 이렇게 썼다".
 
