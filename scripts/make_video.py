@@ -7,7 +7,9 @@
         [--out path.mp4]
 
 Shot timings and narration are read from submission/영상-대본.md (table "샷 목록", list "내레이션 전문"), so an edited
-script changes the draft. Each shot is fitted to its slot: long agent waits are cut down first (spans logged by
+script changes the draft. The table "화면 이름표" adds small corner badges (bottom right, above the subtitles; `code` in a
+monospace font), timed as fractions of their shot, in the draft and the final alike. The shot-number tag (bottom left)
+is in the draft only. Each shot is fitted to its slot: long agent waits are cut down first (spans logged by
 record_shots.py; the first 1.6 s and last 0.8 s of the progress bubble stay), then the clip is sped up (at most
 MAX_SPEED x), then, only if still too long, its beginning is trimmed; a short clip holds its last frame. The end of a
 clip (the result) is never cut. Needs ffmpeg/ffprobe on PATH.
@@ -44,9 +46,12 @@ PARTS = {
     9: ["09_photo_hongsam.webm"],
     10: ["10_undo.webm"],
     11: ["11a_iron_info.webm", "11b_refill.webm"],
-    12: [("12a_numbers.png", 9), "12b_langsmith"],      # 12b: the user's LangSmith recording, else the placeholder card
+    # 12b/12c: the user's LangSmith recordings (trace, evaluation experiment), else their placeholder cards
+    12: [("12a_numbers.png", 8), "12b_langsmith", "12c_langsmith_eval"],
     13: [("13_end.png", 1)],
 }
+OPTIONAL = {"12b_langsmith": ("12b_langsmith_placeholder.png", 7), "12c_langsmith_eval": ("12c_langsmith_eval.png", 4)}
+CODE_FONT, TEXT_FONT = "Consolas", "Malgun Gothic"
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -77,6 +82,20 @@ def mmss(t: float) -> str:
 
 
 # --- the script ---------------------------------------------------------------------------------------------------
+
+def read_badges(text: str) -> list[tuple[int, float, float, str]]:
+    """Rows of the table "화면 이름표": (shot, start fraction, end fraction, label)."""
+    if "## 화면 이름표" not in text:
+        return []
+    sec = text.split("## 화면 이름표", 1)[1].split("\n## ", 1)[0]
+    out = []
+    for m in re.finditer(r"^\|\s*(\d+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([^|]+?)\s*\|", sec, re.M):
+        n, a, b, label = int(m.group(1)), float(m.group(2)), float(m.group(3)), m.group(4)
+        if not (1 <= n <= 13 and 0 <= a < b <= 1):
+            sys.exit(f"화면 이름표: bad row for shot {n} ({a}–{b})")
+        out.append((n, a, b, label))
+    return out
+
 
 def read_script() -> tuple[dict[int, tuple[float, float]], dict[int, str]]:
     text = SCRIPT.read_text(encoding="utf-8")
@@ -148,9 +167,9 @@ def plan_shot(n: int) -> list[dict]:
             parts.append({"kind": "card", "src": CARDS / part[0], "weight": part[1]})
             continue
         got = clip_source(part)
-        if got is None and part == "12b_langsmith":
-            parts.append({"kind": "card", "src": CARDS / "12b_langsmith_placeholder.png", "weight": 8,
-                          "note": "placeholder"})
+        if got is None and part in OPTIONAL:
+            card, weight = OPTIONAL[part]
+            parts.append({"kind": "card", "src": CARDS / card, "weight": weight, "note": "placeholder"})
             continue
         if got is None:
             sys.exit(f"missing shot clip {part} (run scripts/record_shots.py)")
@@ -263,7 +282,13 @@ def ass_time(t: float) -> str:
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
 
 
-def write_ass(path: Path, timeline: list[tuple[int, float, float]], narr: dict[int, str], label: bool) -> None:
+def badge_text(label: str) -> str:
+    """`code` → monospace (code names are ASCII, so the monospace font needs no Hangul fallback)."""
+    return re.sub(r"`([^`]+)`", lambda m: f"{{\\fn{CODE_FONT}}}{m.group(1)}{{\\fn{TEXT_FONT}}}", label)
+
+
+def write_ass(path: Path, timeline: list[tuple[int, float, float]], narr: dict[int, str], label: bool,
+              badges: list[tuple[int, float, float, str]] = ()) -> None:
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -273,14 +298,15 @@ WrapStyle: 0
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Sub,Malgun Gothic,50,&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0000000,1,0,0,0,100,100,0,0,3,14,0,2,120,120,46,1
-Style: Tag,Malgun Gothic,30,&H00FFFFFF,&H00FFFFFF,&H00000000,&H90000000,1,0,0,0,100,100,0,0,3,8,0,7,20,20,16,1
+Style: Tag,Malgun Gothic,24,&H00FFFFFF,&H00FFFFFF,&H60000000,&H90000000,1,0,0,0,100,100,0,0,3,6,0,1,14,14,8,1
+Style: Badge,Malgun Gothic,34,&H00FFFFFF,&H00FFFFFF,&H00636E2C,&H00000000,1,0,0,0,100,100,0,0,3,12,0,3,40,40,150,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     lines = []
     for n, a, b in timeline:
-        cs = cues(narr[n])
+        cs = cues(narr[n]) if n in narr else []
         total_chars = sum(len(c) for c in cs) or 1
         t = a
         for c in cs:
@@ -289,6 +315,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             t += d
         if label:
             lines.append(f"Dialogue: 1,{ass_time(a)},{ass_time(b - 0.02)},Tag,,0,0,0,,샷 {n} · {mmss(a)}–{mmss(b)}")
+    span = {n: (a, b) for n, a, b in timeline}
+    for n, f0, f1, text in badges:
+        a, b = span[n]
+        lines.append(f"Dialogue: 2,{ass_time(a + (b - a) * f0)},{ass_time(a + (b - a) * f1 - 0.05)},Badge,,0,0,0,,"
+                     f"{badge_text(text)}")
     path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8-sig")
 
 
@@ -308,6 +339,7 @@ def main(argv=None) -> int:
         sys.exit("ffmpeg not on PATH")
 
     slots, narr = read_script()
+    badges = read_badges(SCRIPT.read_text(encoding="utf-8"))
     if args.audio:
         lengths = audio_segments(args.audio, slots, args.cuts)
         out = args.out or VID / "final.mp4"
@@ -336,10 +368,11 @@ def main(argv=None) -> int:
     run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "joined.mp4"],
         cwd=WORK)
     subs = not args.audio or args.subs
-    if subs:
-        write_ass(WORK / "subs.ass", timeline, narr, label=not args.audio)
-    vf = ["-vf", "ass=subs.ass"] if subs else []
-    enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"] if subs else ["-c:v", "copy"]
+    burn = subs or bool(badges)
+    if burn:      # badges show in the final too; narration subtitles only in the draft or with --subs
+        write_ass(WORK / "subs.ass", timeline, narr if subs else {}, label=not args.audio, badges=badges)
+    vf = ["-vf", "ass=subs.ass"] if burn else []
+    enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"] if burn else ["-c:v", "copy"]
     if args.audio:
         cmd = ["ffmpeg", "-y", "-v", "error", "-i", "joined.mp4", "-i", str(args.audio.resolve()), *vf, *enc,
                "-c:a", "aac", "-b:a", "192k", "-map", "0:v", "-map", "1:a", "-shortest", "-movflags", "+faststart",

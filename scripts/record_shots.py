@@ -451,6 +451,15 @@ tr.me td { font-weight: 800; color: #2c6e63; }
         box-shadow: 0 4px 10px rgba(0,0,0,.12); margin-top: 26px; }
 .think { background: #fff; border: 3px solid #555; border-radius: 60px; padding: 40px 56px; font-size: 40px; display: inline-block; }
 .ph { border: 4px dashed #b54a3a; background: #fff; border-radius: 18px; padding: 50px; text-align: center; }
+code { font-family: Consolas, 'Courier New', monospace; font-size: .86em; background: #e8efec; color: #1f5a50;
+       padding: 1px 8px; border-radius: 6px; white-space: nowrap; }
+.arch { display: grid; grid-template-columns: 190px 40px 1fr 40px 290px; align-items: center; }
+.arch .box { font-size: 21px; padding: 14px 18px; } .arch .box b { font-size: 24px; margin-bottom: 4px; }
+.arch .box code { display: inline-block; margin: 3px 0; font-size: 19px; }
+.inner { border: 2px dashed #9b9bd6; border-radius: 12px; padding: 8px 12px; margin-top: 8px; background: #f7f7fd; }
+.chips { display: flex; gap: 14px; margin-top: 18px; }
+.chips div { flex: 1; background: #fff; border: 2px solid #d9d7cf; border-radius: 14px; padding: 10px 14px; font-size: 19px;
+             line-height: 1.4; } .chips code { font-size: 18px; }
 """
 
 CARDS_HTML = {
@@ -468,24 +477,36 @@ CARDS_HTML = {
     "02a_title": """<h1>Pill so good</h1>
       <div class="sub">새 약·새 영양제가 생기면 알아서 점검하는 영양제 비서</div>
       <p style="margin-top:40px">LangChain Deep Agents · 실제 모델로 동작하는 개인 에이전트</p>""",
-    "03_arch": """<div class="k">구조</div>
-      <div class="row"><div class="box" style="min-width:250px"><b>이벤트</b>처방 문자<br>새 영양제<br>먹었어 · 남은 약</div><span class="arr">→</span>
-        <div style="display:flex;flex-direction:column;gap:18px">
-          <div class="box g"><b>규칙 관문 (LLM 없음)</b>답이 정해진 일: 알림 · 기록 · 중복은 조용히</div>
-          <div class="box p"><b>Deep Agents</b>해석이 필요한 일: 읽기 도구로 공식 자료 확인 → 바꿀 내용 제안</div>
+    "03_arch": """<div class="k" style="margin-top:-40px">구조 · LangChain 구성</div>
+      <div class="arch">
+        <div class="box"><b>이벤트</b>처방 문자<br>새 영양제<br>먹었어<br>남은 약</div><span class="arr">→</span>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="box g"><b>규칙 관문 · LLM 없음</b><code>@traceable("rule-gate · …")</code><br>답이 정해진 일: 알림 · 기록 · 중복은 조용히</div>
+          <div class="box p"><b>비서 (Deep Agents)</b><code>create_deep_agent</code> 파일 도구 · 하위 에이전트 끔
+            <div class="inner">읽기 도구 <code>review_prescription</code> <code>review_supplement</code> <code>review_event</code><br>식약처 원문 · 이전 상태 확인 → 바꿀 내용 제안</div></div>
         </div><span class="arr">→</span>
-        <div class="box y" style="min-width:250px"><b>사용자 승인</b>승인해야만 반영<br>거절도 기억</div></div>
-      <p style="margin-top:44px">모든 판단(에이전트 실행 + 규칙 관문)은 <b>LangSmith</b>에 남습니다.</p>""",
+        <div class="box y"><b>사용자 승인</b><code>interrupt_on</code><br>approve / reject<br>→ <code>Command(resume=…)</code><br>승인해야만 반영<br>거절도 기억</div>
+      </div>
+      <div class="chips">
+        <div>모델 <code>init_chat_model</code><br>Haiku 5.5 · 키 없으면 stub</div>
+        <div>체크포인터 <code>InMemorySaver</code><br>이벤트마다 <code>thread_id</code></div>
+        <div><b>LangSmith</b> 관문 + 에이전트 실행<br>태그 = 이벤트 id (예: L1)</div>
+      </div>""",
     "12a_numbers": """<div class="k">결과 · 4주 데모 63개 판단 (Haiku 2회)</div>
       <table><tr><th>방식</th><th>놓침</th><th>헛알림</th><th>중복 알림</th></tr>
       <tr><td>B1 매번 알리기</td><td>0</td><td>43</td><td>5</td></tr>
       <tr><td>B2 점검 결과 그대로 전달</td><td>0</td><td>7</td><td>5</td></tr>
       <tr class="me"><td>Pill so good</td><td>0</td><td>0</td><td>0</td></tr></table>
       <div class="small">낮을수록 좋음 · 출처 eval/results/scenario_demo.md · 모의 데이터</div>""",
-    "12b_langsmith_placeholder": """<div class="ph"><h2>[자리 표시] LangSmith 화면</h2>
-      <p>프로젝트 supplement-assistant · 방금 실행 목록(에이전트 실행 + rule-gate) → L1 실행 하나 펼치기</p>
+    "12b_langsmith_placeholder": """<div class="ph"><h2>[자리 표시] LangSmith 추적 화면</h2>
+      <p>프로젝트 supplement-assistant · 태그 L1로 거른 목록: rule-gate · prescription_added + 에이전트 실행(승인 대기에서 멈춤)
+      + 재개 실행 → 첫 실행 펼침(review_prescription → interrupt) → 재개 실행 펼침(update_schedule → notify → conclude)</p>
       <p style="margin-top:20px;color:#b54a3a">사용자가 로그인해 직접 녹화한 영상으로 교체<br>
       submission/video/shots/12b_langsmith.webm (또는 .mp4)로 저장하면 make_video가 자동으로 씁니다</p></div>""",
+    "12c_langsmith_eval": """<div class="ph"><h2>[자리 표시] LangSmith 평가 실험</h2>
+      <p>[LangSmith 실험 결과: 추후 반영]</p>
+      <p style="margin-top:20px;color:#b54a3a">실험 화면 녹화를 submission/video/shots/12c_langsmith_eval.webm (또는 .mp4)로 저장하면
+      make_video가 자동으로 씁니다</p></div>""",
     "13_end": """<h1>Pill so good</h1>
       <div class="sub">약이 바뀔 때마다 하던 계산은 비서에게</div>
       <p style="margin-top:40px">github.com/〈공개 저장소 주소 — 공개 후 입력〉</p>

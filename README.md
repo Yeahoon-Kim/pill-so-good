@@ -89,6 +89,21 @@ uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기
 - `data/demo.sqlite`(약 39 MB, 저장소에 들어 있어 clone만 하면 됨)는 공공데이터(식약처, NIH ODS, KDRI2025 등)를 잘라 만든 것이다. 영양제는 식약처 신고 제품 전체 46,105개. 표별 출처와 재배포 조건: `data/README.md`.
 - `fixtures/`의 사용자·처방·복용 기록은 모두 모의 데이터이며 실제 개인정보가 없다.
 
+## LangChain 구성
+
+| 기능 | 하는 일 | 코드 |
+|---|---|---|
+| Deep Agents `create_deep_agent` | 새 처방·새 영양제·재고·처방 종료·시작 점검 해석 → 시간표 안·알림문 | [agent/graph.py](agent/graph.py) (`build_agent`) |
+| `HarnessProfile` | 기본 파일 도구와 general-purpose 하위 에이전트를 끔 (`write_todos`는 남김) | [agent/graph.py](agent/graph.py) (`EXCLUDED`) |
+| 읽기·쓰기 도구 (`StructuredTool`) | `review_*`가 식약처 DB·기존 엔진 판정·지금 상태를 한 번에 | [agent/tools.py](agent/tools.py) (`make_tools`) |
+| `interrupt_on` → `Command(resume=…)` | 쓰기 도구 6개·제품 확인은 사용자 승인/거절 뒤에만 실행 | [agent/graph.py](agent/graph.py), [agent/run.py](agent/run.py) (`_resolve`) |
+| `InMemorySaver` + `thread_id` | 이벤트마다 thread, 승인 대기 중 상태 보관 (장기 기억은 [agent/state.py](agent/state.py) SQLite) | [agent/run.py](agent/run.py) (`_run_agent`) |
+| `init_chat_model` | Haiku 5.5, 키 없으면 `--model stub` 규칙 모델 | [agent/graph.py](agent/graph.py) (`load_model`), [agent/photo.py](agent/photo.py) |
+| LangSmith `@traceable` | 규칙 관문 판단도 `rule-gate · <종류>`로, 태그 = 트랙·이벤트 id | [agent/run.py](agent/run.py) (`_gate`) |
+| LangSmith 평가 | `[LangSmith 실험 결과: 추후 반영]` | [scripts/langsmith_eval.py](scripts/langsmith_eval.py) |
+
+자세한 이유와 일부러 쓰지 않은 것: [submission/설명서.md](submission/설명서.md) 4장 "LangChain을 이렇게 썼다".
+
 ## 폴더 구성
 
 | 경로 | 내용 |
