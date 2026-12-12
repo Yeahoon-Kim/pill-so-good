@@ -106,7 +106,7 @@ uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기
 | LangSmith `@traceable` | 규칙 관문 판단도 `rule-gate · <종류>`로, 태그 = 트랙·이벤트 id | [agent/run.py](agent/run.py) (`_gate`) |
 | LangSmith 평가 | 판단 데이터셋 2개(demo 63, 재점검 15) + 비서·B1·B2 실험. demo 0/0/0 · 0/43/5 · 0/7/5 (놓침/헛알림/중복) | [scripts/langsmith_eval.py](scripts/langsmith_eval.py) |
 
-자세한 이유와 일부러 쓰지 않은 것: [submission/설명서.md](submission/설명서.md) 4장 "LangChain을 이렇게 썼다".
+자세한 이유와 일부러 쓰지 않은 것: [submission/explainer/설명서.pdf](submission/explainer/설명서.pdf) 7쪽 "LangChain을 이렇게 썼다" (원본 `submission/explainer/index.html`, 만들기 `scripts/build_explainer.py`).
 
 ## 폴더 구성
 

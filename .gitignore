@@ -17,3 +17,6 @@ __pycache__/
 
 # 녹화 원본(용량이 커서 git에 넣지 않음)
 submission/video/
+
+# 설명서 쪽 확인용 PNG(build_explainer.py가 다시 만듦)
+submission/explainer/pages/
