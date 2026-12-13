@@ -227,7 +227,7 @@ figcaption b{color:var(--ink)}
 <section class="pg">
   <div class="kick"><span class="n">사용 전 / 후</span>4주 이야기, 실제 모델 실행 기록 <span class="tag">왜 필요한가</span><span class="tag">이 사람에게 맞추나</span></div>
   <h2>4주 동안 먼저 말을 건 것은 9번, 나머지는 조용히 기록만 했다</h2>
-  <p class="lead">12/1~12/30 한 사람의 4주를 이벤트 71개(사용자 결정 9개 포함)로 이었다. 아래 표는 그중 장면 8개를 지금과 비교한 것이다.</p>
+  <p class="lead">12/1~12/30 한 사람의 4주를 이벤트 71개(사용자 결정 9개 포함)로 이었다. 아래 표는 그중 장면 8개를 지금과 비교한 것이다(전체는 10쪽 부록).</p>
 
   <div class="tl" id="tl"></div>
   <div class="small" style="display:flex;gap:4mm;margin-top:-1mm"><span><span class="pill say">말함·승인 요청</span></span><span><span class="pill rej">거절</span></span><span><span class="pill quiet">조용히 넘김</span></span><span><span class="pill set">사용자 설정</span></span></div>
@@ -421,18 +421,17 @@ uv run pytest &nbsp;&nbsp;<i># 테스트 146개 · 실제 모델은 .env에 ANTH
 <!-- ============ 10 부록 ============ -->
 <section class="pg" id="appx" style="gap:2.6mm">
   <div class="kick"><span class="n">부록</span>재현 검증용 상세 <span class="tag">맡겨도 되나</span><span class="tag">끝까지 해내나</span></div>
-  <h2 style="font-size:15pt">부록: 실행 기록 전체 · 구현 범위 · 알려진 한계</h2>
-  <div><h3 style="font-size:10pt">실행 기록 23건</h3>
+  <h2 style="font-size:15pt">부록: 사용 전/후 전체 · 실행 기록 전체</h2>
+  <div><h3 style="font-size:10pt">사용 전/후 전체 (3쪽의 원본)</h3>
+  <table class="ba-t tight" style="font-size:7.2pt">
+    <thead><tr><th style="width:30mm">날짜 · 이벤트</th><th style="width:50mm">사용 전 (지금)</th><th>사용 후 (비서)</th></tr></thead>
+    <tbody id="baall"></tbody>
+  </table></div>
+  <div><h3 style="font-size:10pt">실행 기록 23건 (9쪽의 원본)</h3>
   <table class="tight" style="font-size:7.2pt">
     <thead><tr><th>#</th><th>종류</th><th>기록</th><th>이벤트 id</th><th>한 줄</th></tr></thead>
     <tbody id="runsall"></tbody>
   </table></div>
-  <div class="grid" style="grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:5mm;align-items:start">
-    <div><h3 style="font-size:10pt">기존 자산과 새로 구현한 범위</h3>
-      <table class="tight" style="font-size:7.2pt"><tbody id="scope"></tbody></table></div>
-    <div><h3 style="font-size:10pt">알려진 한계 (주요 10개)</h3>
-      <table class="tight" style="font-size:7.2pt"><tbody id="lim"></tbody></table></div>
-  </div>
   <div class="foot"><span><b>Pill so good</b> · 부록</span><span>10 / 10</span></div>
 </section>
 
@@ -473,6 +472,7 @@ const BA=[
 ['12/26 갑상선 5일분','약이 떨어진 뒤에야 안다','<b>"12/30까지 진료 받으세요"</b> 재처방 준비 알림(가져갈 것·물어볼 것)','L26>stock_low'],
 ['12/27~29 계속 먹음','—','이미 알린 재고 부족은 <b>다시 알리지 않음</b>','L27~L29'],
 ['12/29 같은 약 재처방','—','이미 점검한 약이라 <b>조용</b>, 새 30개를 더해 다시 계산','L2']];
+$('baall').innerHTML=BA.map(([a,b,c])=>tr([a,b,c])).join('');
 const BA_SHOW=['L1','D03-0630','T1','W1 W1-no','HS1','C1-end','FE1','L26>stock_low'];
 $('batb').innerHTML=BA.filter(r=>BA_SHOW.includes(r[3])).map(([a,b,c])=>tr([a,b,c])).join('');
 
@@ -526,7 +526,6 @@ const SC=[['기존','판정 엔진 (주의 판정·간격·성분 합산·시각
 const DA=[['허가 의약품 42,694개·성분, 사용상의 주의사항 일부, e약은요 일부','식약처 · 공공데이터포털. 이용허락범위 제한 없음, 출처 명시'],['영양제 제품 46,105개','식약처 건강기능식품 품목제조신고 · 같음'],
 ['약–영양제 주의 616행, 간격 규칙 21행','NIH ODS, MedlinePlus, 식약처 병용 섭취정보 등'],['섭취 기준 · 상한 초과 문제 15행 · 기능성 기준 2행','2025 한국인 영양소 섭취기준, MedlinePlus, EFSA 등'],['ATC 분류 이름','WHO ATC 지수'],['사용자·처방·복용 기록','<b>모의 데이터</b> (<code>fixtures/</code>), 실제 개인정보 없음']];
 $('data').innerHTML=DA.map(r=>tr(r)).join('');
-$('scope').innerHTML=SC.map(([a,b,c])=>tr([`<b>${a}</b>`,b,c])).join('');
 
 const LI=[['의료 판단이 아니다','공식 주의 문구를 알리고 상담을 권한다. 표에 없는 조합은 "확인된 주의 없음"이지 "안전"이 아니다'],
 ['계속 먹는 약 목록은 약사 검토 전','57개 묶음은 개발 에이전트가 전수조사로 정함. 목록 밖 만성약을 28일 미만으로 처음 받으면 첫 재처방 알림을 놓칠 수 있다'],
@@ -541,8 +540,6 @@ const LI=[['의료 판단이 아니다','공식 주의 문구를 알리고 상�
 ['기능성 기준은 테스트로만 확인','홍국·고용량 오메가3 기준은 데모에 없음. 모델이 그 줄을 쓰는지는 실행 기록으로 미확인'],
 ['한 사람만 · 평가 규모','계정·로그인 없음. 페르소나 1명, 손으로 만든 시나리오, 통계적 정확도 주장 아님'],
 ];
-const LI_DROP=['판정 표의 범위','처방 종료는 되돌릴 수 없다','시작 점검은 데모 트랙에만','기능성 기준은 테스트로만 확인'];
-$('lim').innerHTML=LI.filter(r=>!LI_DROP.includes(r[0])).map(([a,b])=>tr([`<b>${a}</b>`,b])).join('');
 
 }
 </script>
