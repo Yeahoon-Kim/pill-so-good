@@ -60,7 +60,8 @@ figcaption b{color:var(--ink)}
 .cv-shot img{border-radius:4mm;box-shadow:0 4mm 10mm rgba(0,0,0,.35)}
 .cv-shot .lab{position:absolute;left:-5mm;top:-6mm;background:#ffd6e0;color:var(--ink);font-weight:700;font-size:8.4pt;padding:1.2mm 3mm;border-radius:2mm}
 .cv-bot{padding:10mm 15mm 17mm;display:flex;flex-direction:column;justify-content:space-between;flex:1}
-.kpis{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:5mm}
+.kpis{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:5mm;align-items:end}
+.kpi.sm .v{font-size:17pt}
 .kpi .v{font-size:27pt;font-weight:900;line-height:1;color:var(--g);letter-spacing:-.02em}
 .kpi .v small{font-size:11pt;font-weight:700;color:var(--sub)}
 .kpi .t{font-size:8.4pt;color:var(--sub);margin-top:1.6mm;line-height:1.45}
@@ -151,21 +152,21 @@ figcaption b{color:var(--ink)}
       <div class="meta">2026 LangChain Personal Agent Hackathon · 팀 <b>MLML</b> · 설명서 초안 2026-12-13</div>
       <h1>Pill so good</h1>
       <div class="sub">새 처방이 생기면 알아서 점검하는 영양제 비서</div>
-      <div class="claim">사용자의 영양제와 처방약을 보고,<br><span>복용 루틴을 짜서 알려주는</span> 알리미!</div>
+      <div class="claim">처방약과 영양제가 부딪히는지<br>대신 확인하고, <span>필요할 때만 말을 거는</span> 비서</div>
       <div class="ba">
         <div><i>새 갑상선 약</i><span>철분·칼슘이 흡수를 막는 걸 모름<br>→ <b>시간표 안 + 약사 질문지</b>, 승인해야 반영</span></div>
         <div><i>이미 먹었는데</i><span>알림이 또 울림<br>→ <b>불필요한 알림을 건너뜀</b></span></div>
         <div><i>약이 떨어질 때</i><span>떨어진 뒤에야 앎<br>→ <b>계속 먹는 약만</b> 진료 날짜를 미리 알림</span></div>
       </div>
-      <p style="margin-top:6mm;font-size:9.4pt;opacity:.92;line-height:1.55">처방 문자 해석 → 약·영양제 찾기 → 지난 결정 확인 → 공식 자료로 충돌 판정 → 시간표 안 작성. 매번 다른 조합이라 규칙 알림으로는 안 되는 이 일을 <b>Deep Agents</b>가 맡고, 답이 정해진 일은 LLM 없이 규칙이 처리합니다.</p>
+      <p style="margin-top:6mm;font-size:9.4pt;opacity:.92;line-height:1.55">처방 문자 해석 → 약·영양제 찾기 → 지난 결정 확인 → 공식 자료로 충돌 판정 → 시간표 안 작성. 매번 다른 조합이라 규칙 알림으로는 안 되는 이 일을 <b>AI 에이전트(LangChain Deep Agents)</b>가 맡고, 답이 정해진 일은 LLM 없이 규칙이 처리합니다.</p>
     </div>
-    <figure class="cv-shot"><span class="lab">실제 화면 · 갑상선 약 처방 (L1)</span><img class="shot" src="img/card_L1.png" alt="약국 문자, 확인한 약, 비서의 시간표 변경 제안과 승인"></figure>
+    <figure class="cv-shot"><span class="lab">실제 화면 · 새 갑상선 약을 받은 날</span><img class="shot" src="img/card_L1.png" alt="약국 문자, 확인한 약, 비서의 시간표 변경 제안과 승인"></figure>
   </div>
   <div class="cv-bot">
     <div class="kpis">
-      <div class="kpi"><div class="v">43 → 7 → 0 <small>오경보</small></div><div class="t">4주 동안의 판단 63개에서 쓸데없이 울린 알림 수. 매번 알리는 방식 43, 점검 결과를 그대로 전하는 방식 7, Pill so good 0. 놓침·중복도 0 (실제 모델로 2회 모두)</div></div>
-      <div class="kpi"><div class="v">$0.05</div><div class="t">한 사람의 4주(이벤트 71개)를<br>실제 모델로 한 바퀴 돌린 비용</div></div>
-      <div class="kpi"><div class="v">146</div><div class="t">API 키 없이 통과하는 자동 테스트. 키 없는 규칙 모델로 같은 시나리오를 재현</div></div>
+      <div class="kpi"><div class="v">43 → 7 → 0 <small>오경보</small></div><div class="t"><b style="color:var(--ink)">오경보 = 울릴 필요가 없었는데 울린 알림.</b> 한 사람의 4주(판단 63개) 동안 매번 알리는 방식은 43번, 점검 결과를 그대로 전하는 방식은 7번, Pill so good은 0번. 꼭 알려야 할 것을 놓친 적도 0번 (실제 모델로 2회 모두)</div></div>
+      <div class="kpi sm"><div class="v">$0.05</div><div class="t">한 사람의 4주(이벤트 71개)를<br>실제 모델로 한 바퀴 돌린 비용</div></div>
+      <div class="kpi sm"><div class="v">146</div><div class="t">API 키 없이 통과하는 자동 테스트. 키 없는 규칙 모델로 같은 시나리오를 재현</div></div>
     </div>
     <div class="map">
       <div><b>왜 필요한가</b><span>문제·4주 이야기 2~3쪽</span></div>
@@ -174,7 +175,6 @@ figcaption b{color:var(--ink)}
       <div><b>이 사람에게 맞추나</b><span>알림 수준·거절 기억 5~6쪽</span></div>
       <div><b>맡겨도 되나</b><span>승인·되돌리기 6쪽 · 기록 9쪽</span></div>
     </div>
-    <div class="run"><i># 키 없이 바로 보기 (기록 보기 화면, http://127.0.0.1:8765)</i><br>uv sync &amp;&amp; uv run python -m agent.web --model stub</div>
     <p class="small">모든 사람·처방·복용 기록은 모의 데이터입니다. 이 비서는 의료 판단을 하지 않습니다. 공식 자료의 주의 문구를 알려 주고, 시간 조정으로 안 되면 약사·의사 상담을 권합니다. 저장소 고정 커밋: <b class="r">[제출 직전 커밋 해시]</b></p>
   </div>
   <div class="foot"><span><b>Pill so good</b> · MLML</span><span>1 / 10</span></div>
