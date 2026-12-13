@@ -28,8 +28,8 @@
 | 깨끗한 환경 설치 시험 | 완료(7565765). 새 clone, 키 없이 pytest 108·stub 재현·비교·화면 통과. Python 3.12 고정 |
 | 설명서·영상 대본 초안 | 초안 완료 `submission/`. 문서 페이지 https://claude.ai/artifact/BR5EYLihLYoCLmqspRCnRh. 사용자 검토 대기 | 코드 제출=GitHub, 영상=실시간 실제 모델 장면 포함 (사용자 결정) |
 | LangChain 기능 드러내기 (대본 7안: 샷 3 구성도·화면 이름표·샷 12 LangSmith 마무리, 설명서 4장 절, README 표) | 완료(12/12). draft 2:59. 설명서 A4 추정 16쪽(10쪽 초과, 사용자 결정 필요). `write_todos`는 데모에서 안 불림 → 이름표에 안 씀. `log/2026-12-12_1752_LangChain-기능-드러내기.md` |
-| 설명서 재디자인 (A4 10쪽 HTML → PDF, 실제 화면 카드 캡처) | 완료(12/13). 원본 `submission/explainer/index.html`, 제출본 `설명서.pdf`, 빌드·넘침 검사 `scripts/build_explainer.py`, 캡처 `scripts/explainer_shots.py`. 페이지 https://claude.ai/artifact/Lj5UFuQghg36WNiP8sr61o. 사용자 검토 대기. `log/2026-12-13_0141_설명서-재디자인-A4-10쪽.md` |
-| 시연 영상 녹화 (`scripts/record_shots.py`·`make_video.py`, 실제 Haiku 화면) | 초안 완료(12/12) `submission/video/draft.mp4` 2:59, 녹화 실행 채점 0/0/0, 비용 약 $0.09. 남은 것: 내레이션 녹음 → `make_video.py --audio`, LangSmith 화면(샷 12), GitHub 주소. `log/2026-12-12_1452_시연영상-녹화.md` |
+| 설명서 재디자인 (A4 10쪽 HTML → PDF, 실제 화면 카드 캡처) | 완료(12/13). 원본 `submission/explainer/index.html`, 제출본 `설명서.pdf`, 빌드·넘침 검사 `scripts/build_explainer.py`, 캡처 `scripts/explainer_shots.py`. 페이지 https://claude.ai/artifact/Lj5UFuQghg36WNiP8sr61o. 9쪽 LangSmith 평가 캡처 채움(12/13). 사용자 검토 대기. `log/2026-12-13_0141_설명서-재디자인-A4-10쪽.md` |
+| 시연 영상 녹화 (`scripts/record_shots.py`·`make_video.py`, 실제 Haiku 화면) | 초안 완료(12/12) `submission/video/draft.mp4` 2:59, 녹화 실행 채점 0/0/0, 비용 약 $0.09. 남은 것: 내레이션 녹음 → `make_video.py --audio`, GitHub 주소. 샷 12 LangSmith 화면은 12/13 Claude in Chrome 캡처로 채움(`shots/12b_langsmith.mp4`·`12c_langsmith_eval.mp4`, 핵심 장면 이어 붙인 것). `log/2026-12-12_1452_시연영상-녹화.md` |
 | 팀 구성 (형 참여 여부) | 사용자 결정 예정, 팀 병합 마감 12/14 20:00 |
 
 ## 결과
