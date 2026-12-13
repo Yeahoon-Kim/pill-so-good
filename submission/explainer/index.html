@@ -73,9 +73,9 @@ figcaption b{color:var(--ink)}
 .run i{color:#8fb9af;font-style:normal}
 
 /* timeline */
-.tl{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1.6mm;margin-top:1mm}
-.tl .c{border-radius:2mm;padding:1.6mm 2mm;font-size:7.6pt;line-height:1.35}
-.tl .c b{display:block;font-size:8.4pt}
+.tl{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2mm;margin-top:2mm}
+.tl .c{border-radius:2.4mm;padding:2.4mm 2.2mm;font-size:8pt;line-height:1.4;min-height:23mm}
+.tl .c b{display:block;font-size:9.8pt;margin-bottom:.8mm}
 .tl .c.say{background:var(--ambbg);color:#5a3c06}.tl .c.quiet{background:var(--gray);color:#4a4f4b}.tl .c.rej{background:var(--redbg);color:#7d1c15}.tl .c.set{background:var(--bluebg);color:#1b3f78}
 .tl .axis{position:absolute;left:0;right:0;top:23mm;height:1.2mm;background:var(--g);border-radius:1mm}
 .tl .wk{position:absolute;top:25.5mm;font-size:7.4pt;color:var(--sub);transform:translateX(-50%)}
@@ -177,7 +177,7 @@ figcaption b{color:var(--ink)}
     </div>
     <p class="small">모든 사람·처방·복용 기록은 모의 데이터입니다. 이 비서는 의료 판단을 하지 않습니다. 공식 자료의 주의 문구를 알려 주고, 시간 조정으로 안 되면 약사·의사 상담을 권합니다. 저장소 고정 커밋: <b class="r">[제출 직전 커밋 해시]</b></p>
   </div>
-  <div class="foot"><span><b>Pill so good</b> · MLML</span><span>1 / 10</span></div>
+  <div class="foot"><span><b>Pill so good</b> · MLML</span><span>1 / 9</span></div>
 </section>
 
 <!-- ============ 2 문제 ============ -->
@@ -219,23 +219,23 @@ figcaption b{color:var(--ink)}
     <p style="font-size:13pt;font-weight:700;line-height:1.4;color:var(--g2)">사용자에게 필요한 것은 더 많은 알림이 아니다.<br>뒤에서 조용히 챙겨주다가 필요한 내용이 있을 때에만 알려주는 것이다.</p>
     <p class="small" style="margin-top:2mm">그래서 에이전트여야 한다: 처방 문자 해석 → 약·영양제 찾기 → 지금 상태와 지난 결정 확인 → 공식 자료로 충돌 판정 → 시간표 안·알림문·약사 질문지 작성 → 승인 대기. 매번 다른 조합을 엮어 바로 쓸 결과물을 만드는 일이다. 답이 정해진 일(알림 시각, 먹었어 차감, 같은 약 재처방)은 LLM 없이 규칙이 처리한다.</p>
   </div>
-  <div class="foot"><span><b>Pill so good</b> · 문제</span><span>2 / 10</span></div>
+  <div class="foot"><span><b>Pill so good</b> · 문제</span><span>2 / 9</span></div>
 </section>
 
 <!-- ============ 3 4주 ============ -->
 <section class="pg">
   <div class="kick"><span class="n">사용 전 / 후</span>4주 이야기, 실제 모델 실행 기록 <span class="tag">왜 필요한가</span><span class="tag">이 사람에게 맞추나</span></div>
   <h2>4주 동안 먼저 말을 건 것은 9번, 나머지는 조용히 기록만 했다</h2>
-  <p>12/1~12/30 한 사람의 4주를 이벤트 71개(사용자 결정 9개 포함)로 이었다.</p>
+  <p class="lead">12/1~12/30 한 사람의 4주를 이벤트 71개(사용자 결정 9개 포함)로 이었다. 아래 표는 그중 장면 8개를 지금과 비교한 것이다.</p>
 
   <div class="tl" id="tl"></div>
   <div class="small" style="display:flex;gap:4mm;margin-top:-1mm"><span><span class="pill say">말함·승인 요청</span></span><span><span class="pill rej">거절</span></span><span><span class="pill quiet">조용히 넘김</span></span><span><span class="pill set">사용자 설정</span></span></div>
 
-  <table class="ba-t tight" style="font-size:8pt">
-    <thead><tr><th style="width:27mm">날짜 · 이벤트</th><th style="width:44mm">사용 전 (지금)</th><th>사용 후 (비서)</th></tr></thead>
+  <table class="ba-t" style="font-size:9.4pt;margin-top:3mm">
+    <thead><tr><th style="width:31mm">날짜 · 이벤트</th><th style="width:48mm">사용 전 (지금)</th><th>사용 후 (비서)</th></tr></thead>
     <tbody id="batb"></tbody>
   </table>
-  <div class="foot"><span><b>Pill so good</b> · 사용 전 / 후</span><span>3 / 10</span></div>
+  <div class="foot"><span><b>Pill so good</b> · 사용 전 / 후</span><span>3 / 9</span></div>
 </section>
 
 <!-- ============ 4 말할 때 ============ -->
@@ -251,7 +251,7 @@ figcaption b{color:var(--ink)}
         <li><b>넣을 시각</b>: 간격 규칙과 생활 시간, 이유와 출처 id</li></ol></div></div>
     <div class="col"><figure class="scene"><div class="hd"><b>선물받은 홍삼</b><span class="id">HS1</span></div><img class="shot" src="img/card_HS1.png" alt="홍삼 추가 제안"><figcaption>와파린 복용 중임을 기억하고 식약처 병용 섭취정보의 출혈 주의를 찾음 → 목록에는 넣되 <b>상담 전까지 쉬는 상태</b> + 약사 질문.</figcaption></figure><figure class="scene"><div class="hd"><b>철분제 하나 더</b><span class="id">FE1</span></div><img class="shot" src="img/card_FE1.png" alt="철분제 추가와 참고 줄"><figcaption>제품을 확인하고 철 합계 47 mg = 하루 상한 45 mg의 104%. 경고가 아닌 <b>참고 한 줄</b>을 붙이고, 갑상선 약 4시간·칼슘 2시간을 지킨 12:30에.</figcaption></figure></div>
   </div>
-  <div class="foot"><span><b>Pill so good</b> · 도와주는 순간</span><span>4 / 10</span></div>
+  <div class="foot"><span><b>Pill so good</b> · 도와주는 순간</span><span>4 / 9</span></div>
 </section>
 
 <!-- ============ 5 침묵·거절 ============ -->
@@ -279,7 +279,7 @@ figcaption b{color:var(--ink)}
       <tr><td><code>안내까지</code></td><td>시간표 안 + 알림 + 질문지 (<span class="id">L1</span>)</td><td>알림 + 질문지 (<span class="id">W1</span>)</td></tr>
       <tr><td><code>경고만</code></td><td>시간표 안만, 알림 없음 (<span class="id">C1-end</span>)</td><td>그래도 알림 (<span class="id">C1</span>)</td></tr></table>
   </div>
-  <div class="foot"><span><b>Pill so good</b> · 침묵·거절</span><span>5 / 10</span></div>
+  <div class="foot"><span><b>Pill so good</b> · 침묵·거절</span><span>5 / 9</span></div>
 </section>
 
 <!-- ============ 6 구조 ============ -->
@@ -323,7 +323,7 @@ figcaption b{color:var(--ink)}
       <tr><td>영양제 직접 바꾸기</td><td>그대로 반영, 되돌릴 수 있음</td></tr>
       <tr><td>처방 취소</td><td>처방과 그때 승인한 변경까지</td></tr></table></div>
   </div>
-  <div class="foot"><span><b>Pill so good</b> · 구조</span><span>6 / 10</span></div>
+  <div class="foot"><span><b>Pill so good</b> · 구조</span><span>6 / 9</span></div>
 </section>
 
 <!-- ============ 7 Deep Agents ============ -->
@@ -360,7 +360,7 @@ figcaption b{color:var(--ink)}
 
     </div>
   </div>
-  <div class="foot"><span><b>Pill so good</b> · Deep Agents</span><span>7 / 10</span></div>
+  <div class="foot"><span><b>Pill so good</b> · Deep Agents</span><span>7 / 9</span></div>
 </section>
 
 <!-- ============ 8 결과 ============ -->
@@ -384,43 +384,37 @@ figcaption b{color:var(--ink)}
     <div class="box" style="font-size:8.2pt"><h3>비용과 속도 · 토큰 사용량</h3>
       <table class="tight" style="font-size:7.8pt"><tbody id="cost"></tbody></table></div>
   </div>
-  <div class="foot"><span><b>Pill so good</b> · 결과</span><span>8 / 10</span></div>
+  <div class="foot"><span><b>Pill so good</b> · 결과</span><span>8 / 9</span></div>
 </section>
 
 <!-- ============ 9 기록 ============ -->
 <section class="pg">
-  <div class="kick"><span class="n">실행 기록</span>모두 저장소에 있음 · <code>http://localhost:8765/?step=&lt;id&gt;</code>, 다른 기록은 <code>?run=&lt;경로&gt;&amp;step=&lt;id&gt;</code> <span class="tag">맡겨도 되나</span></div>
-  <h2>핵심 실행 기록 23건: 행동, 침묵, 보류, 거절, 되돌리기</h2>
+  <div class="kick"><span class="n">기록 · 데이터 · 실행</span>대표 기록 11건, 모두 저장소에 있음 <span class="tag">맡겨도 되나</span><span class="tag">끝까지 해내나</span></div>
+  <h2>모든 판단은 기록으로 남고,<br>API 키 없이 다시 돌려 볼 수 있다</h2>
   <table class="tight" style="font-size:7.7pt">
     <thead><tr><th>#</th><th>종류</th><th>기록</th><th>이벤트 id</th><th>한 줄</th></tr></thead>
     <tbody id="runs"></tbody>
   </table>
-  <figure style="margin-top:auto"><img class="shot" src="img/langsmith_eval.png" alt="LangSmith 평가 실험 비교 화면: duplicate, false_alarm, miss 열"><figcaption><b>LangSmith 평가 · Compare</b> 데이터셋 <code>pill-so-good-judgments-demo</code>(63개). A 비서 · B 항상 알림 · C 엔진 그대로 전달. false_alarm 평균 A <b>0.00</b> · B 0.68(43건) · C 0.11(7건), miss는 셋 다 0.</figcaption></figure>
-  <div class="box" style="font-size:7.9pt;padding:2.6mm 3.8mm"><h3>추적</h3><ul style="columns:2;column-gap:6mm">
-      <li>기록 폴더마다 <code>trace.jsonl</code>(이벤트 → 관문 판단과 이유 → 도구 호출·결과 → 승인 요청 → 사용자 결정 → 최종 행동과 이유), <code>summary.md</code>(이벤트별 기대·실제·이유), 상태 DB</li>
+  <p class="small" style="margin-top:-2mm">기록 보기 화면(<code>http://localhost:8765</code>)에서 <code>?step=&lt;이벤트 id&gt;</code>로 바로 열린다. 다른 기록은 <code>?run=&lt;기록&gt;&amp;step=&lt;id&gt;</code>.</p>
+  <figure><img class="shot" src="img/langsmith_eval.png" alt="LangSmith 평가 실험 비교 화면: duplicate, false_alarm, miss 열"><figcaption><b>LangSmith 평가 · Compare</b> 데이터셋 <code>pill-so-good-judgments-demo</code>(63개). A 비서 · B 항상 알림 · C 엔진 그대로 전달. false_alarm 평균 A <b>0.00</b> · B 0.68(43건) · C 0.11(7건), miss는 셋 다 0.</figcaption></figure>
+  <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4mm;align-items:start">
+  <div class="box" style="font-size:7.8pt;padding:2.6mm 3.4mm"><h3>추적</h3><ul>
+      <li>기록 폴더마다 <code>trace.jsonl</code>(이벤트 → 판단과 이유 → 도구 호출 → 승인 → 최종 행동), <code>summary.md</code>, 상태 DB</li>
       <li>LangSmith 프로젝트 <code>supplement-assistant</code>: 에이전트 실행과 <b>규칙 관문 판단도</b> <code>rule-gate · &lt;종류&gt;</code>로. 태그 = 트랙·이벤트 id라 기록 파일과 맞춰 볼 수 있다</li>
       <li>LangSmith 평가: 데이터셋 2개(demo 63, 재점검 15)에 비서·B1·B2 실험 3개. 코드 평가자(LLM 판정 없음), 자체 채점과 일치(<code>scripts/langsmith_eval.py</code>)</li>
       <li>테스트는 올리지 않는다(<code>AGENT_NO_TRACE=1</code>). 올라가는 것은 모의 데이터뿐</li></ul></div>
-  <div class="foot"><span><b>Pill so good</b> · 실행 기록</span><span>9 / 10</span></div>
-</section>
-
-<!-- ============ 10 범위·한계·실행 ============ -->
-<section class="pg">
-  <div class="kick"><span class="n">데이터 · 실행</span><span class="tag">끝까지 해내나</span><span class="tag">맡겨도 되나</span></div>
-  <h2>공공 데이터 위에서 돌고,<br>API 키 없이 바로 실행해 볼 수 있다</h2>
     <div>
-      <h3>데이터와 출처</h3>
+      <h3 style="font-size:10pt">데이터와 출처</h3>
       <table class="tight" style="font-size:7.6pt"><tbody id="data"></tbody></table>
       <p class="small" style="margin-top:1mm">출처 표기: 식품의약품안전처, 공공데이터포털(data.go.kr) — 의약품 제품 허가정보, 의약품개요정보(e약은요), 건강기능식품 품목제조신고.</p>
     </div>
-
-  <div class="run" style="margin-top:2mm"><i># 자세한 것은 README.md. 키 없이 전부 됩니다</i><br>
+  </div>
+  <div class="run" style="margin-top:auto;font-size:8pt"><i># 자세한 것은 README.md. 키 없이 전부 됩니다</i><br>
 uv sync<br>
 uv run python -m agent.web --model stub &nbsp;&nbsp;<i># http://127.0.0.1:8765 기록 보기</i><br>
 uv run python -m agent.run --replay fixtures/scenario_demo.json --model stub &nbsp;&nbsp;<i># 4주 이야기 재현</i><br>
-uv run python -m eval.compare --fixture fixtures/scenario_demo.json --run runs/demo_haiku_x2<br>
 uv run pytest &nbsp;&nbsp;<i># 테스트 146개 · 실제 모델은 .env에 ANTHROPIC_API_KEY, --model 빼기 (4주 약 $0.05)</i></div>
-  <div class="foot"><span><b>Pill so good</b> · 데이터·실행</span><span>10 / 10</span></div>
+  <div class="foot"><span><b>Pill so good</b> · 기록·데이터·실행</span><span>9 / 9</span></div>
 </section>
 
 <script>
@@ -460,7 +454,8 @@ const BA=[
 ['12/26 갑상선 5일분','약이 떨어진 뒤에야 안다','<b>"12/30까지 진료 받으세요"</b> 재처방 준비 알림(가져갈 것·물어볼 것)','L26>stock_low'],
 ['12/27~29 계속 먹음','—','이미 알린 재고 부족은 <b>다시 알리지 않음</b>','L27~L29'],
 ['12/29 같은 약 재처방','—','이미 점검한 약이라 <b>조용</b>, 새 30개를 더해 다시 계산','L2']];
-$('batb').innerHTML=BA.map(([a,b,c])=>tr([a,b,c])).join('');
+const BA_SHOW=['L1','D03-0630','T1','W1 W1-no','HS1','C1-end','FE1','L26>stock_low'];
+$('batb').innerHTML=BA.filter(r=>BA_SHOW.includes(r[3])).map(([a,b,c])=>tr([a,b,c])).join('');
 
 const LC=[['<code>create_deep_agent</code>','새 처방·영양제·재고 부족·처방 종료·시작 점검을 해석해 결과물 작성. 도구 루프·승인 중단·체크포인트가 한 번에','<code>graph.py:55</code>'],
 ['<code>HarnessProfile</code>','기본 파일 도구 7개 빼고 general-purpose 하위 에이전트 끔. <code>write_todos</code>는 남김','<code>graph.py:17-19</code>'],
@@ -498,7 +493,8 @@ const RUNS=[['행동 (제안·승인)',D,'L1 L1-ok','갑상선 약 × 철분·�
 ['제품 확인 (약)',CF,'CD1 CD2','철자 다른 갑상선 약, 없는 함량의 와파린 → 확인 뒤 점검'],['정정 (다른 제품이에요)',CF,'CW2','승인한 와파린 변경을 되돌리고 다른 함량으로 다시 점검'],['사진 입력',CF,'CP1 CP3','약 봉투·홍삼 라벨 모의 사진 → 확인 → 같으면 점검, 함량 다르면 확인'],
 ['시작 점검',D,'R0','철분·칼슘 간격 위반 → 철분 07:30 → 19:30 제안, 승인'],['과량 참고 (경고만)',D,'FE1','철 47 mg(104%) 참고 줄, 12:30에. 알림 없음'],['재점검 → 수정안',RC,'RC3>routine_check','칼슘 재개로 철분과 겹침 → 철분만 19:30 제안(거절), RC4에서 다시 안 물음'],
 ['재점검 → 참고 안내',RC,'RC6>routine_check','둘째 철분제 재개 → 철 59 mg(131%) 참고만, RC8에서 다시 안 알림'],['새 영양제 + 참고 줄',RC,'RA1','광동 철분 → 칼슘과 2시간 띄운 19:30 + 104% 참고, 승인 뒤 재점검 조용']];
-$('runs').innerHTML=RUNS.map(([k,r,e,t],i)=>tr([i+1,k,`<code>${r.replace('runs/','')}</code>`,id(e),t])).join('');
+const RUNS_SHOW=['L1 L1-ok','T1','D03-0630','W1 W1-no','W2','W10>stock_low','UP1-revert','P1','CA1','CP1 CP3','RC3>routine_check'];
+$('runs').innerHTML=RUNS.filter(r=>RUNS_SHOW.includes(r[2])).map(([k,r,e,t],i)=>tr([i+1,k,`<code>${r.replace('runs/','')}</code>`,id(e),t])).join('');
 
 const SC=[['기존','판정 엔진 (주의 판정·간격·성분 합산·시각 제안)','<code>agent/engine/</code>'],['기존','데이터 (의약품·주의 문구·간격 규칙·출처, 영양제 46,105개)','<code>data/demo.sqlite</code>'],
 ['새로','DB 잘라내기·원본과 판정 비교 (같은 원본이면 바이트 동일)','<code>scripts/build_demo_db.py</code>'],['새로','이벤트 루프·가상 시계 · 규칙 관문 · 상태와 중복 판단','<code>run.py gate.py state.py</code>'],
