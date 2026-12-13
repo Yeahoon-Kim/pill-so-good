@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pill so good 설명서</title>
-<meta name="claude:search" content="A4 쪽으로 나뉜 해커톤 제출 설명서. 새 처방이 생기면 영양제와의 충돌을 점검하고 필요할 때만 말하는 영양제 비서 에이전트를 소개한다. 짙은 초록 띠의 표지, 실제 앱 화면 카드, 4주 타임라인, 헛알림 비교 막대, 구조도와 표로 구성된 보고서형 문서.">
+<meta name="claude:search" content="A4 쪽으로 나뉜 해커톤 제출 설명서. 새 처방이 생기면 영양제와의 충돌을 점검하고 필요할 때만 말하는 영양제 비서 에이전트를 소개한다. 짙은 초록 띠의 표지, 실제 앱 화면 카드, 4주 타임라인, 오경보 비교 막대, 구조도와 표로 구성된 보고서형 문서.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -161,7 +161,7 @@ figcaption b{color:var(--ink)}
   </div>
   <div class="cv-bot">
     <div class="kpis">
-      <div class="kpi"><div class="v">43 → 7 → 0 <small>헛알림</small></div><div class="t">4주 동안의 판단 63개에서 쓸데없이 울린 알림 수. 매번 알리는 방식 43, 점검 결과를 그대로 전하는 방식 7, Pill so good 0. 놓침·중복도 0 (실제 모델로 2회 모두)</div></div>
+      <div class="kpi"><div class="v">43 → 7 → 0 <small>오경보</small></div><div class="t">4주 동안의 판단 63개에서 쓸데없이 울린 알림 수. 매번 알리는 방식 43, 점검 결과를 그대로 전하는 방식 7, Pill so good 0. 놓침·중복도 0 (실제 모델로 2회 모두)</div></div>
       <div class="kpi"><div class="v">$0.05</div><div class="t">한 사람의 4주(이벤트 71개)를 실제 모델로 한 바퀴 돌린 비용</div></div>
       <div class="kpi"><div class="v">146</div><div class="t">API 키 없이 통과하는 자동 테스트. 키 없는 규칙 모델로 같은 시나리오를 재현</div></div>
     </div>
@@ -369,9 +369,9 @@ figcaption b{color:var(--ink)}
   <div class="kick"><span class="n">결과</span>정답 행동을 실행 전에 fixture에 고정, <code>eval/compare.py</code>가 사람 없이 채점 <span class="tag">판단 정확성 25</span></div>
   <h2>세 방식 모두 놓침은 0. 차이는 "말하지 말아야 할 때 조용한가"에서 난다</h2>
   <div class="box" style="padding:5mm 6mm">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3mm"><h3 style="margin:0">4주 데모, 판단 63개 · 헛알림 수 (낮을수록 좋음)</h3><span class="small">놓침 / 헛알림 / 중복</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3mm"><h3 style="margin:0">4주 데모, 판단 63개 · 오경보 수 (낮을수록 좋음)</h3><span class="small">놓침 / 오경보 / 중복</span></div>
     <div class="bars" id="bars"></div>
-    <p class="small" style="margin-top:3mm">B1 항상 알림 = 이벤트마다 알린다. B2 엔진 그대로 전달 = 기존 엔진 결과를 그대로 알린다(이미 처리한 일 기억·개인화 없음). B2의 헛알림은 종합비타민 라벨의 일반 문구를 충돌로 전달한 것과 이미 처리한 일을 기억하지 못한 것이다. 놓침 = 알려야 했는데 안 함, 헛알림 = 조용해야 했는데 알림, 중복 = 이미 처리한 일(같은 약 재처방, 먹은 회차, 예약된 재진, 거절한 제안)을 다시 알림.</p>
+    <p class="small" style="margin-top:3mm">B1 항상 알림 = 이벤트마다 알린다. B2 엔진 그대로 전달 = 기존 엔진 결과를 그대로 알린다(이미 처리한 일 기억·개인화 없음). B2의 오경보는 종합비타민 라벨의 일반 문구를 충돌로 전달한 것과 이미 처리한 일을 기억하지 못한 것이다. 놓침 = 알려야 했는데 안 함, 오경보 = 조용해야 했는데 알림, 중복 = 이미 처리한 일(같은 약 재처방, 먹은 회차, 예약된 재진, 거절한 제안)을 다시 알림.</p>
   </div>
   <table>
     <thead><tr><th>시나리오</th><th>채점</th><th>B1</th><th>B2</th><th>비서</th><th>비서 실행 (Haiku 5.5)</th><th>결과 파일</th></tr></thead>
@@ -379,7 +379,7 @@ figcaption b{color:var(--ink)}
   </table>
   <div class="grid c2" style="gap:4mm">
     <div class="box" style="font-size:8.2pt"><h3>조심해서 읽을 점</h3><ul>
-      <li><b>재점검 시나리오에서는 B2도 관문을 지난다.</b> 후속 이벤트를 관문이 새것이 있을 때만 만들기 때문이다. 이 시나리오의 중복 0은 B2가 아니라 관문 덕분이다. B2 헛알림 1건은 "경고만"인데 참고 정보를 보낸 <span class="id">RW1&gt;routine_check</span></li>
+      <li><b>재점검 시나리오에서는 B2도 관문을 지난다.</b> 후속 이벤트를 관문이 새것이 있을 때만 만들기 때문이다. 이 시나리오의 중복 0은 B2가 아니라 관문 덕분이다. B2 오경보 1건은 "경고만"인데 참고 정보를 보낸 <span class="id">RW1&gt;routine_check</span></li>
       <li>정답을 고친 것은 1건: 데모 <span class="id">C1</span>을 "알림 금지" → "알림 필수"로, <b>모델을 돌리기 전에</b>. 그 밖에는 실패하면 프롬프트를 고쳤고 정답은 그대로 뒀다. 12/12 새 이벤트(<span class="id">R0</span>·<span class="id">FE1</span> 등)의 정답도 실행 전에 커밋(<code>6d0a09f</code>)</li>
       <li>데모 <span class="id">M1</span> 입력에 제조사를 붙였다: 같은 이름 제품이 3개라 그대로면 "어느 제품인가요?"가 정답이 되기 때문. 기대 행동은 그대로</li>
       <li>첫 실행의 <span class="id">FE1</span> 설명에 "과량 주의"가 나와(행동은 정답) 참고 말투 줄을 프롬프트에 넣고 데모 2회를 다시 돌렸다</li>
@@ -531,7 +531,7 @@ const LI=[['의료 판단이 아니다','공식 주의 문구를 알리고 상�
 ['영양제 목록은 2026-10-30 기준','그 뒤 제품·상자 이름이 다른 제품은 못 찾음 → 짐작하지 않고 후보와 [목록에 없음]'],
 ['실제 알림을 보내지 않는다','가상 시계로 재현, 알림은 화면과 기록에만. 실제 사용엔 푸시·시계 연동 필요'],
 ['재점검은 약–영양제 간격을 보지 않는다','그건 새 처방 절차 몫. 처방 중 영양제를 약 가까이 직접 옮기면 다시 알리지 않음'],
-['한 번 알린 문제는 다시 알리지 않는다','고쳐졌다가 다시 생겨도 조용. 헛알림은 줄지만 잊은 문제가 되살아나도 말하지 않음'],
+['한 번 알린 문제는 다시 알리지 않는다','고쳐졌다가 다시 생겨도 조용. 오경보는 줄지만 잊은 문제가 되살아나도 말하지 않음'],
 ['시작 점검은 데모 트랙에만','다른 실시간 트랙은 시나리오와 같게 두려고 자동으로 넣지 않음'],
 ['기능성 기준은 테스트로만 확인','홍국·고용량 오메가3 기준은 데모에 없음. 모델이 그 줄을 쓰는지는 실행 기록으로 미확인'],
 ['한 사람만 · 평가 규모','계정·로그인 없음. 페르소나 1명, 손으로 만든 시나리오, 통계적 정확도 주장 아님'],

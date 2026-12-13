@@ -1,6 +1,6 @@
 # eval — 판단 채점
 
-- `score.py`: 정답(fixture의 `expect`)과 실제 행동을 비교해 놓침·헛알림·중복(낮을수록 좋음)을 센다.
+- `score.py`: 정답(fixture의 `expect`)과 실제 행동을 비교해 놓침·오경보·중복(낮을수록 좋음)을 센다.
 - `baselines.py`: 기준선 B1(항상 알림), B2(엔진 결과 그대로 전달).
 - `compare.py`: 기준선과 에이전트 실행 기록을 표로 비교 → `eval/results/`.
 - `judgments.py`: 같은 채점을 LangSmith Evaluation 형태로(예시 = 채점 이벤트 1개, 평가자 = `score_rows` 그대로 호출).

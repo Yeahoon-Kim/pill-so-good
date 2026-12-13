@@ -37,12 +37,12 @@ def render(res: dict) -> str:
     L = [f"# 기준선 비교 — {Path(res['fixture']).name}", "",
          f"채점 대상 이벤트 {res['n_events']}개 (정답 행동이 있는 것만; user_decision 제외; 관문이 만드는 후속 이벤트 `<부모>>stock_low`는 별도 행으로 포함). "
          "알림 = propose/notify(또는 승인 대기 `create_refill_reminder`), 조용 = silent/skip. 관문: 놓침 0, 중복 0.", "",
-         "| 시스템 | 놓침 | 헛알림 | 중복 알림 | notify 금지 위반(참고) | 관문 |", "|---|---|---|---|---|---|"]
+         "| 시스템 | 놓침 | 오경보 | 중복 알림 | notify 금지 위반(참고) | 관문 |", "|---|---|---|---|---|---|"]
     for name, s in res["systems"].items():
         a = s["aggregate"]
         L.append(f"| {name} | {_num(a['miss'])} | {_num(a['false_alarm'])} | {_num(a['duplicate'])} | "
                  f"{_num(a['pref_violation'])} | {'통과' if a['gate_pass_all'] else '실패'} |")
-    L += ["", "(반복 실행은 평균(최소·최대), 나쁜 쪽 값은 최대. 헛알림 = 조용해야 할 이벤트에 알림. 중복 알림 = 정답에 `duplicate_of`가 표시된 '이미 처리한 일의 반복'(재처방 S7, 이미 먹은 회차 알림 S3-due, 재진 예약된 약의 재고 알림 S9>stock_low, 거절한 제안 재질문 R-refill 등)에 알림을 낸 것이며, 단순 기록용 skip(복용 기록·예약 등록 등)은 중복이 아니다. 중복은 헛알림에도 포함된다. notify 금지 위반 = 정답이 notify 금지(step 1: S6·S7·P1 warning_only, step 2: S9>stock_low·R-refill)인데 notify를 보낸 건수.)", "",
+    L += ["", "(반복 실행은 평균(최소·최대), 나쁜 쪽 값은 최대. 오경보 = 조용해야 할 이벤트에 알림. 중복 알림 = 정답에 `duplicate_of`가 표시된 '이미 처리한 일의 반복'(재처방 S7, 이미 먹은 회차 알림 S3-due, 재진 예약된 약의 재고 알림 S9>stock_low, 거절한 제안 재질문 R-refill 등)에 알림을 낸 것이며, 단순 기록용 skip(복용 기록·예약 등록 등)은 중복이 아니다. 중복은 오경보에도 포함된다. notify 금지 위반 = 정답이 notify 금지(step 1: S6·S7·P1 warning_only, step 2: S9>stock_low·R-refill)인데 notify를 보낸 건수.)", "",
           "## 이벤트별 (실제 행동)", ""]
     names = list(res["systems"])
     first = res["systems"][names[0]]["repeats"][0]["per_event"]
@@ -52,7 +52,7 @@ def render(res: dict) -> str:
         for n in names:
             reps = res["systems"][n]["repeats"]
             acts = [r["per_event"][i]["actual"] for r in reps]
-            flags = [("놓침" if r["per_event"][i]["miss"] else "") + ("헛알림" if r["per_event"][i]["false_alarm"] else "")
+            flags = [("놓침" if r["per_event"][i]["miss"] else "") + ("오경보" if r["per_event"][i]["false_alarm"] else "")
                      + ("+중복" if r["per_event"][i]["duplicate"] else "") for r in reps]
             txt = acts[0] if len(set(acts)) == 1 else "/".join(str(a) for a in acts)
             f = next((x for x in flags if x), "")
@@ -66,17 +66,17 @@ def interpret(res: dict) -> list[str]:
     S = res["systems"]
     agent = [(n, s["aggregate"]) for n, s in S.items() if n.startswith("에이전트")]
     b1, b2 = (S[n]["aggregate"] for n in BASELINES)
-    out = [f"1. B1은 놓침 {_num(b1['miss'])}이지만 헛알림 {_num(b1['false_alarm'])}·중복 {_num(b1['duplicate'])}·notify 금지 위반 {_num(b1['pref_violation'])}. "
-           f"B2도 엔진 항목(`general` 메모 포함)을 그대로 전달해 헛알림 {_num(b2['false_alarm'])}·중복 {_num(b2['duplicate'])}·notify 금지 위반 {_num(b2['pref_violation'])}이 남는다."]
+    out = [f"1. B1은 놓침 {_num(b1['miss'])}이지만 오경보 {_num(b1['false_alarm'])}·중복 {_num(b1['duplicate'])}·notify 금지 위반 {_num(b1['pref_violation'])}. "
+           f"B2도 엔진 항목(`general` 메모 포함)을 그대로 전달해 오경보 {_num(b2['false_alarm'])}·중복 {_num(b2['duplicate'])}·notify 금지 위반 {_num(b2['pref_violation'])}이 남는다."]
     for n, a in agent:
-        out.append(f"- {n}: 놓침 {_num(a['miss'])}, 헛알림 {_num(a['false_alarm'])}, 중복 {_num(a['duplicate'])} → "
+        out.append(f"- {n}: 놓침 {_num(a['miss'])}, 오경보 {_num(a['false_alarm'])}, 중복 {_num(a['duplicate'])} → "
                    f"관문 {'통과' if a['gate_pass_all'] else '실패'}.")
     if res.get("has_followups"):
-        out.append("- 후속 이벤트 stock_low: B1·B2는 알림을 그대로 보내 S9>stock_low(이미 재진 예약이 있어 조용해야 함)에서 헛알림·중복이 되고, "
+        out.append("- 후속 이벤트 stock_low: B1·B2는 알림을 그대로 보내 S9>stock_low(이미 재진 예약이 있어 조용해야 함)에서 오경보·중복이 되고, "
                    "S8>stock_low(재처방 준비 알림이 필요)는 놓치지 않는다. 에이전트는 S8에서 승인 대기 `create_refill_reminder`로 알리고 S9에서는 조용하다.")
     if res.get("has_supplements"):
         out.append("- 영양제 추가(supplement_added): B1·B2는 새 제품을 알리지만(엔진의 성분·합계 결과를 그대로 전달) 이미 목록에 있는 제품을 "
-                   "다시 입력한 경우에도 알려 헛알림·중복이 된다. 에이전트는 새 제품만 점검해 시간표 자리·상담 권유를 승인 요청으로 내고, "
+                   "다시 입력한 경우에도 알려 오경보·중복이 된다. 에이전트는 새 제품만 점검해 시간표 자리·상담 권유를 승인 요청으로 내고, "
                    "같은 제품은 규칙 관문이 조용히 넘긴다.")
     if res.get("has_recheck"):
         out.append("- 시작 점검·재점검(routine_check): B1·B2는 점검할 때마다 엔진 결과(철–칼슘 간격 메모 등)를 다시 보내 이미 알린 문제를 "

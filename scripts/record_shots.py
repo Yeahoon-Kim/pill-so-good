@@ -493,7 +493,7 @@ CARDS_HTML = {
         <div><b>LangSmith</b> 관문 + 에이전트 실행<br>태그 = 이벤트 id (예: L1)</div>
       </div>""",
     "12a_numbers": """<div class="k">결과 · 4주 데모 63개 판단 (Haiku 2회)</div>
-      <table><tr><th>방식</th><th>놓침</th><th>헛알림</th><th>중복 알림</th></tr>
+      <table><tr><th>방식</th><th>놓침</th><th>오경보</th><th>중복 알림</th></tr>
       <tr><td>B1 매번 알리기</td><td>0</td><td>43</td><td>5</td></tr>
       <tr><td>B2 점검 결과 그대로 전달</td><td>0</td><td>7</td><td>5</td></tr>
       <tr class="me"><td>Pill so good</td><td>0</td><td>0</td><td>0</td></tr></table>
@@ -504,7 +504,7 @@ CARDS_HTML = {
       <p style="margin-top:20px;color:#b54a3a">사용자가 로그인해 직접 녹화한 영상으로 교체<br>
       submission/video/shots/12b_langsmith.webm (또는 .mp4)로 저장하면 make_video가 자동으로 씁니다</p></div>""",
     "12c_langsmith_eval": """<div class="ph"><h2>[자리 표시] LangSmith 평가 실험</h2>
-      <p>데이터셋 pill-so-good-judgments-demo (63개)<br>비서 0/0/0 · B1 0/43/5 · B2 0/7/5 (놓침/헛알림/중복)</p>
+      <p>데이터셋 pill-so-good-judgments-demo (63개)<br>비서 0/0/0 · B1 0/43/5 · B2 0/7/5 (놓침/오경보/중복)</p>
       <p style="margin-top:20px;color:#b54a3a">실험 화면 녹화를 submission/video/shots/12c_langsmith_eval.webm (또는 .mp4)로 저장하면
       make_video가 자동으로 씁니다</p></div>""",
     "13_end": """<h1>Pill so good</h1>
