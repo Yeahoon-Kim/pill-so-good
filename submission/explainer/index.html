@@ -328,32 +328,31 @@ figcaption b{color:var(--ink)}
 
 <!-- ============ 7 Deep Agents ============ -->
 <section class="pg">
-  <div class="kick"><span class="n">Deep Agents</span>실제 기록 <code>trace.jsonl</code>의 도구 호출 순서 <span class="tag">끝까지 해내나</span></div>
+  <div class="kick"><span class="n">Deep Agents</span>실제 실행 기록에서 뽑은 도구 호출 순서 <span class="tag">끝까지 해내나</span></div>
   <h2>조회 한 번, 제안 한 번: 자료 조회부터 승인 대기까지 한 흐름</h2>
+  <p style="font-size:8.8pt;color:#2b3532">각 상자의 색깔 칸은 에이전트가 실제로 부른 도구 순서다. <span class="seq" style="display:inline-flex"><span class="rd">초록</span></span> 자료를 읽기만 하고, <span class="seq" style="display:inline-flex"><span class="wr">노랑</span></span> 무언가를 바꾸는데 사용자가 승인해야 실행된다. 한 번 읽고 한 번에 제안한 뒤 멈춘다.</p>
   <div class="grid" style="grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:5mm;align-items:start">
     <div class="col" style="gap:2.4mm">
-      <div class="box"><h3>갑상선 약 첫 처방 <span class="id">L1</span></h3>
-        <div class="seq"><span class="en">관문: 처음 보는 약</span><i>→</i><span class="rd">review_prescription</span><i>→</i><span class="wr">update_schedule</span><i>+</i><span class="wr">notify</span><i>→</i><span class="en">conclude(propose)</span><i>→</i><span class="u">L1-ok 승인</span></div>
+      <div class="box"><h3>갑상선 약 첫 처방</h3>
+        <div class="seq"><span class="en">관문: 처음 보는 약</span><i>→</i><span class="rd">review_prescription</span><i>→</i><span class="wr">update_schedule</span><i>+</i><span class="wr">notify</span><i>→</i><span class="en">conclude(propose)</span><i>→</i><span class="u">사용자 승인</span></div>
         <table class="tight" style="font-size:8.2pt;margin-top:1.6mm">
           <tr><td style="width:17mm"><b>들어온 것</b></td><td>갑상선 약 처방 문자(매일 06:30, 12/1~12/30) → <b class="g">Deep Agents</b>가 읽고 약을 찾음</td></tr>
           <tr><td><b>맞춰 보니</b></td><td>아침에 함께 먹던 철분이 약 흡수를 막아 4시간 띄워야 함. 칼슘도 막지만 공식 간격이 없어 상담 필요. 비오틴·요오드는 갑상선 검사에 간섭 → 판정은 기존 엔진</td></tr>
           <tr><td><b>그래서</b></td><td>종합비타민 07:00 · 철분 12:30 · 칼슘 19:00으로 옮기는 안과 약사 질문지 → <b class="g">Deep Agents</b>가 작성, 승인 뒤 반영</td></tr></table></div>
-      <div class="box"><h3>항생제 처방 <span class="id">C1</span> — 여러 영양제를 함께</h3>
+      <div class="box"><h3>항생제 처방: 여러 영양제를 한 번에</h3>
         <div class="seq"><span class="rd">review_prescription</span><i>→</i><span class="wr">update_schedule</span><i>+</i><span class="wr">pause_supplement ×2</span><i>+</i><span class="wr">notify</span><i>→</i><span class="en">conclude</span></div>
         <table class="tight" style="font-size:8.2pt;margin-top:1.6mm">
           <tr><td style="width:17mm"><b>들어온 것</b></td><td>항생제 5일 처방(12/17~12/21) → <b class="g">Deep Agents</b>가 읽고 약을 찾음</td></tr>
           <tr><td><b>맞춰 보니</b></td><td>아연(종합비타민)은 4시간 띄우면 됨. 칼슘은 공식 간격이 없어 상담, 철분은 끼니 안에서 맞출 수 없음 → 판정은 기존 엔진</td></tr>
           <tr><td><b>그래서</b></td><td>종합비타민 12:00으로, 칼슘·철분은 12/21까지 쉬는 안과 경고 → <b class="g">Deep Agents</b>가 작성, 승인 뒤 반영</td></tr></table></div>
-      <div class="box"><h3>선물받은 홍삼 <span class="id">HS1</span></h3>
+      <div class="box"><h3>선물받은 홍삼</h3>
         <div class="seq"><span class="rd">review_supplement</span><i>→</i><span class="wr">add_supplement(쉬는 상태)</span><i>+</i><span class="wr">notify</span><i>→</i><span class="en">conclude</span></div>
         <p style="font-size:8.2pt;margin-top:1.6mm">홍삼정에브리타임마일드(진세노사이드 7.7mg) × 쿠파린(와파린) → 출혈 위험, 시간 조정으로 해결 안 됨.</p></div>
-      <table class="tight"><thead><tr><th>이벤트</th><th>관문이 넘긴 이유</th><th>도구 순서</th></tr></thead>
-        <tr><td><span class="id">L26&gt;stock_low</span></td><td>5일분, 계속 먹는 약(H03A)</td><td><code>review_event</code> → <code>create_refill_reminder</code> → <code>conclude</code></td></tr>
-        <tr><td><span class="id">W10&gt;stock_low</span></td><td>와파린 5일분</td><td><code>review_event</code> → <code>conclude(silent)</code> (재진 예약 있음)</td></tr>
-        <tr><td><span class="id">C1-end</span></td><td>이 처방으로 쉬는 영양제 있음</td><td><code>review_event</code> → <code>resume_supplement</code>×2 → <code>update_schedule</code> → <code>conclude</code></td></tr>
-        <tr><td><span class="id">R0</span></td><td>시작 점검, 철분↔칼슘 간격 위반</td><td><code>review_event</code> → <code>update_schedule</code> → <code>notify</code> → <code>conclude</code></td></tr>
-        <tr><td><span class="id">FE1</span></td><td>목록에 없는 새 영양제</td><td><code>review_supplement</code> → <code>add_supplement</code> → <code>conclude</code> ("경고만"이라 notify 없음)</td></tr></table>
-      <p class="small">조회 도구를 묶기 전에는 <code>get_state</code> → <code>find_drug</code> → <code>record_prescription</code> → <code>was_notified</code> → <code>check_conflicts</code> → <code>draft_schedule</code>을 하나씩 불렀다. 묶은 뒤 새 처방의 순차 모델 호출이 <b>3.5번 → 2번</b>. 개별 도구는 예비로 남았다.</p>
+      <div class="box mint" style="font-size:8.4pt"><h3>다른 상황도 같은 틀이다</h3><ul>
+        <li>계속 먹는 약이 5일분 남으면 → 상태를 읽고 <b>진료 날짜 알림</b>을 만든다</li>
+        <li>와파린처럼 이미 재진 예약이 있으면 → 읽기만 하고 <b>조용히 끝</b>낸다</li>
+        <li>항생제가 끝나면 → 쉬던 영양제를 <b>다시 먹는 안</b>과 원래 시간표를 제안한다</li>
+        <li>"경고만" 설정이면 → 같은 안을 만들되 <b>알림은 보내지 않는다</b></li></ul></div>
     </div>
     <div class="col" style="gap:3mm">
       <h3>LangChain을 이렇게 썼다</h3>
