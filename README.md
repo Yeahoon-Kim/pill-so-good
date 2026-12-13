@@ -116,7 +116,7 @@ uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기
 | `fixtures/` | 모의 사용자·이벤트 데이터 (실제 개인정보 없음) |
 | `eval/` | 기준선 비교 실험과 결과 |
 | `runs/` | 제출용 핵심 실행 기록 |
-| `submission/` | 10쪽 설명서, 영상 대본, 한계 문서 |
+| `submission/` | 10쪽 설명서(`explainer/`), 범위와 한계(`범위와-한계.md`), 영상 대본 |
 | `docs/` | 사용자용 설명 문서 |
 | `log/` | 판단 기록 |
 
@@ -138,6 +138,10 @@ uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기
 - [ ] Deep Agents 수행 단계 / 기존 자산과 새 구현 / 알려진 한계
 - [ ] 깨끗한 환경 설치 시험 통과
 - [ ] 개인정보·API 키 포함 여부 점검
+
+## 구현 범위와 알려진 한계
+
+기존 자산과 새로 구현한 범위, 알려진 한계(16개)는 [submission/범위와-한계.md](submission/범위와-한계.md). Deep Agents가 수행한 단계는 설명서 7쪽.
 
 ## 관련 문서
 
