@@ -44,10 +44,17 @@ the gate stores the new times and moves the dose times of running prescriptions 
 (RECHECK_GATE): a new spacing/limit finding (medicine–supplement spacing included) → `routine_check` follow-up
 (schedule fix draft, approval); nothing new → quiet with the reason.
 
+Undoing a life change (`revert`, target = the life_changed event): the stored times and the dose times it moved go back
+(the 'life' row in `changes` + the prescription/schedule rows), only where nothing later changed them (conflict rule as
+for every revert). A `routine_check` proposal that came from the change and is still waiting for approval is withdrawn
+(held, not applied; run.Session.handle); one she already approved stays applied and the reason says so (revert it
+separately from its own entry).
+
 Gate `action` uses the scored vocabulary: notify (a reminder was sent) or skip (handled quietly).
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -484,8 +491,15 @@ def _describe(store: StateStore, c: dict, undone: bool = True) -> dict:
         on = lambda x: bool(x and x["active"])
         return {"what": f"직접 센 개수 {row['count']:g}개({_slot(row['at'])})", "before": "적용" if on(a) else "없음",
                 "after": "적용" if on(b) else "없음"}
+    if c["kind"] == "life":
+        keys = [k for k in LIFE_KEYS if (a or {}).get(k) != (b or {}).get(k)]
+        txt = lambda x: ", ".join(f"{LIFE_KO[k]} {(x or {}).get(k, '-')}" for k in keys)
+        return {"what": "생활 시간", "before": txt(a), "after": txt(b)}
     if c["kind"] == "prescriptions":
         row = a or b
+        if a and b and a["active"] == b["active"] and a.get("times") != b.get("times"):     # only the dose times moved
+            tm = lambda x: ", ".join(sorted(json.loads(x["times"] or "[]")))
+            return {"what": f"{row['match_name']} 복용 시각", "before": tm(a), "after": tm(b)}
         on = lambda x: "진행 중" if x and x["active"] else "취소·종료" if x else "없음"
         return {"what": f"처방 {row['match_name']}", "before": on(a), "after": on(b)}
     return {"what": f"{c['kind']} {c['target']}", "before": "-", "after": "-"}
@@ -515,6 +529,9 @@ def _revert(event: dict, store: StateStore) -> GateResult:
         notes.append(f"이미 보낸 알림 {len(sent)}건은 되돌릴 수 없음(받은 알림은 그대로)")
     if conflicts:
         notes.append(_conflict_text(conflicts))
+    approved = [d for d in store.decisions() if d["event_id"] == f"{target}>routine_check" and d["decision"] == "approve"]
+    if approved and any(c["what"] == "생활 시간" for c in undone):
+        notes.append(f"그 변경 뒤 승인한 점검 제안({target}>routine_check)은 그대로 둠(필요하면 그 항목을 따로 되돌리기)")
     tail = ("; " + "; ".join(notes)) if notes else ""
     if undone:
         return _undo(f"되돌리기({target}): " + "; ".join(f"{c['what']} {c['before']} → {c['after']}" for c in undone) + tail,

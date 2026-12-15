@@ -316,11 +316,24 @@ class Live:
         if event.get("at"):
             self.clock = event["at"][:16]
         self.session.handle(event)
+        self._end_of_track()
         self._snap()
+
+    def _end_of_track(self) -> bool:
+        """The last event is done and nothing waits for an answer: what the digest still holds goes out now, at its own
+        time (the replay's finish_day; the same 오늘의 요약 bubble). Returns whether something was delivered."""
+        if self.i < len(self.events) or self.session.pending or self.session.queued:
+            return False
+        n = len(self.session.digests)
+        self.session.finish_day()
+        return len(self.session.digests) > n
 
     def next(self) -> None:
         self._need_no_pending()
         if self.i >= len(self.events):
+            if self._end_of_track():              # advancing past the end: the waiting digest (e.g. switched on late)
+                self._snap()
+                return
             raise ApiError(HTTPStatus.CONFLICT, "이 트랙의 이벤트를 모두 처리했습니다.")
         event = copy.deepcopy(self.events[self.i])
         self.i += 1
@@ -399,7 +412,9 @@ class Live:
 
     # --- the person's own corrections (rule gate, no approval): see gate.UNDO ----------------------------------------
     def correct(self, type_: str, fields: dict) -> None:
-        self._need_no_pending()
+        p = self.session.pending            # undoing a life change may withdraw the proposal it caused (still waiting)
+        if not (type_ == "revert" and p and str(p["row"]["event"]).startswith(f"{fields.get('target')}>")):
+            self._need_no_pending()
         allowed = {"dose_untaken": ("ref", "slot", "items"), "stock_set": ("item_seq", "count"),
                    "revert": ("target",), "prescription_cancel": ("target", "item_seq"),
                    "supplement_set": ("supplement", "active", "time")}[type_]
@@ -432,6 +447,7 @@ class Live:
         if choice:                                 # confirm_item: the candidate's id, or "none" (목록에 없음)
             event["choice"] = str(choice)
         self.session._decide(event, rounds=1)     # answers only this interrupt; a new one waits for the person
+        self._end_of_track()
         self._snap()
 
     def set_clock(self, at: str) -> None:

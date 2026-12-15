@@ -241,6 +241,8 @@ class Session:
             verdict.followups += fu
             if why and changed:
                 verdict.reason += f" / {why}"
+        if event["type"] == "revert":
+            self._withdraw_followups(event.get("target") or "", verdict)
         if verdict.route == "agent" and self.pending:
             self._resolve(None)          # no answer came: hold (reject) before the agent takes the next event
         self.trace.log("gate", track=self.track_id, event_id=event["id"], route=verdict.route, reason=verdict.reason,
@@ -257,6 +259,24 @@ class Session:
         else:
             self._run_agent(event, row, verdict)
         self._followups(event, verdict.followups)
+
+    def _withdraw_followups(self, target: str, verdict) -> None:
+        """A change was taken back (revert of `target`): a follow-up re-check it caused that still waits (queued, or an
+        approval card on screen) is dropped; the pending proposal is held (rejected, nothing applied)."""
+        if not (verdict.detail.get("undo") or {}).get("changed"):
+            return
+        cause = f"{target}>"
+        dropped = [fu["id"] for _, fus in self.queued for fu in fus if fu["id"].startswith(cause)]
+        self.queued = [(e, [f for f in fus if not f["id"].startswith(cause)]) for e, fus in self.queued]
+        self.queued = [(e, fus) for e, fus in self.queued if fus]
+        if self.pending and str(self.pending["row"]["event"]).startswith(cause):
+            fid = self.pending["row"]["event"]
+            dropped.append(fid)
+            self._resolve(None, hold="되돌려서 제안 취소")
+            self.store.db.execute("delete from notified where kind = 'recheck' and event_id = ? and status = 'routed'", (fid,))
+            self.store.db.commit()         # the problem was never put to her: if the change comes back, it is asked again
+        if dropped:
+            verdict.reason += f"; 그 변경으로 생긴 점검 제안({', '.join(dropped)})은 승인 전이라 거둠"
 
     # --- digest (agent/digest.py): rule-gate delivery, no LLM ----------------------------------------------------------
     def tick(self, at: str | None) -> None:
@@ -514,7 +534,7 @@ class Session:
         self._followups(event, fus)
         self.flush()
 
-    def _resolve(self, event: dict | None, decision_row: dict | None = None, rounds: int = 6) -> None:
+    def _resolve(self, event: dict | None, decision_row: dict | None = None, rounds: int = 6, hold: str = "사용자 응답 없음: 보류") -> None:
         """Answer the pending interrupt(s): policy rejects first, then the simulated user's choice (or 'hold').
 
         rounds=1 answers only the interrupt on screen (web live mode: a new interrupt after resume waits for the person)."""
@@ -535,7 +555,7 @@ class Session:
                     choice, msg, by = "reject", policy, "policy"
                     origin["policy_rejects"].append(action["name"])
                 elif event is None:
-                    choice, msg, by = "reject", "사용자 응답 없음: 보류", "system"
+                    choice, msg, by = "reject", hold, "system"
                 elif action["name"] == CONFIRM_TOOL:
                     confirming = True
                     choice, msg, by, picked = self._pick(action, event)

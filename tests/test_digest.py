@@ -224,3 +224,50 @@ def test_record_view_of_the_haiku_run_shows_the_digest_and_the_deferral():
     assert steps["digest/DG1"]["deferred"][0]["note"] == "요약으로 미룸 (21:00)"
     assert "deferred" not in steps["digest/DG3"] and "deferred" not in steps["digest_off/DN1"]
     assert steps["digest/digest@2026-12-11T21:00"]["digest"]["count"] == 1
+
+
+def test_web_live_end_of_track_flushes_the_digest(tmp_path):
+    app = App("stub", out_root=tmp_path)
+    app.post("/api/live/start", {"track": "digest_off"})
+    app.post("/api/live/digest", {"on": True, "at": "21:00"})
+    v = app.post("/api/live/next", {})
+    for _ in range(12):                                         # answer every card, walk to the end of the track
+        if v["pending"]:
+            v = app.post("/api/live/decide", {"decisions": {"*": "approve"}})
+        elif v["remaining"]:
+            v = app.post("/api/live/next", {})
+        else:
+            break
+    assert v["remaining"] == 0 and v["pending"] is None
+    dg = [s for s in v["steps"] if s["type"] == "digest"]
+    assert len(dg) == 1 and dg[0]["digest"]["count"] >= 1 and v["digest_pending"] == 0     # delivered, same bubble as replay
+    assert dg[0]["at"].endswith("21:00")
+    with pytest.raises(ApiError):                                # nothing more to do, nothing more waits
+        app.post("/api/live/next", {})
+
+
+def test_web_live_advancing_past_the_end_flushes_a_digest_switched_on_late(tmp_path):
+    app = App("stub", out_root=tmp_path)
+    app.post("/api/live/start", {"track": "digest_off"})
+    v = app.post("/api/live/next", {})
+    for _ in range(12):
+        if v["pending"]:
+            v = app.post("/api/live/decide", {"decisions": {"*": "approve"}})
+        elif v["remaining"]:
+            v = app.post("/api/live/next", {})
+        else:
+            break
+    assert v["remaining"] == 0 and not [s for s in v["steps"] if s["type"] == "digest"]   # digest was off: all sent at once
+
+
+def test_web_live_turning_the_digest_off_delivers_what_waits_right_away(tmp_path):
+    app = App("stub", out_root=tmp_path)
+    app.post("/api/live/start", {"track": "digest_off"})
+    app.post("/api/live/digest", {"on": True, "at": "21:00"})
+    app.post("/api/live/next", {})
+    v = app.post("/api/live/decide", {"decisions": {"*": "approve"}})
+    assert v["digest_pending"] == 1 and not [s for s in v["steps"] if s["type"] == "digest"]
+    v = app.post("/api/live/digest", {"on": False})
+    dg = [s for s in v["steps"] if s["type"] == "digest"]
+    assert len(dg) == 1 and dg[0]["digest"]["count"] == 1 and v["digest_pending"] == 0
+    assert dg[0]["at"] and not v["digest"]["on"]

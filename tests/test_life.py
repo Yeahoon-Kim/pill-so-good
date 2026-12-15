@@ -175,3 +175,76 @@ def test_record_view_of_the_haiku_run_shows_life_changed():
     assert {c["kind"] for c in lc2["undo"]["changes"]} == {"life", "medicine"}
     assert "약 시각만 바뀜" in lc3["reason"] and lc3["mark"] == "고침"
     assert steps["LC2>routine_check"]["type_label"] == "재점검" and "생활 시간이 바뀌어" in steps["LC2>routine_check"]["text"]
+
+
+# --- undo of a life change -----------------------------------------------------------------------------------------
+
+LC2 = {"id": "L2", "type": "life_changed", "at": "2026-12-14T08:00", "life": {"wake": "07:00", "breakfast": "09:30", "lunch": "13:00"}}
+
+
+def test_revert_life_change_restores_times_and_dose_times_and_withdraws_the_pending_proposal(tmp_path):
+    s = _after_s1(tmp_path)
+    life0, sched0, rx0 = dict(s.store.life()), _times(s.store), s.store.prescriptions()[0]["times"]
+    s.handle(dict(LC2))
+    assert s.pending and s.pending["row"]["event"] == "L2>routine_check" and s.store.life()["breakfast"] == "09:30"
+    n = len(s.rows)
+    s.handle({"id": "U1", "type": "revert", "at": "2026-12-14T08:05", "target": "L2"})
+    row = next(r for r in s.rows[n:] if r["event"] == "U1")
+    changes = row["gate_detail"]["undo"]["changes"]
+    assert any(c["what"] == "생활 시간" and "아침 09:30" in c["before"] and "아침 07:00" in c["after"] for c in changes)
+    assert s.store.life() == life0 and _times(s.store) == sched0 and s.store.prescriptions()[0]["times"] == rx0
+    assert "승인 전이라 거둠" in row["gate_reason"] and not s.pending                  # proposal withdrawn, held
+    held = [d for d in s.store.decisions() if d["event_id"] == "L2>routine_check"]
+    assert held and all(d["decision"] == "reject" for d in held)
+    assert _times(s.store)[("supplement", IRON)] == "12:30"                              # nothing of it was applied
+    s.handle({"id": "U2", "type": "revert", "at": "2026-12-14T08:06", "target": "L2"})   # twice: already undone
+    assert "이미 되돌림" in s.rows[-1]["gate_reason"] and s.store.life() == life0
+    s.handle({"id": "U3", "type": "revert", "at": "2026-12-14T08:07", "target": "U1"})   # undo the undo: re-applied
+    assert s.store.life()["breakfast"] == "09:30" and s.store.prescriptions()[0]["times"] == ["09:00"]
+
+
+def test_revert_life_change_after_the_proposal_was_approved_keeps_the_approved_change(tmp_path):
+    s = _after_s1(tmp_path)
+    life0 = dict(s.store.life())
+    s.handle(dict(LC2))
+    s._decide({"id": "L2-ok", "type": "user_decision", "at": "2026-12-14T08:01", "decisions": {"*": "approve"}})
+    moved = _times(s.store)[("supplement", IRON)]
+    assert moved != "12:30"
+    s.handle({"id": "U1", "type": "revert", "at": "2026-12-14T08:05", "target": "L2"})
+    r = s.rows[-1]
+    assert s.store.life() == life0 and s.store.prescriptions()[0]["times"] == ["06:30"]
+    assert _times(s.store)[("supplement", IRON)] == moved                              # approved fix is its own change
+    assert "L2>routine_check" in r["gate_reason"] and "그대로 둠" in r["gate_reason"]
+    s.handle({"id": "U2", "type": "revert", "at": "2026-12-14T08:06", "target": "L2>routine_check"})
+    assert _times(s.store)[("supplement", IRON)] == "12:30"                            # and can be undone separately
+
+
+def test_revert_life_change_conflicts_when_a_later_change_edited_the_same_time(tmp_path):
+    s = _after_s1(tmp_path)
+    s.handle(dict(LC2))
+    s._resolve(None)
+    s.handle({"id": "L4", "type": "life_changed", "at": "2026-12-14T09:00", "life": {"breakfast": "09:45", "lunch": "13:30"}})
+    s.handle({"id": "U1", "type": "revert", "at": "2026-12-14T09:05", "target": "L2"})
+    assert s.store.life()["breakfast"] == "09:45"                                       # later change is not overwritten
+    assert "뒤의 이벤트 L4" in s.rows[-1]["gate_reason"]
+    s.handle({"id": "U2", "type": "revert", "at": "2026-12-14T09:06", "target": "L4"})
+    assert s.store.life()["breakfast"] == "09:30"
+
+
+def test_web_live_life_change_can_be_undone_even_while_its_proposal_waits(tmp_path):
+    app = App("stub", out_root=tmp_path)
+    app.post("/api/live/start", {"track": "life_change"})
+    app.post("/api/live/next", {})
+    v = app.post("/api/live/decide", {"decisions": {"*": "approve"}})
+    life0 = dict(v["life"])
+    v = app.post("/api/live/life", {"life": {"wake": "07:00", "breakfast": "09:30", "lunch": "13:00"}})
+    lc = next(s for s in v["steps"] if s["type"] == "life_changed")
+    assert v["pending"]["event"] == f"{lc['id']}>routine_check"
+    v = app.post("/api/live/revert", {"target": lc["id"]})                              # allowed: it withdraws that proposal
+    assert v["life"] == life0 and v["pending"] is None
+    back = v["steps"][-1]
+    assert back["type"] == "revert" and back["mark"] == "되돌림" and "생활 시간" in back["reason"]
+    v = app.post("/api/live/life", {"life": {"wake": "07:00", "breakfast": "09:30", "lunch": "13:00"}})
+    assert v["pending"]                                                                  # proposal again
+    with pytest.raises(ApiError):                                                        # a revert of something else is blocked
+        app.post("/api/live/revert", {"target": "somewhere-else"})

@@ -201,6 +201,11 @@ class StateStore:
                 if ok:
                     new_sched[c["target"]] = c["before"] or []
                     sched_dirty = True
+            elif c["kind"] == "life":                       # the daily times (profile); the dose times it moved are
+                now = self.life()                           # separate prescription/schedule rows reverted alongside
+                ok, same = now == c["after"], now == c["before"]
+                if ok:
+                    self._set_life(c["before"])
             else:
                 now = self._row(c["kind"], c["target"])
                 ok, same = now == c["after"], now == c["before"]
@@ -307,11 +312,18 @@ class StateStore:
                 out.setdefault(r["delivered_at"], []).append(r)
         return [{"at": k, "lines": v} for k, v in sorted(out.items())]
 
+    def _set_life(self, life: dict) -> None:
+        old = self.life()
+        self.set_profile(life=life)
+        self._log_change("life", "life", old, life)
+        self.db.commit()
+
     def apply_life(self, life: dict) -> list[dict]:
         """The person's daily times changed: store them and move the dose times of running prescriptions that follow a
         meal / wake / bed slot (slot_to_time), in the prescription rows and in the schedule's medicine entries.
-        Returns what moved: [{item_seq, name, short, from, to}]. Fixed clock slots ('08:00') do not move."""
-        self.set_profile(life=life)
+        Returns what moved: [{item_seq, name, short, from, to}]. Fixed clock slots ('08:00') do not move.
+        The change of the times themselves is logged ('life') so `revert` can restore them."""
+        self._set_life(life)
         moved: dict[str, dict] = {}
         for rx in self.prescriptions():
             new = [slot_to_time(s, life) for s in rx["slots"]]

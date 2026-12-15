@@ -357,7 +357,7 @@
 const S = { mode: "record", meta: null, view: null, sel: null, runPath: null, choices: {}, model: "", dev: false,
             devStep: false, rejMsg: "", lastSel: null, slot: {}, fixStock: null, editSup: null, pick: null,
             open: {}, photo: null, photoKind: null, lifeDraft: null };
-const UNDO_TYPES = ["dose_untaken", "stock_set", "revert", "supplement_set", "prescription_cancel"];
+const UNDO_TYPES = ["dose_untaken", "stock_set", "revert", "supplement_set", "prescription_cancel", "life_changed"];
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LEVEL = { include_info: "안내까지", warning_only: "경고만" };
@@ -626,7 +626,8 @@ function undoActions(st, undone) {     // small controls under a user-originated
   const by = undone[st.id];
   if (by) return `<div class="undo-row out"><span class="undone">↩ ${by.type === "prescription_cancel" ? "처방 취소함" : by.type === "dose_untaken" ? "취소함" : by.type === "wrong_item" ? "다른 제품으로 다시 고름" : "되돌림"} · ${esc(hm(by.at))}</span></div>`;
   const v = S.view;
-  if (S.mode !== "live" || !v || v.pending) return "";
+  const ownProposal = v && v.pending && st.type === "life_changed" && String(v.pending.event).startsWith(st.id + ">");   // undo withdraws it
+  if (S.mode !== "live" || !v || (v.pending && !ownProposal)) return "";
   const d = (st.gate || {}).detail || {}, acts = [];
   const approved = st.decisions.some((x) => !x.origin && x.by === "user" && x.decision === "approve");
   if (st.type === "dose_taken" && (d.recorded || []).length) acts.push(["취소", "untake", { ref: st.id }, "이 ‘먹었어’ 기록을 지웁니다"]);
