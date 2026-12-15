@@ -35,6 +35,7 @@ SHOTS = OUT / "shots"
 CARDS = OUT / "cards"
 FIXTURE = ROOT / "fixtures" / "scenario_demo.json"
 HONGSAM = ROOT / "fixtures" / "images" / "mock_label_hongsam_mild.png"
+SYNTHROID = ROOT / "fixtures" / "images" / "mock_rx_bag_synthroid.png"
 MODEL = "anthropic:claude-haiku-5-5"
 # Playwright records CSS pixels (deviceScaleFactor is not in the video), so the page is laid out as 1280x720 and drawn
 # with CSS zoom 1.5 into a 1920x1080 viewport.
@@ -550,12 +551,51 @@ def start_server(port: int, model: str) -> subprocess.Popen:
     raise SystemExit("server did not start (see submission/video/server.log)")
 
 
+def take_c(browser, api: Api, base: str) -> dict:
+    """Shot 05 again, as the narration says it: the thyroid prescription comes in as a photo of the medicine bag
+    (instead of the fixture's pharmacy text L1). Replaces 05_prescription.webm only; the rest of take A is kept."""
+    print("take C", flush=True)
+    api.post("/api/live/start", {"track": "demo"})
+    advance_to(api, "L1")                      # R0 start check answered off-camera, as in take A
+    sh = Shot(browser, base, "05_prescription")
+    sh.pause(0.6)
+    sh.move_to(sh.page.locator("#rx-photo"), 0.4)
+    s = sh.now()
+    with sh.page.expect_response(lambda r: "/api/live/photo" in r.url, timeout=240000):
+        with sh.page.expect_file_chooser() as fc:      # the click sets the photo kind (medicine)
+            sh.page.mouse.down()
+            sh.page.mouse.up()
+        fc.value.set_files(str(SYNTHROID))
+    sh.page.wait_for_timeout(350)
+    if sh.now() - s > 2.0:
+        sh.waits.append([s, sh.now()])
+    print(f"   05: photo read {sh.now() - s:.1f}s", flush=True)
+    sh.page.wait_for_selector("#photo-box:not([hidden]) #photo-send", timeout=10000)
+    sh.show("#photo-box", "center", 2.6)
+    sh.act(lambda: sh.click("#photo-send"), "/api/live/prescription")
+    for _ in range(3):
+        wait_card(sh)
+        if sh.page.locator(".ask [data-pick]").count() and not sh.page.locator("#all-ok").count():
+            sh.show(".ask", "start", 2.2)
+            pick = sh.page.locator(".ask button[data-pick]:not([data-pick=none])").first
+            sh.act(lambda p=pick: sh.click(p), "/api/live/decide")
+            continue
+        break
+    sh.show(".ask", "start", 2.5)
+    sh.show(".ask .act:nth-of-type(3)", "center", 2.2)
+    sh.show(".ask-f", "end", 1.5)
+    sh.approve_all()
+    sh.pause(2.2)
+    sh.close()
+    return {"05": "photo"}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8777)
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--start-server", action="store_true", help="start (and afterwards stop) our own server on --port")
-    ap.add_argument("--only", choices=["A", "B", "cards"], action="append", help="default: all")
+    ap.add_argument("--only", choices=["A", "B", "C", "cards"], action="append", help="default: all")
     ap.add_argument("--headed", action="store_true")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -581,6 +621,9 @@ def main(argv=None) -> int:
             if "B" in parts:
                 takes["B"] = take_b(browser, api, base)
                 print(f"take B: {takes['B']}", flush=True)
+            if "C" in parts:
+                takes["C"] = take_c(browser, api, base)
+                print(f"take C: {takes['C']}", flush=True)
             browser.close()
     finally:
         if proc:

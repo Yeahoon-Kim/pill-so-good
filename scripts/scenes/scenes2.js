@@ -1,4 +1,4 @@
-/* Animated cards for shots 2 (title), 3 (architecture), 12a (numbers) and 13 (end).
+/* Animated cards for shots 2 (title), 3 (architecture), 12a (numbers), 14 (personal: life rhythm + digest) and 13 (end).
    Same contract as SCENES.intro: SCENES.x(root, D, C) builds the scene and returns f(t) that draws time t.
    C = phrase start times of the shot's narration (scripts/voice.py), so motion lands on the words.
    Palette and logo follow the explainer cover (submission/explainer/index.html). */
@@ -118,7 +118,7 @@ SCENES.numbers=function(root,D,C){
     const num=div(root,`left:${X0}px;top:${y+6}px;font-size:84px;font-weight:900;color:${c}`,'0');
     return {lab,track,bar,num,v,c,y}});
   const badge=div(root,`left:${X0+210}px;top:${380+2*190+12}px;padding:14px 30px;border-radius:999px;background:${P.g};color:#fff;font-size:40px;font-weight:900`,'놓친 것도 0번');
-  const note=div(root,`left:150px;top:960px;font-size:28px;color:${P.sub}`,'낮을수록 좋음 · 같은 63개 판단을 세 방식으로 채점 · eval/results/scenario_demo.md · 모의 데이터');
+  const note=div(root,`left:150px;top:960px;font-size:28px;color:${P.sub}`,'낮을수록 좋음 · 정답은 실행 전에 정해 둔 모의 시나리오 · 조용했어야 할 43건 중 41건은 규칙 관문, 2건은 비서 판단 · eval/results/scenario_demo.md');
   const starts=[cue(C,0,.3)+1.6,cue(C,1,6.0),cue(C,2,9.1)];
   return t=>{
     bg(t);show(head,seg(t,0,.5),20);show(big,seg(t,.2,.8),30);show(note,seg(t,1,1.6),10);
@@ -127,6 +127,63 @@ SCENES.numbers=function(root,D,C){
       const n=Math.round(r.v*u);r.num.textContent=n+'번';r.num.style.left=(X0+Math.max(w,0)+28)+'px';r.num.style.opacity=clamp(seg(t,st,st+.2));
       if(i===2){const p=E.spring(seg(t,st+.2,st+1.2));r.num.style.transform=`scale(${0.5+0.5*p})`;r.num.style.transformOrigin='left center'}});
     const b=E.spring(seg(t,starts[2]+1.2,starts[2]+2.1));badge.style.opacity=t>starts[2]+1.2?1:0;badge.style.transform=`scale(${b})`;
+  };
+};
+
+/* ---------------------- shot 14: personal — daily rhythm (runs/life_haiku LC2) + digest (runs/digest_haiku) ---------------------- */
+SCENES.personal=function(root,D,C){
+  root.style.background=P.cream;
+  const bg=drift(root,8,11,[P.g,P.amb,P.blue],.05);
+  const c0=cue(C,0,.3),c1=cue(C,1,D*.52);
+  // left: daily rhythm
+  const L=div(root,'left:90px;top:70px;width:860px;height:900px;border-radius:32px;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.08)','');
+  const lh=div(root,`left:140px;top:110px;font-size:52px;font-weight:900;color:${P.g}`,'생활 시간이 바뀌면');
+  const ls=div(root,`left:140px;top:185px;font-size:30px;color:${P.sub}`,'출근이 늦어져 아침 07:00 → 09:30');
+  const X=h=>150+(h-6)*46.25, AX=420;   // 06:00..22:00 → 150..890
+  const axis=div(root,`left:150px;top:${AX}px;width:740px;height:6px;border-radius:3px;background:${P.line}`,'');
+  const ticks=[6,9,12,15,18,21].map(h=>div(root,`left:${X(h)-30}px;top:${AX+20}px;width:60px;text-align:center;font-size:24px;color:${P.sub}`,`${String(h).padStart(2,'0')}:00`));
+  const pin=(txt,c,b)=>div(root,`left:0;top:0;padding:12px 22px;border-radius:999px;background:${b};color:${c};font-size:30px;font-weight:900;white-space:nowrap;transform:translate(-50%,-50%)`,txt);
+  const med=pin('갑상선 약',P.blue,P.bluebg), iron=pin('철분',P.amb,P.ambbg);
+  const dot=(c)=>div(root,`left:0;top:${AX-9}px;width:24px;height:24px;border-radius:50%;background:${c};transform:translateX(-50%)`,'');
+  const mdot=dot(P.blue), idot=dot(P.amb);
+  const gap=div(root,`left:0;top:${AX+90}px;font-size:34px;font-weight:900;white-space:nowrap;transform:translateX(-50%)`,'');
+  const span=div(root,`left:0;top:${AX+70}px;height:6px;border-radius:3px`,'');
+  const ask=div(root,`left:140px;top:680px;width:760px;padding:26px 30px;border-radius:24px;background:${P.ambbg};border:3px solid #ecc979`,
+    `<div style="font-size:26px;font-weight:900;color:${P.amb}">비서 · 이렇게 해도 될까요?</div><div style="font-size:36px;font-weight:900;margin-top:8px">철분 12:30 → 13:30</div><div style="font-size:26px;color:${P.sub};margin-top:6px">갑상선 약(09:00)과 4시간 간격 · 승인해야 반영</div>`);
+  const quiet=div(root,`left:140px;top:880px;font-size:26px;color:${P.sub}`,'간격이 안 깨지면 → 이유만 남기고 조용');
+  // right: digest
+  const R=div(root,'left:990px;top:70px;width:840px;height:900px;border-radius:32px;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.08)','');
+  const rh=div(root,`left:1040px;top:110px;font-size:52px;font-weight:900;color:${P.g}`,'급하지 않은 안내는 모아서');
+  const rs=div(root,`left:1040px;top:185px;font-size:30px;color:${P.sub}`,'요약 받기 켬 · 21:00');
+  const tray=div(root,`left:1040px;top:560px;width:740px;height:300px;border-radius:26px;border:4px dashed ${P.line}`,
+    `<div style="position:absolute;left:28px;top:20px;font-size:28px;font-weight:900;color:${P.sub}">21:00까지 모아 두기</div>`);
+  const notes=[['09:20','시간표 바꾼 안내'],['11:05','칼슘마그네슘 추가 안내']].map(([h,w])=>div(root,`left:0;top:0;width:640px;padding:18px 26px;border-radius:20px;background:${P.mint};font-size:30px;white-space:nowrap`,
+    `<b style="color:${P.g}">${h}</b> &nbsp;${w} <span style="color:${P.sub};font-size:24px">· 안내</span>`));
+  const warn=div(root,`left:0;top:0;width:640px;padding:18px 26px;border-radius:20px;background:${P.redbg};font-size:30px;white-space:nowrap`,
+    `<b style="color:${P.red}">와파린 주의</b> &nbsp;경고는 모으지 않고 <b style="color:${P.red}">바로</b>`);
+  const digest=div(root,`left:1060px;top:600px;width:700px;padding:26px 30px;border-radius:24px;background:${P.g};color:#fff;box-shadow:0 18px 40px rgba(31,107,98,.35)`,
+    `<div style="font-size:26px;opacity:.85">21:00</div><div style="font-size:40px;font-weight:900;margin-top:4px">오늘의 요약 · 안내 2건</div><div style="font-size:26px;opacity:.9;margin-top:8px">1. 시간표 바꾼 안내 &nbsp; 2. 칼슘마그네슘 추가 안내</div>`);
+  const foot=div(root,`left:0;top:1010px;width:1920px;text-align:center;font-size:24px;color:${P.sub}`,'실제 모델 실행 기록 runs/life_haiku (LC2) · runs/digest_haiku (DG1~DG3) · 모의 데이터');
+  const place=(el,x,y)=>{el.style.left=x+'px';el.style.top=y+'px'};
+  return t=>{
+    bg(t);
+    show(L,seg(t,0,.5),30);show(lh,seg(t,.2,.7),20);show(ls,seg(t,c0+.4,c0+1),20);show(axis,seg(t,.3,.8),0);ticks.forEach((k,i)=>show(k,seg(t,.4+i*.05,.9+i*.05),10));
+    const mv=E.io(seg(t,c0+1.4,c0+2.8));                 // medicine 06:30 → 09:00
+    const mh=lerp(6.5,9,mv), ih=lerp(12.5,13.5,E.io(seg(t,c0+5.2,c0+6.2)));
+    place(med,X(mh),AX-70);place(mdot,X(mh),AX-9);place(iron,X(ih),AX-70);place(idot,X(ih),AX-9);
+    [med,mdot,iron,idot].forEach(e=>e.style.opacity=clamp(seg(t,.6,1.1)));
+    const g=ih-mh, bad=g<4-1e-6;
+    span.style.left=X(mh)+'px';span.style.width=(X(ih)-X(mh))+'px';span.style.background=bad?P.red:P.g;span.style.opacity=clamp(seg(t,c0+2.4,c0+2.9));
+    gap.style.left=((X(mh)+X(ih))/2)+'px';gap.style.color=bad?P.red:P.g;gap.style.opacity=clamp(seg(t,c0+2.6,c0+3.1));
+    gap.textContent=bad?`${g.toFixed(1)}시간 · 4시간 필요 ✗`:`${g.toFixed(1)}시간 ✓`;
+    show(ask,seg(t,c0+3.6,c0+4.3),40,.08);show(quiet,seg(t,c0+6.6,c0+7.2),10);
+    // right
+    show(R,seg(t,c1-.8,c1-.3),30);show(rh,seg(t,c1-.6,c1-.1),20);show(rs,seg(t,c1,c1+.5),20);show(tray,seg(t,c1+.3,c1+.8),0);tray.style.opacity=(clamp(seg(t,c1+.3,c1+.8))*(1-E.io(seg(t,D-2.6,D-2.0)))).toFixed(3);
+    const fall=(el,i,st,ty)=>{const u=E.out(seg(t,st,st+.8));place(el,1070,lerp(250,ty,u));el.style.opacity=clamp(seg(t,st,st+.2))};
+    const merge=E.io(seg(t,D-3.0,D-2.2));
+    notes.forEach((el,i)=>{fall(el,i,c1+.9+i*.9,640+i*100);el.style.opacity=(+el.style.opacity*(1-merge)).toFixed(3)});
+    const wu=E.out(seg(t,c1+2.8,c1+3.5));place(warn,1070,lerp(250,300,wu));warn.style.opacity=clamp(seg(t,c1+2.8,c1+3.0));
+    show(digest,seg(t,D-2.4,D-1.6),20,.12);show(foot,seg(t,1,1.6),10);
   };
 };
 

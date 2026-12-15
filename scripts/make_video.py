@@ -52,6 +52,7 @@ PARTS = {
     # 12b/12c: the user's LangSmith recordings (trace, evaluation experiment), else their placeholder cards
     12: ["12a_numbers!", "12b_langsmith", "12c_langsmith_eval"],     # "!" = keep its own length, others fill the rest
     13: ["13_end"],
+    14: ["14_personal"],      # life rhythm + digest scene; only with voice/14.m4a, played between shots 11 and 12
 }
 OPTIONAL = {"12b_langsmith": ("12b_langsmith_placeholder.png", 7), "12c_langsmith_eval": ("12c_langsmith_eval.png", 4)}
 CODE_FONT, TEXT_FONT = "Consolas", "Malgun Gothic"
@@ -94,7 +95,7 @@ def read_badges(text: str) -> list[tuple[int, float, float, str]]:
     out = []
     for m in re.finditer(r"^\|\s*(\d+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([^|]+?)\s*\|", sec, re.M):
         n, a, b, label = int(m.group(1)), float(m.group(2)), float(m.group(3)), m.group(4)
-        if not (1 <= n <= 13 and 0 <= a < b <= 1):
+        if not (1 <= n <= 14 and 0 <= a < b <= 1):
             sys.exit(f"화면 이름표: bad row for shot {n} ({a}–{b})")
         out.append((n, a, b, label))
     return out
@@ -331,6 +332,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             lines.append(f"Dialogue: 1,{ass_time(a)},{ass_time(b - 0.02)},Tag,,0,0,0,,샷 {n} · {mmss(a)}–{mmss(b)}")
     span = {n: (a, b) for n, a, b in timeline}
     for n, f0, f1, text in badges:
+        if n not in span:          # shot 14 is left out until its narration exists
+            continue
         a, b = span[n]
         lines.append(f"Dialogue: 2,{ass_time(a + (b - a) * f0)},{ass_time(a + (b - a) * f1 - 0.05)},Badge,,0,0,0,,"
                      f"{badge_text(text)}")
@@ -360,34 +363,38 @@ def main(argv=None) -> int:
     if args.voice:
         sys.path.insert(0, str(ROOT / "scripts"))
         import voice
-        if sorted(voice.files()) != list(range(1, 14)):
-            sys.exit(f"voice/ needs 1..13.m4a, has {sorted(voice.files())}")
-        lengths = [voice.timing(n)["len"] for n in range(1, 14)]
+        have = sorted(voice.files())
+        if not set(range(1, 14)) <= set(have) or not set(have) <= set(range(1, 15)):
+            sys.exit(f"voice/ needs 1..13.m4a (14 optional), has {have}")
+        order = list(range(1, 12)) + ([14] if 14 in have else []) + [12, 13]
+        lengths = {n: voice.timing(n)["len"] for n in order}
         args.audio = VID / "_voice.wav"          # built after the shots, to their measured lengths
         out = args.out or VID / "final.mp4"
     elif args.audio:
-        lengths = audio_segments(args.audio, slots, args.cuts)
+        order = list(range(1, 14))
+        lengths = dict(zip(order, audio_segments(args.audio, slots, args.cuts)))
         out = args.out or VID / "final.mp4"
     else:
-        lengths = [slots[n][1] - slots[n][0] for n in range(1, 14)]
+        order = list(range(1, 14))
+        lengths = {n: slots[n][1] - slots[n][0] for n in order}
         out = args.out or VID / "draft.mp4"
 
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)
     seg_files, timeline, t = [], [], 0.0
     print(f"{'샷':>3} {'대본':>12} {'이번':>6}  만든 방법")
-    for n in range(1, 14):
+    for n in order:
         parts = plan_shot(n)
-        split_slot(parts, lengths[n - 1])
+        split_slot(parts, lengths[n])
         notes = []
         for i, p in enumerate(parts):
             f = WORK / f"s{n:02d}_{i}.mp4"
             notes.append(render_part(p, f))
             seg_files.append(f)
-        a, b = slots[n]
-        print(f"{n:>3} {mmss(a):>5}–{mmss(b):<6} {lengths[n - 1]:5.1f}s  " + " | ".join(notes))
-        timeline.append((n, t, t + lengths[n - 1]))
-        t += lengths[n - 1]
+        a, b = slots.get(n, (0.0, 0.0))
+        print(f"{n:>3} {mmss(a):>5}–{mmss(b):<6} {lengths[n]:5.1f}s  " + " | ".join(notes))
+        timeline.append((n, t, t + lengths[n]))
+        t += lengths[n]
 
     if args.voice:      # each narration file, cut sample-exactly and padded to its shot's real (frame-rounded) length
         SR = 48000
@@ -395,18 +402,19 @@ def main(argv=None) -> int:
         for f in seg_files:
             real[int(f.name[1:3])] = real.get(int(f.name[1:3]), 0.0) + duration(f)
         ins, fc = [], ""
-        for n in range(1, 14):
+        for i, n in enumerate(order):
             t = voice.timing(n)
             ins += ["-i", str(t["path"])]
             pad = max(0.0, -t["start"])
             total = round(real[n] * SR)
-            fc += (f"[{n - 1}:a]aresample={SR},aformat=sample_fmts=fltp:channel_layouts=mono,"
+            fc += (f"[{i}:a]aresample={SR},aformat=sample_fmts=fltp:channel_layouts=mono,"
                    f"atrim=start={max(0.0, t['start']):.4f}:end={t['end']:.4f},asetpts=N/SR/TB,"
                    f"adelay={pad * 1000:.0f}:all=1,apad=whole_len={total},atrim=end_sample={total}[a{n}];")
-        fc += "".join(f"[a{n}]" for n in range(1, 14)) + "concat=n=13:v=0:a=1[out]"
+        fc += "".join(f"[a{n}]" for n in order) + f"concat=n={len(order)}:v=0:a=1[out]"
         run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex", fc, "-map", "[out]", str(args.audio)])
-        drift = [round(sum(real[k] for k in range(1, n + 1)) - sum(lengths[:n]), 3) for n in range(1, 14)]
-        print(f"음성 13개를 장면 실제 길이에 맞춰 이어 붙임: {sum(real.values()):.2f}s (장면 경계 오차 {drift})")
+        drift = [round(sum(real[k] for k in order[:i + 1]) - sum(lengths[k] for k in order[:i + 1]), 3)
+                 for i in range(len(order))]
+        print(f"음성 {len(order)}개를 장면 실제 길이에 맞춰 이어 붙임: {sum(real.values()):.2f}s (장면 경계 오차 {drift})")
 
     (WORK / "list.txt").write_text("".join(f"file '{f.name}'\n" for f in seg_files), encoding="utf-8")
     run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "joined.mp4"],

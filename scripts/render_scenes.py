@@ -50,6 +50,7 @@ SHOT_SCENES = {
     "arch": ("03_arch.mp4", 3, None),
     "numbers": ("12a_numbers.mp4", 12, 11.8),     # then the LangSmith clips 12b/12c take the rest of shot 12
     "end": ("13_end.mp4", 13, None),
+    "personal": ("14_personal.mp4", 14, None),   # life rhythm + digest; plays between shots 11 and 12 (make_video ORDER)
 }
 
 
