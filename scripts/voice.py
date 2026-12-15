@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 VOICE = ROOT / "submission" / "video" / "voice"
 LEAD, TAIL = 0.30, 0.45          # seconds of silence kept before the first word and after the last
-LEAD_BY_SHOT = {13: 1.6}         # end card: let the logo and title land before the last line starts
+LEAD_BY_SHOT: dict[int, float] = {}   # a longer lead-in for a shot, if one ever needs it
 NOISE, MIN_GAP = "-38dB", 0.25   # silencedetect settings for phrase pauses
 
 

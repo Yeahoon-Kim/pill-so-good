@@ -132,16 +132,23 @@ SCENES.numbers=function(root,D,C){
 
 /* ---------------------------------- shot 13: end ---------------------------------- */
 SCENES.end=function(root,D,C){
+  /* the narration's own words appear as they are spoken: C[0] first sentence, C[1] second */
   root.style.background=P.g;
   const bg=drift(root,18,3,['#2f8a7d','#3f9c8e','#17564e','#e4f1ee'],.18);
-  const logo=div(root,'left:810px;top:180px;width:300px');logo.innerHTML=logoSVG('#fff');
-  const ttl=div(root,'left:0;top:370px;width:1920px;text-align:center;color:#fff;font-size:120px;font-weight:900;letter-spacing:-3px','Pill so good');
-  const sub=div(root,'left:0;top:535px;width:1920px;text-align:center;color:#cfe8e2;font-size:48px;font-weight:700','약이 바뀔 때마다 하던 계산은, 이제 비서에게');
-  const gh=div(root,`left:660px;top:680px;width:600px;padding:20px 0;border-radius:999px;background:#fff;color:${P.g};text-align:center;font-size:36px;font-weight:900`,GITHUB);
-  const tm=div(root,'left:0;top:800px;width:1920px;text-align:center;color:#cfe8e2;font-size:34px','LangChain Personal Agent Hackathon · 팀 MLML');
+  const logo=div(root,'left:850px;top:120px;width:220px');logo.innerHTML=logoSVG('#fff');
+  const ttl=div(root,'left:0;top:250px;width:1920px;text-align:center;color:#fff;font-size:96px;font-weight:900;letter-spacing:-3px','Pill so good');
+  const L=(top,html,size,col)=>div(root,`left:0;top:${top}px;width:1920px;text-align:center;color:${col};font-size:${size}px;font-weight:800`,html);
+  const l1=L(430,'약이 바뀔 때마다 따져야 했던 계산은,',52,'#cfe8e2');
+  const l2=L(505,'이제 <span style="color:#fff">Pill so good</span>에게 맡겨주세요.',52,'#cfe8e2');
+  const l3=L(610,'여러분의 건강을 책임지겠습니다.',60,'#fff');
+  const gh=div(root,`left:660px;top:760px;width:600px;padding:18px 0;border-radius:999px;background:#fff;color:${P.g};text-align:center;font-size:34px;font-weight:900`,GITHUB);
+  const tm=div(root,'left:0;top:870px;width:1920px;text-align:center;color:#cfe8e2;font-size:32px','LangChain Personal Agent Hackathon · 팀 MLML');
   const fine=div(root,'left:0;top:990px;width:1920px;text-align:center;color:rgba(255,255,255,.7);font-size:26px','모의 데이터 · 의료 판단이 아니며 복용 결정은 약사·의사와 상담하세요');
+  const a=cue(C,0,.3), b=cue(C,1,5), mid=a+(b-a)*0.48;
   return t=>{
-    bg(t);const l=E.spring(seg(t,0,1.1));logo.style.transform=`scale(${0.3+0.7*l}) rotate(${(1-l)*-25}deg)`;logo.style.opacity=clamp(seg(t,0,.3));
-    show(ttl,seg(t,.4,1.1),60);show(sub,seg(t,1.0,1.7),30);show(gh,seg(t,cue(C,1,5)-.6,cue(C,1,5)),30,.1);show(tm,seg(t,cue(C,1,5),cue(C,1,5)+.6),20);show(fine,seg(t,1.6,2.2),10);
+    bg(t);const l=E.spring(seg(t,0,.8));logo.style.transform=`scale(${0.3+0.7*l}) rotate(${(1-l)*-25}deg)`;logo.style.opacity=clamp(seg(t,0,.2));
+    show(ttl,seg(t,.1,.6),40);
+    show(l1,seg(t,a-.1,a+.4),24);show(l2,seg(t,mid-.1,mid+.4),24);show(l3,seg(t,b-.1,b+.4),24,.06);
+    show(gh,seg(t,b+.9,b+1.4),24,.1);show(tm,seg(t,b+1.2,b+1.7),16);show(fine,seg(t,b+1.2,b+1.7),10);
   };
 };
