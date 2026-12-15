@@ -3,6 +3,7 @@
     uv run python scripts/make_video.py                       # draft: script timings, narration burned in as subtitles
     uv run python scripts/make_video.py --audio narration.m4a # final: shot lengths from the narration's pauses, muxed
     uv run python scripts/make_video.py --voice               # final from submission/video/voice/1..13.m4a (one per shot)
+        [--bgm submission/video/bgm.wav]   music under the narration, ducked while someone speaks (make_bgm.py)
         [--cuts 26.1,37.0,...]   12 boundaries (seconds) by hand instead of pause detection
         [--subs]                 burn subtitles into the final too
         [--out path.mp4]
@@ -342,6 +343,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--audio", type=Path, help="narration audio: final.mp4 with shot lengths from its pauses")
     ap.add_argument("--voice", action="store_true", help="narration = submission/video/voice/<shot>.m4a, trimmed")
+    ap.add_argument("--bgm", type=Path, help="background music, mixed low and ducked under the narration")
+    ap.add_argument("--bgm-db", type=float, default=-21.0, help="music level before ducking (dB)")
     ap.add_argument("--cuts", help="12 comma-separated boundaries in seconds (instead of pause detection)")
     ap.add_argument("--subs", action="store_true", help="burn subtitles into the final too")
     ap.add_argument("--out", type=Path)
@@ -404,9 +407,21 @@ def main(argv=None) -> int:
     vf = ["-vf", "ass=subs.ass"] if burn else []
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"] if burn else ["-c:v", "copy"]
     if args.audio:
-        cmd = ["ffmpeg", "-y", "-v", "error", "-i", "joined.mp4", "-i", str(args.audio.resolve()), *vf, *enc,
-               "-c:a", "aac", "-b:a", "192k", "-map", "0:v", "-map", "1:a", "-shortest", "-movflags", "+faststart",
-               "out.mp4"]
+        if args.bgm:
+            amix = (f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit=2[v][sc];"
+                    f"[2:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={args.bgm_db}dB[m0];"
+                    f"[m0][sc]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=600[m];"
+                    f"[v][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11[a]")
+            vfx = ["-filter_complex", (vf[1] and f"[0:v]{vf[1]}[vo];") + amix] if vf else ["-filter_complex", amix]
+            vmap = "[vo]" if vf else "0:v"
+            cmd = ["ffmpeg", "-y", "-v", "error", "-i", "joined.mp4", "-i", str(args.audio.resolve()),
+                   "-stream_loop", "-1", "-i", str(args.bgm.resolve()), *vfx, *enc,
+                   "-c:a", "aac", "-b:a", "192k", "-map", vmap, "-map", "[a]", "-shortest", "-movflags", "+faststart",
+                   "out.mp4"]
+        else:
+            cmd = ["ffmpeg", "-y", "-v", "error", "-i", "joined.mp4", "-i", str(args.audio.resolve()), *vf, *enc,
+                   "-c:a", "aac", "-b:a", "192k", "-map", "0:v", "-map", "1:a", "-shortest", "-movflags", "+faststart",
+                   "out.mp4"]
     else:
         cmd = ["ffmpeg", "-y", "-v", "error", "-i", "joined.mp4", *vf, *enc, "-movflags", "+faststart", "out.mp4"]
     run(cmd, cwd=WORK)
