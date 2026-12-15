@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 VOICE = ROOT / "submission" / "video" / "voice"
 LEAD, TAIL = 0.30, 0.45          # seconds of silence kept before the first word and after the last
+LEAD_BY_SHOT = {13: 1.6}         # end card: let the logo and title land before the last line starts
 NOISE, MIN_GAP = "-38dB", 0.25   # silencedetect settings for phrase pauses
 
 
@@ -39,7 +40,8 @@ def timing(n: int) -> dict:
     sil = list(zip(starts, ends))
     speech0 = next((e for s, e in sil if s <= 0.05), 0.0)                  # end of the leading silence
     speech1 = next((s for s, e in sil if e >= total - 0.05 and s > speech0), total)
-    start, end = max(0.0, speech0 - LEAD), min(total, speech1 + TAIL)
+    lead = LEAD_BY_SHOT.get(n, LEAD)
+    start, end = speech0 - lead, min(total, speech1 + TAIL)       # start < 0: silence is padded in front
     phrases = [speech0] + [e for s, e in sil if speech0 < s and e < speech1]
     return {"path": path, "start": start, "end": end, "len": end - start,
             "phrases": [round(p - start, 3) for p in phrases]}

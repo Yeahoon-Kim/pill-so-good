@@ -364,11 +364,14 @@ def main(argv=None) -> int:
             sys.exit(f"voice/ needs 1..13.m4a, has {sorted(voice.files())}")
         lengths = [voice.timing(n)["len"] for n in range(1, 14)]
         args.audio = VID / "_voice.wav"
-        pieces = []
+        pieces, pads = [], []
         for n in range(1, 14):
             t = voice.timing(n)
-            pieces += ["-ss", f"{t['start']:.3f}", "-t", f"{t['len']:.3f}", "-i", str(t["path"])]
-        fc = "".join(f"[{i}:a]aresample=48000,aformat=channel_layouts=mono[a{i}];" for i in range(13)) + \
+            pad = max(0.0, -t["start"])                       # a lead longer than the file's own silence
+            pieces += ["-ss", f"{max(0.0, t['start']):.3f}", "-t", f"{t['len'] - pad:.3f}", "-i", str(t["path"])]
+            pads.append(pad)
+        fc = "".join(f"[{i}:a]aresample=48000,aformat=channel_layouts=mono,adelay={int(pads[i] * 1000)}:all=1,"
+                     f"apad=whole_dur={voice.timing(i + 1)['len']:.3f}[a{i}];" for i in range(13)) + \
             "".join(f"[a{i}]" for i in range(13)) + "concat=n=13:v=0:a=1[out]"
         run(["ffmpeg", "-y", "-v", "error", *pieces, "-filter_complex", fc, "-map", "[out]", str(args.audio)])
         print(f"음성 13개를 앞뒤 무음을 깎아 이어 붙임: {sum(lengths):.1f}s")
