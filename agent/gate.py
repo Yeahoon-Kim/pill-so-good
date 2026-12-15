@@ -575,6 +575,8 @@ def _prescription_cancel(event: dict, store: StateStore) -> GateResult:
     undone, conflicts, notes = [], [], []
     if rx["event_id"] and rx["event_id"] != "setup":
         undone, conflicts, _, sent = _revert_core(rx["event_id"], store)
+        if store.digest_dropped:
+            notes.append(f"요약으로 미뤄 둔 알림 {store.digest_dropped}건은 보내지 않음")
         if sent:
             notes.append(f"이미 보낸 알림 {len(sent)}건은 되돌릴 수 없음")
         if conflicts:

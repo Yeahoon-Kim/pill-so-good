@@ -212,3 +212,15 @@ def test_web_live_toggle_and_digest_arrives_with_the_clock(tmp_path):
     assert len(dg) == 1 and dg[0]["digest"]["count"] == 1 and v["digest_pending"] == 0
     v = app.post("/api/live/digest", {"on": False})                           # off with nothing waiting: nothing sent
     assert len([s for s in v["steps"] if s["type"] == "digest"]) == 1 and not v["digest"]["on"]
+
+
+def test_record_view_of_the_haiku_run_shows_the_digest_and_the_deferral():
+    from agent.web.server import run_view
+    v = run_view("runs/digest_haiku")
+    steps = {s["key"]: s for s in v["steps"]}
+    dg = steps["digest/digest@2026-12-10T21:00"]
+    assert dg["mark"] == "요약" and dg["type_label"] == "오늘의 요약" and dg["digest"]["count"] == 2
+    assert dg["digest"]["message"].startswith("오늘의 요약 · 급하지 않은 안내 2건")
+    assert steps["digest/DG1"]["deferred"][0]["note"] == "요약으로 미룸 (21:00)"
+    assert "deferred" not in steps["digest/DG3"] and "deferred" not in steps["digest_off/DN1"]
+    assert steps["digest/digest@2026-12-11T21:00"]["digest"]["count"] == 1
