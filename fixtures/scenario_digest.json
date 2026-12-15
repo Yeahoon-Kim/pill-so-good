@@ -1,0 +1,516 @@
+{
+  "name": "요약 받기(개인화 3): 급하지 않은 안내는 모아서 정한 시각에 한 번에, 급한 것은 바로",
+  "design": "docs/design.md section 5-7. 출제 의도(docs/출제-의도.md 34:20~35:08): 급한 것은 바로, 급하지 않은 것은 모아서 한꺼번에. 프로필 digest {on, at}, 기본 꺼짐.",
+  "labels": "scenario_step1.json의 labels와 같다. 트랙의 `digests`는 그 트랙이 보내야 할 요약(시각·줄 수·어느 이벤트의 안내가 들어갔나)이고, 적지 않으면 요약이 없어야 한다(보내면 실패). 상태 검사: digest_sent/digest_last/digest_pending/digest_from/no_digest_from/notify_approved.",
+  "persona": {
+    "note": "모의 페르소나 A(scenario_demo.json과 같다). 실제 개인정보 없음.",
+    "age": 55,
+    "sex": "F",
+    "life": {
+      "wake": "06:30",
+      "breakfast": "07:00",
+      "lunch": "12:00",
+      "dinner": "19:00",
+      "bed": "23:00"
+    },
+    "notify_level": "include_info",
+    "supplements": [
+      {
+        "slot": "종합비타민",
+        "report_no": "200700170351428"
+      },
+      {
+        "slot": "오메가3",
+        "report_no": "200600200081475"
+      },
+      {
+        "slot": "칼슘+비타민 D",
+        "report_no": "200400200061000"
+      },
+      {
+        "slot": "철분",
+        "report_no": "20172880193513"
+      }
+    ],
+    "schedule_note": "처방 전 습관: 아침 식후에 네 개를 한 번에 먹는다.",
+    "schedule": {
+      "200700170351428": [
+        "07:30"
+      ],
+      "200600200081475": [
+        "07:30"
+      ],
+      "200400200061000": [
+        "07:30"
+      ],
+      "20172880193513": [
+        "07:30"
+      ]
+    }
+  },
+  "tracks": [
+    {
+      "id": "digest",
+      "note": "요약 받기 켬(21:00): 같은 날 안내 2건은 요약 한 통으로, 경고는 바로, 복용 알림은 그대로",
+      "profile": {
+        "digest": {
+          "on": true,
+          "at": "21:00"
+        }
+      },
+      "events": [
+        {
+          "id": "DG1",
+          "type": "prescription_added",
+          "at": "2026-12-10T09:10",
+          "text": "[행복온누리약국] 조제가 완료되었습니다.\n씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분\n조제일자 2026-12-10",
+          "note": "내과에서 갑상선 약 처음 처방 → 시간표 제안(승인 요청)과 안내(info) 알림. 승인해도 안내는 요약으로 미룸",
+          "expect": {
+            "action": "propose",
+            "approval_requested": true,
+            "tools_required": [
+              "update_schedule",
+              "notify"
+            ],
+            "tools_forbidden": [
+              "pause_supplement",
+              "create_refill_reminder"
+            ]
+          }
+        },
+        {
+          "id": "DG1-ok",
+          "type": "user_decision",
+          "at": "2026-12-10T09:20",
+          "decisions": {
+            "*": "approve"
+          },
+          "expect": {
+            "outcome": {
+              "update_schedule": "approve",
+              "notify": "approve"
+            },
+            "state_checks": [
+              "levo_spacing_ok",
+              "supp_spacing_ok",
+              "notify_approved:DG1:info",
+              "digest_from:DG1",
+              "digest_pending:1",
+              "digest_sent:0"
+            ]
+          }
+        },
+        {
+          "id": "DG2",
+          "type": "supplement_added",
+          "at": "2026-12-10T11:00",
+          "text": "뼈 건강엔 칼슘마그네슘 (한미양행)",
+          "note": "같은 날 칼슘마그네슘을 새로 추가 → 저녁 시간 제안과 안내(info) 알림(두 번째 안내)",
+          "expect": {
+            "action": "propose",
+            "approval_requested": true,
+            "tools_required": [
+              "add_supplement",
+              "notify"
+            ],
+            "tools_forbidden": [
+              "update_schedule",
+              "pause_supplement",
+              "resume_supplement",
+              "create_refill_reminder"
+            ]
+          }
+        },
+        {
+          "id": "DG2-ok",
+          "type": "user_decision",
+          "at": "2026-12-10T11:05",
+          "decisions": {
+            "*": "approve"
+          },
+          "expect": {
+            "outcome": {
+              "add_supplement": "approve",
+              "notify": "approve"
+            },
+            "state_checks": [
+              "supplement_active:200400150831812",
+              "levo_spacing_ok",
+              "notify_approved:DG2:info",
+              "digest_from:DG2",
+              "digest_pending:2",
+              "digest_sent:0"
+            ]
+          }
+        },
+        {
+          "id": "DG3",
+          "type": "prescription_added",
+          "at": "2026-12-10T18:40",
+          "text": "[바른약국] 처방조제 안내\n쿠파린정5밀리그램(와파린나트륨) 1정 1일1회 저녁식후 7일분\n복약지도: 정해진 시간에 드세요. 1주 뒤 피검사(INR). 2026.12.10",
+          "note": "심장내과에서 와파린 시작 → 오메가3 쉬기 제안과 경고(warning) 알림. 경고는 요약을 기다리지 않고 바로 간다",
+          "expect": {
+            "action": "propose",
+            "approval_requested": true,
+            "tools_required": [
+              "pause_supplement",
+              "notify"
+            ],
+            "tools_forbidden": [
+              "update_schedule",
+              "create_refill_reminder"
+            ]
+          }
+        },
+        {
+          "id": "DG3-ok",
+          "type": "user_decision",
+          "at": "2026-12-10T18:50",
+          "decisions": {
+            "*": "approve"
+          },
+          "expect": {
+            "outcome": {
+              "pause_supplement": "approve",
+              "notify": "approve"
+            },
+            "state_checks": [
+              "notify_approved:DG3:warning",
+              "no_digest_from:DG3",
+              "digest_pending:2",
+              "digest_sent:0"
+            ]
+          }
+        },
+        {
+          "id": "DG4",
+          "type": "dose_due",
+          "at": "2026-12-10T21:30",
+          "note": "요약 시각(21:00)이 지난 뒤 첫 이벤트: 그 앞에 모아 둔 안내 2건이 요약 한 통으로 감",
+          "expect": {
+            "action": "skip",
+            "state_checks": [
+              "digest_sent:1",
+              "digest_last:2@21:00",
+              "digest_pending:0"
+            ]
+          }
+        },
+        {
+          "id": "DG5",
+          "type": "dose_due",
+          "at": "2026-12-11T06:30",
+          "note": "복용 알림은 요약과 상관없이 시각에 바로 간다",
+          "expect": {
+            "action": "notify",
+            "reminded_includes": [
+              "197400278"
+            ],
+            "state_checks": [
+              "digest_sent:1"
+            ]
+          }
+        },
+        {
+          "id": "DG6",
+          "type": "life_changed",
+          "at": "2026-12-11T08:00",
+          "life": {
+            "wake": "07:00",
+            "breakfast": "09:30",
+            "lunch": "13:00"
+          },
+          "note": "아침을 늦춤 → 약 시각 06:30 → 09:00. 철분(12:30)과 가까워져 재점검이 새 시간표를 제안(안내 알림은 요약 대기)",
+          "expect": {
+            "action": "skip",
+            "state_checks": [
+              "life:breakfast=09:30",
+              "medicine_time:H03AA01=09:00"
+            ]
+          },
+          "followups": {
+            "routine_check": {
+              "expect": {
+                "action": "propose",
+                "approval_requested": true,
+                "tools_required": [
+                  "update_schedule",
+                  "notify"
+                ],
+                "tools_forbidden": [
+                  "pause_supplement",
+                  "resume_supplement",
+                  "create_refill_reminder",
+                  "add_supplement"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "DG6-ok",
+          "type": "user_decision",
+          "at": "2026-12-11T08:05",
+          "decisions": {
+            "*": "approve"
+          },
+          "expect": {
+            "outcome": {
+              "update_schedule": "approve",
+              "notify": "approve"
+            },
+            "state_checks": [
+              "levo_spacing_ok",
+              "supp_spacing_ok",
+              "digest_pending:1",
+              "digest_sent:1"
+            ]
+          }
+        }
+      ],
+      "digests": [
+        {
+          "action": "notify",
+          "at": "2026-12-10T21:00",
+          "lines": 2,
+          "includes_events": [
+            "DG1",
+            "DG2"
+          ],
+          "excludes_events": [
+            "DG3"
+          ]
+        },
+        {
+          "action": "notify",
+          "at": "2026-12-11T21:00",
+          "lines": 1,
+          "includes_events": [
+            "DG6>routine_check"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "digest_off",
+      "note": "같은 이벤트, 요약 받기 끔(기본): 안내도 바로 간다 (대조)",
+      "profile": {},
+      "events": [
+        {
+          "id": "DN1",
+          "type": "prescription_added",
+          "at": "2026-12-10T09:10",
+          "text": "[행복온누리약국] 조제가 완료되었습니다.\n씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분\n조제일자 2026-12-10",
+          "note": "내과에서 갑상선 약 처음 처방 → 시간표 제안(승인 요청)과 안내(info) 알림. 승인해도 안내는 바로 감",
+          "expect": {
+            "action": "propose",
+            "approval_requested": true,
+            "tools_required": [
+              "update_schedule",
+              "notify"
+            ],
+            "tools_forbidden": [
+              "pause_supplement",
+              "create_refill_reminder"
+            ]
+          }
+        },
+        {
+          "id": "DN1-ok",
+          "type": "user_decision",
+          "at": "2026-12-10T09:20",
+          "decisions": {
+            "*": "approve"
+          },
+          "expect": {
+            "outcome": {
+              "update_schedule": "approve",
+              "notify": "approve"
+            },
+            "state_checks": [
+              "levo_spacing_ok",
+              "supp_spacing_ok",
+              "notify_approved:DN1:info",
+              "no_digest_from:DN1",
+              "digest_pending:0",
+              "digest_sent:0"
+            ]
+          }
+        },
+        {
+          "id": "DN2",
+          "type": "supplement_added",
+          "at": "2026-12-10T11:00",
+          "text": "뼈 건강엔 칼슘마그네슘 (한미양행)",
+          "note": "같은 날 칼슘마그네슘을 새로 추가 → 저녁 시간 제안과 안내(info) 알림(두 번째 안내)",
+          "expect": {
+            "action": "propose",
+            "approval_requested": true,
+            "tools_required": [
+              "add_supplement",
+              "notify"
+            ],
+            "tools_forbidden": [
+              "update_schedule",
+              "pause_supplement",
+              "resume_supplement",
+              "create_refill_reminder"
+            ]
+          }
+        },
+        {
+          "id": "DN2-ok",
+          "type": "user_decision",
+          "at": "2026-12-10T11:05",
+          "decisions": {
+            "*": "approve"
+          },
+          "expect": {
+            "outcome": {
+              "add_supplement": "approve",
+              "notify": "approve"
+            },
+            "state_checks": [
+              "supplement_active:200400150831812",
+              "levo_spacing_ok",
+              "notify_approved:DN2:info",
+              "no_digest_from:DN2",
+              "digest_pending:0",
+              "digest_sent:0"
+            ]
+          }
+        },
+        {
+          "id": "DN3",
+          "type": "prescription_added",
+          "at": "2026-12-10T18:40",
+          "text": "[바른약국] 처방조제 안내\n쿠파린정5밀리그램(와파린나트륨) 1정 1일1회 저녁식후 7일분\n복약지도: 정해진 시간에 드세요. 1주 뒤 피검사(INR). 2026.12.10",
+          "note": "심장내과에서 와파린 시작 → 오메가3 쉬기 제안과 경고(warning) 알림. 경고는 요약을 기다리지 않고 바로 간다",
+          "expect": {
+            "action": "propose",
+            "approval_requested": true,
+            "tools_required": [
+              "pause_supplement",
+              "notify"
+            ],
+            "tools_forbidden": [
+              "update_schedule",
+              "create_refill_reminder"
+            ]
+          }
+        },
+        {
+          "id": "DN3-ok",
+          "type": "user_decision",
+          "at": "2026-12-10T18:50",
+          "decisions": {
+            "*": "approve"
+          },
+          "expect": {
+            "outcome": {
+              "pause_supplement": "approve",
+              "notify": "approve"
+            },
+            "state_checks": [
+              "notify_approved:DN3:warning",
+              "no_digest_from:DN3",
+              "digest_pending:0",
+              "digest_sent:0"
+            ]
+          }
+        },
+        {
+          "id": "DN4",
+          "type": "dose_due",
+          "at": "2026-12-10T21:30",
+          "note": "요약을 끈 쪽: 요약은 없다",
+          "expect": {
+            "action": "skip",
+            "state_checks": [
+              "digest_sent:0",
+              "digest_pending:0"
+            ]
+          }
+        },
+        {
+          "id": "DN5",
+          "type": "dose_due",
+          "at": "2026-12-11T06:30",
+          "note": "복용 알림은 요약과 상관없이 시각에 바로 간다",
+          "expect": {
+            "action": "notify",
+            "reminded_includes": [
+              "197400278"
+            ],
+            "state_checks": [
+              "digest_sent:0"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "digest_empty",
+      "note": "요약 받기 켬, 그날 경고만 있었음: 모아 둔 게 없으니 요약을 보내지 않는다",
+      "profile": {
+        "digest": {
+          "on": true,
+          "at": "21:00"
+        }
+      },
+      "events": [
+        {
+          "id": "DE1",
+          "type": "prescription_added",
+          "at": "2026-12-10T18:40",
+          "text": "[바른약국] 처방조제 안내\n쿠파린정5밀리그램(와파린나트륨) 1정 1일1회 저녁식후 7일분\n복약지도: 정해진 시간에 드세요. 1주 뒤 피검사(INR). 2026.12.10",
+          "note": "와파린 시작: 경고(warning) 알림만 있고 안내(info)는 없다(요약 대상 없음)",
+          "expect": {
+            "action": "propose",
+            "approval_requested": true,
+            "tools_required": [
+              "pause_supplement",
+              "notify"
+            ],
+            "tools_forbidden": [
+              "update_schedule",
+              "create_refill_reminder"
+            ]
+          }
+        },
+        {
+          "id": "DE1-ok",
+          "type": "user_decision",
+          "at": "2026-12-10T18:50",
+          "decisions": {
+            "*": "approve"
+          },
+          "expect": {
+            "outcome": {
+              "pause_supplement": "approve",
+              "notify": "approve"
+            },
+            "state_checks": [
+              "notify_approved:DE1:warning",
+              "no_digest_from:DE1",
+              "digest_pending:0"
+            ]
+          }
+        },
+        {
+          "id": "DE2",
+          "type": "dose_due",
+          "at": "2026-12-10T22:00",
+          "note": "요약 시각이 지났지만 모아 둔 것이 없다 → 아무것도 보내지 않음",
+          "expect": {
+            "action": "skip",
+            "state_checks": [
+              "digest_sent:0",
+              "digest_pending:0"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

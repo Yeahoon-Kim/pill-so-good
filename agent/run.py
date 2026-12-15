@@ -17,6 +17,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.types import Command
 from langsmith import traceable
 
+from . import digest as digest_mod
 from . import gate, recheck
 from .graph import MissingKeyError, build_agent, load_model, model_label
 from .state import StateStore, Trace, minutes
@@ -125,6 +126,23 @@ def state_check(name: str, store: StateStore, before: dict) -> bool:
         return store.supplement_times() == {k: sorted(v) for k, v in before["setup_times"].items()} or \
             {k: sorted(v) for k, v in store.supplement_times().items()} == \
             {k: sorted(v) for k, v in before["setup_times"].items()}
+    # digest (fixtures/scenario_digest.json): "급하지 않은 알림은 모아서 받기"
+    if name.startswith("digest_sent:"):                              # digest_sent:<n>  digests delivered so far
+        return len(store.digests()) == int(name.split(":", 1)[1])
+    if name.startswith("digest_last:"):                              # digest_last:<lines>@<HH:MM>  the latest digest
+        n, hm = name.split(":", 1)[1].split("@")
+        last = (store.digests() or [None])[-1]
+        return bool(last) and len(last["lines"]) == int(n) and last["at"][11:16] == hm
+    if name.startswith("digest_pending:"):                           # digest_pending:<n>  lines waiting for the digest
+        return len(store.digest_pending()) == int(name.split(":", 1)[1])
+    if name.startswith("digest_from:"):                              # this event's info message went into the digest
+        return any(r["event_id"] == name.split(":", 1)[1] for r in store.digest_rows())
+    if name.startswith("no_digest_from:"):
+        return not any(r["event_id"] == name.split(":", 1)[1] for r in store.digest_rows())
+    if name.startswith("notify_approved:"):                          # notify_approved:<event>:<info|warning>
+        _, ev, level = name.split(":")
+        return any(d["event_id"] == ev and d["tool"] == "notify" and d["decision"] == "approve"
+                   and json.loads(d["args"] or "{}").get("level") == level for d in store.decisions())
     raise ValueError(f"unknown state check {name}")
 
 
@@ -149,6 +167,8 @@ class Session:
         self.callbacks: list = []        # LangChain callback handlers for agent calls (web screen: live progress)
         self.seen: dict[str, dict] = {}  # event id -> what it was and which DB record it settled on ('다른 제품이에요')
         self.queued: list[tuple[dict, list]] = []    # follow-ups waiting until no approval is pending
+        self._queued_seen = 0
+        self.digests: list[dict] = []    # digest messages delivered (agent/digest.py), for scoring and the web feed
         self._setup(persona, track.get("profile", {}))
         self._seed(track.get("setup", {}))
         recheck.baseline(self.store, self.kb)        # what is there from the start: the start check's to report
@@ -159,6 +179,8 @@ class Session:
         life = {**persona["life"], **(overrides.get("life") or {})}
         s.set_profile(age=persona["age"], sex=persona["sex"], life=life,
                       notify_level=overrides.get("notify_level", persona["notify_level"]))
+        if overrides.get("digest"):                      # opt-in digest (default off): {"on": true, "at": "21:00"}
+            s.set_profile(digest=overrides["digest"])
         habit = overrides.get("schedule") or persona["schedule"]
         names = dict(self.kb.execute("select report_no, name from products"))
         for sup in persona["supplements"]:
@@ -189,13 +211,19 @@ class Session:
                 "stock": event.get("stock")}
 
     def handle(self, event: dict) -> None:
+        self.tick(event.get("at"))               # a digest due before this event goes out first
         if event["type"] == "user_decision":
             self._decide(event)
             return
         if event["type"] == "profile":          # the person changes a setting (same record as the web screen's switch)
-            self.store.set_profile(notify_level=event["notify_level"])
-            self.trace.log("profile", track=self.track_id, notify_level=event["notify_level"],
-                           at=(event.get("at") or "")[:16], event_id=event["id"], note=event.get("note", ""))
+            extra = {}
+            if event.get("notify_level"):
+                self.store.set_profile(notify_level=event["notify_level"])
+                extra["notify_level"] = event["notify_level"]
+            if event.get("digest") is not None:
+                extra["digest"] = self.set_digest(event["digest"], (event.get("at") or "")[:16])
+            self.trace.log("profile", track=self.track_id, at=(event.get("at") or "")[:16], event_id=event["id"],
+                           note=event.get("note", ""), **extra)
             return
         if event["type"] == "wrong_item":
             orig = self.seen.get(event.get("target") or "")
@@ -229,6 +257,59 @@ class Session:
         else:
             self._run_agent(event, row, verdict)
         self._followups(event, verdict.followups)
+
+    # --- digest (agent/digest.py): rule-gate delivery, no LLM ----------------------------------------------------------
+    def tick(self, at: str | None) -> None:
+        """The virtual clock reached `at`: send every digest whose time has come (before the event at `at` is handled)."""
+        at = (at or "")[:16]
+        while at and (due := self.store.digest_due_at(at)):
+            self._send_digest(due)
+
+    def finish_day(self) -> None:
+        """End of the track: whatever still waits goes out at its own digest time (nothing waiting, nothing sent)."""
+        while pending := self.store.digest_pending():
+            self._send_digest(min(r["due"] for r in pending))
+
+    def _send_digest(self, at: str, everything: bool = False) -> None:
+        out = {}
+
+        @traceable(name="rule-gate · digest", run_type="chain", tags=["rule-gate", self.track_id, f"digest@{at}"],
+                   metadata={"track": self.track_id, "event_type": "digest"})
+        def rule_gate(at: str) -> dict:
+            out["d"] = digest_mod.deliver(self.store, at, upto_due=None if everything else at)
+            return {"count": (out["d"] or {}).get("count", 0)}
+
+        rule_gate(at)
+        d = out["d"]
+        if d:
+            self.digests.append(d)
+            self.trace.log("digest", track=self.track_id, id=f"digest@{at}", at=at, count=d["count"], message=d["message"],
+                           lines=d["lines"], reason=f"요약 시각 {at[11:16]}: 모아 둔 안내 {d['count']}건을 한 번에 보냄")
+
+    def set_digest(self, cfg: dict, clock: str = "") -> dict:
+        """The person's setting {'on': bool, 'at': 'HH:MM'}. Turning it off sends what waits right away."""
+        cur = self.store.digest()
+        self.store.set_profile(digest={"on": bool(cfg.get("on", cur["on"])), "at": str(cfg.get("at") or cur["at"]).strip()})
+        new = self.store.digest()
+        if new["on"]:
+            self.store.digest_retime()
+        else:
+            while pending := self.store.digest_pending():
+                self._send_digest(clock or min(r["due"] for r in pending), everything=True)
+        return new
+
+    def digest_rows(self, expected: list[dict]) -> list[dict]:
+        """Scored rows for the digests this track delivered vs the fixture's `digests` (none listed = none expected)."""
+        rows = []
+        for i in range(max(len(expected), len(self.digests))):
+            exp = expected[i] if i < len(expected) else {"action": "(예상 안 한 요약)"}
+            d = self.digests[i] if i < len(self.digests) else None
+            rows.append({"track": self.track_id, "event": f"digest#{i + 1}", "type": "digest", "expect": exp, "gate": "skip",
+                         "actual": "notify" if d else "(발생 안 함)", "digest": d, "tools": [], "attempted": [],
+                         "tokens": {"input": 0, "output": 0}, "policy_rejects": [], "state_checks": {},
+                         "conclusion": {"action": "notify" if d else None,
+                                        "reason": f"{d['at'][11:16]} 요약 {d['count']}건" if d else "요약이 보내지지 않음"}})
+        return rows
 
     def _followups(self, event: dict, fus: list[dict]) -> None:
         """Derived events (stock_low, routine_check) right after their parent; a re-check waits while an approval
@@ -348,7 +429,16 @@ class Session:
     def _config(self, config: dict) -> dict:
         return {**config, "callbacks": list(self.callbacks)} if self.callbacks else config
 
+    def _log_queued(self) -> None:
+        """Info messages the person approved that went into the digest instead of out (tools.notify)."""
+        for r in self.store.digest_rows():
+            if r["id"] > self._queued_seen:
+                self._queued_seen = r["id"]
+                self.trace.log("digest_queued", track=self.track_id, event_id=r["event_id"], at=r["queued_at"],
+                               due=r["due"], text=digest_mod.line_text(r), note=digest_mod.deferred_note(r["due"]))
+
     def _after_invoke(self, row: dict, result: dict) -> None:
+        self._log_queued()
         self._log_messages(row)
         interrupts = result.get("__interrupt__") or []
         if not interrupts:
@@ -436,6 +526,7 @@ class Session:
             if origin.get("ctx"):
                 (self.ctx.event_at, self.ctx.event_type, self.ctx.detail, self.ctx.checked, self.ctx.supp,
                  self.ctx.item, self.ctx.event) = origin["ctx"]
+            self.ctx.clock = ((event or {}).get("at") or "")[:16] or None     # the answer's time: when notify is queued from
             decisions = []
             confirming = False
             for action, policy in zip(p["actions"], p["policy"]):
@@ -555,7 +646,19 @@ class Session:
 
 def score(row: dict) -> tuple[bool, list[str]]:
     exp, why = row["expect"], []
-    if row["type"] == "user_decision":
+    if row["type"] == "digest":              # `digests` of the track: when, how many lines, whose lines
+        d = row.get("digest") or {}
+        if row.get("actual") != exp.get("action"):
+            why.append(f"행동 기대 {exp.get('action')}, 실제 {row.get('actual')}")
+        if d:
+            if exp.get("at") and d["at"] != exp["at"]:
+                why.append(f"요약 시각 기대 {exp['at']}, 실제 {d['at']}")
+            if "lines" in exp and d["count"] != exp["lines"]:
+                why.append(f"요약 줄 수 기대 {exp['lines']}, 실제 {d['count']}")
+            got = {ln["event_id"] for ln in d["lines"]}
+            why += [f"요약에 {e} 없음" for e in exp.get("includes_events", []) if e not in got]
+            why += [f"요약에 {e}가 들어감" for e in exp.get("excludes_events", []) if e in got]
+    elif row["type"] == "user_decision":
         for tool, want in exp.get("outcome", {}).items():
             if row.get("outcome", {}).get(tool) != want:
                 why.append(f"{tool}: 기대 {want}, 실제 {row.get('outcome', {}).get(tool)}")
@@ -622,10 +725,12 @@ def run_once(fixture: dict, model, out_dir: Path) -> list[dict]:
             session._resolve(None)
             session.flush()
             _snap(states, trace, session, clock)
+        session.finish_day()
+        _snap(states, trace, session, clock)
         for row in session.rows:
             if row["type"] != "user_decision" and "state_checks" not in row:
                 session._check_state(row)
-        rows += session.rows
+        rows += session.rows + session.digest_rows(track.get("digests", []))
     for row in rows:
         row["pass"], row["why"] = score(row)
     return rows

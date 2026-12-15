@@ -46,6 +46,9 @@ create table if not exists drafts (id text primary key, event_id text, plan text
 create table if not exists stock_adjust (
     id integer primary key, item_seq text not null, count real not null, at text not null, event_id text,
     active integer not null default 1, created text not null);
+create table if not exists digest_queue (
+    id integer primary key, event_id text, queued_at text not null, due text not null, message text not null,
+    questions text, delivered_at text);
 create table if not exists changes (
     id integer primary key, event_id text, why text, kind text not null, target text not null, before text,
     after text, reverted_by text, created text not null);
@@ -54,6 +57,7 @@ create table if not exists changes (
 ROW_TABLES = ("supplements", "refills", "intake_log", "stock_adjust", "prescriptions")
 
 
+DIGEST_AT = "21:00"        # default time of the opt-in "급하지 않은 알림은 모아서 받기" digest
 MEAL_KEYS = {"아침": "breakfast", "점심": "lunch", "저녁": "dinner"}
 STOCK_LOW_DAYS = 5          # stock_low fires at this many days of doses left (profile `stock_low_days` overrides)
 MISSING_GRACE_H = 6         # a dose slot this many hours past with no record counts as a missing record
@@ -115,6 +119,7 @@ class StateStore:
             self.db.execute("alter table prescriptions add column canceled integer not null default 0")
         except sqlite3.OperationalError:
             pass
+        self.digest_dropped = 0                # queued digest lines the last revert removed (gate._revert_core)
         self.actor: str | None = None          # event whose handling is writing right now (see acting)
         self.why = "gate"                      # gate | write (approved tool) | user (undo/fix) | rx (prescription bookkeeping)
 
@@ -231,6 +236,76 @@ class StateStore:
 
     def life(self) -> dict:
         return self.profile().get("life", {})
+
+    # --- digest (the person's opt-in: "급하지 않은 알림은 모아서 받기") -----------------------------------------------
+    def digest(self) -> dict:
+        """{'on': bool, 'at': 'HH:MM'}; off unless the profile says otherwise (default: every notification at once)."""
+        d = self.profile().get("digest") or {}
+        at = str(d.get("at") or DIGEST_AT)
+        return {"on": bool(d.get("on")), "at": at if re.fullmatch(r"\d{1,2}:\d{2}", at) else DIGEST_AT}
+
+    def digest_due(self, queued_at: str) -> str:
+        """The first digest time strictly after `queued_at` ('YYYY-MM-DDTHH:MM'): that day's, else the next day's."""
+        at = hhmm(minutes(self.digest()["at"]))
+        t = datetime.fromisoformat(f"{queued_at[:10]}T{at}")
+        if t.strftime("%Y-%m-%dT%H:%M") <= queued_at[:16]:
+            t += timedelta(days=1)
+        return t.strftime("%Y-%m-%dT%H:%M")
+
+    def digest_enqueue(self, event_id: str | None, queued_at: str, message: str, questions: list[str] | None) -> dict:
+        due = self.digest_due(queued_at)
+        cur = self.db.execute("insert into digest_queue (event_id, queued_at, due, message, questions) values (?,?,?,?,?)",
+                              (event_id, queued_at[:16], due, message, json.dumps(questions or [], ensure_ascii=False)))
+        self.db.commit()
+        return {"id": cur.lastrowid, "due": due}
+
+    def _digest_rows(self, where: str, args: tuple = ()) -> list[dict]:
+        out = []
+        for r in self.db.execute(f"select * from digest_queue where {where} order by id", args):
+            d = dict(r)
+            d["questions"] = json.loads(d["questions"] or "[]")
+            out.append(d)
+        return out
+
+    def digest_pending(self) -> list[dict]:
+        return self._digest_rows("delivered_at is null")
+
+    def digest_rows(self) -> list[dict]:
+        """Every line ever queued (delivered or not), oldest first."""
+        return self._digest_rows("1=1")
+
+    def digest_due_at(self, now: str) -> str | None:
+        """The earliest digest time <= `now` that has queued lines waiting (None if nothing is due)."""
+        due = [r["due"] for r in self.digest_pending() if r["due"] <= now[:16]]
+        return min(due) if due else None
+
+    def digest_deliver(self, at: str, upto_due: str | None = None) -> list[dict]:
+        """Mark the waiting lines (all, or those due at/before `upto_due`) as delivered at `at`; returns them."""
+        rows = [r for r in self.digest_pending() if upto_due is None or r["due"] <= upto_due]
+        for r in rows:
+            self.db.execute("update digest_queue set delivered_at = ? where id = ?", (at[:16], r["id"]))
+        self.db.commit()
+        return rows
+
+    def digest_drop(self, event_id: str) -> int:
+        """The person took a change back: its queued, not yet delivered lines are no longer true and are not sent."""
+        n = self.db.execute("delete from digest_queue where event_id = ? and delivered_at is null", (event_id,)).rowcount
+        self.db.commit()
+        return n
+
+    def digest_retime(self) -> None:
+        """The digest time changed: waiting lines move to the new time."""
+        for r in self.digest_pending():
+            self.db.execute("update digest_queue set due = ? where id = ?", (self.digest_due(r["queued_at"]), r["id"]))
+        self.db.commit()
+
+    def digests(self) -> list[dict]:
+        """Delivered digests, oldest first: [{'at': 'YYYY-MM-DDTHH:MM', 'lines': [rows]}]."""
+        out: dict[str, list] = {}
+        for r in self.digest_rows():
+            if r["delivered_at"]:
+                out.setdefault(r["delivered_at"], []).append(r)
+        return [{"at": k, "lines": v} for k, v in sorted(out.items())]
 
     def apply_life(self, life: dict) -> list[dict]:
         """The person's daily times changed: store them and move the dose times of running prescriptions that follow a

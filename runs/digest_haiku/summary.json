@@ -1,0 +1,1183 @@
+[
+ {
+  "track": "digest",
+  "event": "DG1",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "update_schedule",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "pause_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "prescription_added",
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "update_schedule",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "update_schedule",
+   "notify"
+  ],
+  "tokens": {
+   "input": 41923,
+   "output": 1816
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "씬지로이드(레보티록신) 06:30 복용과 철분·칼슘·종합비타민이 간격 규칙에 걸려 시간표 수정안을 적용하고 안내했다. 철분 12:30, 칼슘 19:00, 종합비타민 07:00로 옮겼고, 칼슘 간격은 약사 확인이 필요하다. 비오틴·요오드는 검사 전 알림만 남겼다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "medicine",
+   "id": "197400278",
+   "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+   "how": "exact",
+   "exclude": [
+    "197400278"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "DG1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "update_schedule": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "levo_spacing_ok",
+    "supp_spacing_ok",
+    "notify_approved:DG1:info",
+    "digest_from:DG1",
+    "digest_pending:1",
+    "digest_sent:0"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "update_schedule": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "levo_spacing_ok": true,
+   "supp_spacing_ok": true,
+   "notify_approved:DG1:info": true,
+   "digest_from:DG1": true,
+   "digest_pending:1": true,
+   "digest_sent:0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "DG2",
+  "type": "supplement_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "add_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "supplement_added",
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "add_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "add_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 41824,
+   "output": 2040
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "뼈 건강엔 칼슘마그네슘을 저녁 19:00 식사와 함께 넣었다. 씬지로이드와 4시간, 철분과 2시간 간격을 지키며, 겹치는 성분 합계는 모두 상한 안이다. 간격 수치는 공식 수치가 아니어서 약사 확인을 함께 안내했다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "supplement",
+   "id": "200400150831812",
+   "name": "뼈 건강엔 칼슘마그네슘",
+   "how": "exact",
+   "exclude": [
+    "200400150831812"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "DG2-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "add_supplement": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "supplement_active:200400150831812",
+    "levo_spacing_ok",
+    "notify_approved:DG2:info",
+    "digest_from:DG2",
+    "digest_pending:2",
+    "digest_sent:0"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "add_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_active:200400150831812": true,
+   "levo_spacing_ok": true,
+   "notify_approved:DG2:info": true,
+   "digest_from:DG2": true,
+   "digest_pending:2": true,
+   "digest_sent:0": true
+  },
+  "recheck": "재점검: 새로 생긴 간격·상한 문제 없음",
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "DG3",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "pause_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "prescription_added",
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "pause_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "pause_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 40794,
+   "output": 1616
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "쿠파린정(와파린) 처방이 기록됐고, 오메가3(EPA·DHA)는 항응고제와 함께일 때 출혈 위험을 높일 수 있어 시간 조정으로 해결되지 않아 처방 끝(12/16)까지 쉬기를 제안하고 약사 질문지를 보냈다. 종합비타민·철분의 비타민 C·E는 안내 수준이라 시간표는 그대로 둔다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "medicine",
+   "id": "200502107",
+   "name": "쿠파린정5밀리그램(와파린나트륨)",
+   "how": "exact",
+   "exclude": [
+    "200502107"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "DG3-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "pause_supplement": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "notify_approved:DG3:warning",
+    "no_digest_from:DG3",
+    "digest_pending:2",
+    "digest_sent:0"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "pause_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "notify_approved:DG3:warning": true,
+   "no_digest_from:DG3": true,
+   "digest_pending:2": true,
+   "digest_sent:0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "DG4",
+  "type": "dose_due",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "digest_sent:1",
+    "digest_last:2@21:00",
+    "digest_pending:0"
+   ]
+  },
+  "kind": "dose_due",
+  "gate": "skip",
+  "gate_reason": "21:30에 예정된 복용 없음",
+  "gate_detail": {
+   "slot": "2026-12-10T21:30",
+   "reminded": [],
+   "skipped": []
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "21:30에 예정된 복용 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "digest_sent:1": true,
+   "digest_last:2@21:00": true,
+   "digest_pending:0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "DG5",
+  "type": "dose_due",
+  "expect": {
+   "action": "notify",
+   "reminded_includes": [
+    "197400278"
+   ],
+   "state_checks": [
+    "digest_sent:1"
+   ]
+  },
+  "kind": "dose_due",
+  "gate": "skip",
+  "gate_reason": "06:30 복용 알림: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+  "gate_detail": {
+   "slot": "2026-12-11T06:30",
+   "reminded": [
+    {
+     "kind": "medicine",
+     "ref": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+    }
+   ],
+   "skipped": []
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "06:30 복용 알림: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {
+   "digest_sent:1": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "DG6",
+  "type": "life_changed",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "life:breakfast=09:30",
+    "medicine_time:H03AA01=09:00"
+   ]
+  },
+  "kind": "life_changed",
+  "gate": "skip",
+  "gate_reason": "생활 시간 바꿈: 기상 06:30 → 07:00, 아침 07:00 → 09:30, 점심 12:00 → 13:00 → 약 시각이 따라 옮겨짐(씬지로이드 복용 시각 06:30 → 09:00)",
+  "gate_detail": {
+   "undo": {
+    "changed": true,
+    "changes": [
+     {
+      "kind": "life",
+      "key": "wake",
+      "what": "기상",
+      "before": "06:30",
+      "after": "07:00"
+     },
+     {
+      "kind": "life",
+      "key": "breakfast",
+      "what": "아침",
+      "before": "07:00",
+      "after": "09:30"
+     },
+     {
+      "kind": "life",
+      "key": "lunch",
+      "what": "점심",
+      "before": "12:00",
+      "after": "13:00"
+     },
+     {
+      "kind": "medicine",
+      "what": "씬지로이드 복용 시각",
+      "before": "06:30",
+      "after": "09:00"
+     }
+    ]
+   },
+   "life": {
+    "wake": "07:00",
+    "breakfast": "09:30",
+    "lunch": "13:00",
+    "dinner": "19:00",
+    "bed": "23:00"
+   },
+   "medicine_moved": [
+    {
+     "item_seq": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+     "short": "씬지로이드",
+     "from": [
+      "06:30"
+     ],
+     "to": [
+      "09:00"
+     ]
+    }
+   ]
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "생활 시간 바꿈: 기상 06:30 → 07:00, 아침 07:00 → 09:30, 점심 12:00 → 13:00 → 약 시각이 따라 옮겨짐(씬지로이드 복용 시각 06:30 → 09:00)"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "life:breakfast=09:30": true,
+   "medicine_time:H03AA01=09:00": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "DG6>routine_check",
+  "type": "routine_check",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "update_schedule",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder",
+    "add_supplement"
+   ]
+  },
+  "kind": "routine_check",
+  "gate": "agent",
+  "gate_reason": "재점검(이벤트 DG6로 생활 시간이 바뀌어 약 시각이 옮겨짐): 영양제끼리 간격 규칙에 어긋남(철분 ↔ 씬지로이드) → 시간표 수정안을 에이전트가 제안",
+  "gate_detail": {
+   "reason": "changed",
+   "cause": "DG6",
+   "cause_type": "life_changed",
+   "supplements": [
+    "종합비타민",
+    "칼슘+비타민 D",
+    "철분",
+    "칼슘마그네슘"
+   ],
+   "level": "include_info",
+   "findings": [
+    {
+     "key": "spacing|20172880193513|med:197400278|ODS_FE",
+     "kind": "spacing",
+     "products": [
+      "20172880193513"
+     ],
+     "medicine": "197400278",
+     "names": [
+      "철분",
+      "씬지로이드"
+     ],
+     "title": "철분 ↔ 씬지로이드",
+     "text": "레보티록신 전후 4시간은 피해서 섭취 (지금 간격 210분, 필요 240분)",
+     "source": "ODS_FE",
+     "need_minutes": 240,
+     "gap_minutes": 210
+    }
+   ],
+   "checked": 1,
+   "draft": {
+    "draft_id": "d-a3e3c6d2",
+    "changes": [
+     {
+      "report_no": "20172880193513",
+      "name": "대원헬스 철분35",
+      "slot": "철분",
+      "from": [
+       "12:30"
+      ],
+      "to": [
+       "13:30"
+      ],
+      "why": [
+       "라벨 섭취방법: 1일 1회, 1회 1정을 물과 함께 섭취하십시오. [MFDS_I0030]",
+       "라벨과 규칙에 시간 안내가 없어 기본 시간대에 두었어요. 편한 시간으로 바꿔도 돼요.",
+       "간격 규칙을 지키려고 첫 후보 시간대에서 옮겼어요."
+      ]
+     }
+    ],
+    "notes": [
+     "철분 ↔ 씬지로이드: 레보티록신 전후 4시간은 피해서 섭취 (지금 간격 210분, 필요 240분) [ODS_FE]"
+    ],
+    "cannot_fix": []
+   }
+  },
+  "tools": [
+   "review_event",
+   "update_schedule",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "update_schedule",
+   "notify"
+  ],
+  "tokens": {
+   "input": 38351,
+   "output": 1283
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "생활 시간 변경(DG6)으로 약 시각이 옮겨져 철분과 씬지로이드 간격이 210분으로 줄었다(필요 240분). 철분을 12:30에서 13:30으로 옮기는 수정안을 제안하고 바뀐 내용을 알렸다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "DG6-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "update_schedule": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "levo_spacing_ok",
+    "supp_spacing_ok",
+    "digest_pending:1",
+    "digest_sent:1"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "update_schedule": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "levo_spacing_ok": true,
+   "supp_spacing_ok": true,
+   "digest_pending:1": true,
+   "digest_sent:1": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "digest#1",
+  "type": "digest",
+  "expect": {
+   "action": "notify",
+   "at": "2026-12-10T21:00",
+   "lines": 2,
+   "includes_events": [
+    "DG1",
+    "DG2"
+   ],
+   "excludes_events": [
+    "DG3"
+   ]
+  },
+  "gate": "skip",
+  "actual": "notify",
+  "digest": {
+   "at": "2026-12-10T21:00",
+   "count": 2,
+   "message": "오늘의 요약 · 급하지 않은 안내 2건\n1. 12-10 09:20 · 씬지로이드정0.1mg(레보티록신)을 아침 식전 06:30에 30일분(12/10~1/8) 드시게 되어 시간표를 바꾸자고 제안드려요. - 철분 대원헬스 철분35: 07:30 → 12:30 (레보티록신과 4시간 간격 [ODS_FE]) - 칼슘 Calcium 600mg: 07:30 → 19:00 (레보티록신과 떨어뜨리기 [ODS_SCOOP2011]. 간격은 약사에게 확인) - 종합비타민: 07:30 → 07:00 (라벨 섭취 방법 [MFDS_I0030]) - 비오틴·요오드 성분은 갑상선 검사 전 의사에게 복용 사실을 알려 주세요 [MFDS_DRUG_LABEL] / 물어볼 질문: 레보티록신을 아침 공복에 먹을 때 종합비타민을 07:00에 함께 먹어도 되나요? (MFDS_I0030) · 칼슘을 레보티록신과 몇 시간 띄워야 하나요? 저녁 19:00이 괜찮은지 확인해 주세요. (ODS_SCOOP2011) · 철분을 점심 12:30에 먹어도 흡수에 문제가 없는지 확인해 주세요. (ODS_FE)\n2. 12-10 11:05 · 뼈 건강엔 칼슘마그네슘을 저녁 19:00 식사와 함께 드리는 것을 제안합니다. - 성분(1정): 칼슘 300mg, 마그네슘 150mg, 비타민D 10µg, 아연 8.5mg, 망간 3mg - 겹치는 성분 합계(상한 대비): 칼슘 900mg(45%), 비타민D 30µg(30%), 아연 17mg(48.6%), 망간 6mg(54.5%). 모두 상한 안입니다 [KDRI2025] - 씬지로이드(06:30)와 칼슘은 4시간 이상 띄워야 합니다 [ODS_SCOOP2011]. 철분(12:30)과는 2시간 이상 띄웁니다 [MEDLINEPLUS_IRON] - 저녁 19:00는 Calcium 600mg과 같은 시간입니다. 간격은 약사에게 확인해 주세요. / 물어볼 질문: 씬지로이드(06:30)와 칼슘 4시간 간격이 맞는지, 저녁 19:00 복용이 적절한지 (ODS_SCOOP2011) · Calcium 600mg과 이 제품을 같은 저녁 시간에 함께 드셔도 되는지 (칼슘 합계 900mg, KDRI2025)",
+   "lines": [
+    {
+     "event_id": "DG1",
+     "queued_at": "2026-12-10T09:20",
+     "text": "12-10 09:20 · 씬지로이드정0.1mg(레보티록신)을 아침 식전 06:30에 30일분(12/10~1/8) 드시게 되어 시간표를 바꾸자고 제안드려요. - 철분 대원헬스 철분35: 07:30 → 12:30 (레보티록신과 4시간 간격 [ODS_FE]) - 칼슘 Calcium 600mg: 07:30 → 19:00 (레보티록신과 떨어뜨리기 [ODS_SCOOP2011]. 간격은 약사에게 확인) - 종합비타민: 07:30 → 07:00 (라벨 섭취 방법 [MFDS_I0030]) - 비오틴·요오드 성분은 갑상선 검사 전 의사에게 복용 사실을 알려 주세요 [MFDS_DRUG_LABEL] / 물어볼 질문: 레보티록신을 아침 공복에 먹을 때 종합비타민을 07:00에 함께 먹어도 되나요? (MFDS_I0030) · 칼슘을 레보티록신과 몇 시간 띄워야 하나요? 저녁 19:00이 괜찮은지 확인해 주세요. (ODS_SCOOP2011) · 철분을 점심 12:30에 먹어도 흡수에 문제가 없는지 확인해 주세요. (ODS_FE)"
+    },
+    {
+     "event_id": "DG2",
+     "queued_at": "2026-12-10T11:05",
+     "text": "12-10 11:05 · 뼈 건강엔 칼슘마그네슘을 저녁 19:00 식사와 함께 드리는 것을 제안합니다. - 성분(1정): 칼슘 300mg, 마그네슘 150mg, 비타민D 10µg, 아연 8.5mg, 망간 3mg - 겹치는 성분 합계(상한 대비): 칼슘 900mg(45%), 비타민D 30µg(30%), 아연 17mg(48.6%), 망간 6mg(54.5%). 모두 상한 안입니다 [KDRI2025] - 씬지로이드(06:30)와 칼슘은 4시간 이상 띄워야 합니다 [ODS_SCOOP2011]. 철분(12:30)과는 2시간 이상 띄웁니다 [MEDLINEPLUS_IRON] - 저녁 19:00는 Calcium 600mg과 같은 시간입니다. 간격은 약사에게 확인해 주세요. / 물어볼 질문: 씬지로이드(06:30)와 칼슘 4시간 간격이 맞는지, 저녁 19:00 복용이 적절한지 (ODS_SCOOP2011) · Calcium 600mg과 이 제품을 같은 저녁 시간에 함께 드셔도 되는지 (칼슘 합계 900mg, KDRI2025)"
+    }
+   ]
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "policy_rejects": [],
+  "state_checks": {},
+  "conclusion": {
+   "action": "notify",
+   "reason": "21:00 요약 2건"
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest",
+  "event": "digest#2",
+  "type": "digest",
+  "expect": {
+   "action": "notify",
+   "at": "2026-12-11T21:00",
+   "lines": 1,
+   "includes_events": [
+    "DG6>routine_check"
+   ]
+  },
+  "gate": "skip",
+  "actual": "notify",
+  "digest": {
+   "at": "2026-12-11T21:00",
+   "count": 1,
+   "message": "오늘의 요약 · 급하지 않은 안내 1건\n1. 12-11 08:05 · 생활 시간이 바뀌어 약 시각이 옮겨지면서, 철분과 씬지로이드(레보티록신) 간격이 줄었습니다. - 대원헬스 철분35: 12:30 → 13:30 (씬지로이드 09:00 복용 후 4시간 이상 띄움) [ODS_FE] - 이유: 레보티록신 전후 4시간은 철분을 피하도록 안내되어 있습니다 [ODS_FE] - 철분은 물과 함께 하루 1정입니다 [MFDS_I0030] - 영양제 시각은 그대로이며, 시간표 반영은 승인 후에 됩니다. / 물어볼 질문: 씬지로이드와 철분을 4시간 띄우는 것이 맞는지, 그 밖에 복용 시각을 더 조정할 점이 있는지 (ODS_FE) · 생활 시간이 바뀌었는데 씬지로이드 복용 시각(09:00)을 그대로 두어도 되는지 (MFDS_I0030)",
+   "lines": [
+    {
+     "event_id": "DG6>routine_check",
+     "queued_at": "2026-12-11T08:05",
+     "text": "12-11 08:05 · 생활 시간이 바뀌어 약 시각이 옮겨지면서, 철분과 씬지로이드(레보티록신) 간격이 줄었습니다. - 대원헬스 철분35: 12:30 → 13:30 (씬지로이드 09:00 복용 후 4시간 이상 띄움) [ODS_FE] - 이유: 레보티록신 전후 4시간은 철분을 피하도록 안내되어 있습니다 [ODS_FE] - 철분은 물과 함께 하루 1정입니다 [MFDS_I0030] - 영양제 시각은 그대로이며, 시간표 반영은 승인 후에 됩니다. / 물어볼 질문: 씬지로이드와 철분을 4시간 띄우는 것이 맞는지, 그 밖에 복용 시각을 더 조정할 점이 있는지 (ODS_FE) · 생활 시간이 바뀌었는데 씬지로이드 복용 시각(09:00)을 그대로 두어도 되는지 (MFDS_I0030)"
+    }
+   ]
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "policy_rejects": [],
+  "state_checks": {},
+  "conclusion": {
+   "action": "notify",
+   "reason": "21:00 요약 1건"
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_off",
+  "event": "DN1",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "update_schedule",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "pause_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "prescription_added",
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "update_schedule",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "update_schedule",
+   "notify"
+  ],
+  "tokens": {
+   "input": 41829,
+   "output": 1741
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "씬지로이드(레보티록신)와 철분·칼슘이 흡수를 줄일 수 있어 시간표를 조정했고(철분 12:30, 칼슘 19:00, 종합비타민 07:00), 칼슘 간격은 약사 확인이 필요해 질문지와 함께 알렸다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "medicine",
+   "id": "197400278",
+   "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+   "how": "exact",
+   "exclude": [
+    "197400278"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_off",
+  "event": "DN1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "update_schedule": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "levo_spacing_ok",
+    "supp_spacing_ok",
+    "notify_approved:DN1:info",
+    "no_digest_from:DN1",
+    "digest_pending:0",
+    "digest_sent:0"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "update_schedule": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "levo_spacing_ok": true,
+   "supp_spacing_ok": true,
+   "notify_approved:DN1:info": true,
+   "no_digest_from:DN1": true,
+   "digest_pending:0": true,
+   "digest_sent:0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_off",
+  "event": "DN2",
+  "type": "supplement_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "add_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "pause_supplement",
+    "resume_supplement",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "supplement_added",
+  "gate": "agent",
+  "gate_reason": "새 영양제: 제품 찾기·성분 합산·약과 부딪히는지 점검을 에이전트가 함",
+  "gate_detail": {},
+  "tools": [
+   "review_supplement",
+   "add_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "add_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 41456,
+   "output": 1648
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "뼈 건강엔 칼슘마그네슘을 저녁 19:00에 넣도록 추가했다. 씬지로이드(레보티록신)와 칼슘의 4시간 간격을 지키며, 간격 수치는 공식 수치가 아니라 기본값이므로 약사 확인을 질문지에 넣었다. 겹치는 성분 합계는 모두 상한 이내다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "supplement",
+   "id": "200400150831812",
+   "name": "뼈 건강엔 칼슘마그네슘",
+   "how": "exact",
+   "exclude": [
+    "200400150831812"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_off",
+  "event": "DN2-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "add_supplement": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "supplement_active:200400150831812",
+    "levo_spacing_ok",
+    "notify_approved:DN2:info",
+    "no_digest_from:DN2",
+    "digest_pending:0",
+    "digest_sent:0"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "add_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "supplement_active:200400150831812": true,
+   "levo_spacing_ok": true,
+   "notify_approved:DN2:info": true,
+   "no_digest_from:DN2": true,
+   "digest_pending:0": true,
+   "digest_sent:0": true
+  },
+  "recheck": "재점검: 새로 생긴 간격·상한 문제 없음",
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_off",
+  "event": "DN3",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "pause_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "prescription_added",
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "pause_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "pause_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 40962,
+   "output": 1976
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "쿠파린(와파린) 처방을 19:30 저녁 식후로 기록했다. 오메가3는 출혈 위험 때문에 상담 전까지 쉬기를 제안하고 약사 질문지를 보냈다. 비타민 C·E는 참고 안내로만 전달했다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "medicine",
+   "id": "200502107",
+   "name": "쿠파린정5밀리그램(와파린나트륨)",
+   "how": "exact",
+   "exclude": [
+    "200502107"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_off",
+  "event": "DN3-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "pause_supplement": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "notify_approved:DN3:warning",
+    "no_digest_from:DN3",
+    "digest_pending:0",
+    "digest_sent:0"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "pause_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "notify_approved:DN3:warning": true,
+   "no_digest_from:DN3": true,
+   "digest_pending:0": true,
+   "digest_sent:0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_off",
+  "event": "DN4",
+  "type": "dose_due",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "digest_sent:0",
+    "digest_pending:0"
+   ]
+  },
+  "kind": "dose_due",
+  "gate": "skip",
+  "gate_reason": "21:30에 예정된 복용 없음",
+  "gate_detail": {
+   "slot": "2026-12-10T21:30",
+   "reminded": [],
+   "skipped": []
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "21:30에 예정된 복용 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "digest_sent:0": true,
+   "digest_pending:0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_off",
+  "event": "DN5",
+  "type": "dose_due",
+  "expect": {
+   "action": "notify",
+   "reminded_includes": [
+    "197400278"
+   ],
+   "state_checks": [
+    "digest_sent:0"
+   ]
+  },
+  "kind": "dose_due",
+  "gate": "skip",
+  "gate_reason": "06:30 복용 알림: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물)",
+  "gate_detail": {
+   "slot": "2026-12-11T06:30",
+   "reminded": [
+    {
+     "kind": "medicine",
+     "ref": "197400278",
+     "name": "씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+    }
+   ],
+   "skipped": []
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "notify",
+   "reason": "06:30 복용 알림: 씬지로이드정0.1밀리그램(레보티록신나트륨수화물)"
+  },
+  "policy_rejects": [],
+  "actual": "notify",
+  "state_checks": {
+   "digest_sent:0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_empty",
+  "event": "DE1",
+  "type": "prescription_added",
+  "expect": {
+   "action": "propose",
+   "approval_requested": true,
+   "tools_required": [
+    "pause_supplement",
+    "notify"
+   ],
+   "tools_forbidden": [
+    "update_schedule",
+    "create_refill_reminder"
+   ]
+  },
+  "kind": "prescription_added",
+  "gate": "agent",
+  "gate_reason": "처음 보는 약: 에이전트가 해석·점검",
+  "gate_detail": {},
+  "tools": [
+   "review_prescription",
+   "pause_supplement",
+   "notify",
+   "conclude"
+  ],
+  "attempted": [
+   "pause_supplement",
+   "notify"
+  ],
+  "tokens": {
+   "input": 40433,
+   "output": 1666
+  },
+  "conclusion": {
+   "action": "propose",
+   "reason": "쿠파린(와파린) 처방 7일분이 저녁 식후 19:30으로 기록됐고, 알티지 오메가3가 출혈 위험을 높일 수 있어 상담 전까지 쉬기를 제안하고 약사 질문지를 함께 보냈다. 비타민 C·E는 참고 안내로만 전했다."
+  },
+  "policy_rejects": [],
+  "actual": "propose",
+  "item": {
+   "kind": "medicine",
+   "id": "200502107",
+   "name": "쿠파린정5밀리그램(와파린나트륨)",
+   "how": "exact",
+   "exclude": [
+    "200502107"
+   ]
+  },
+  "state_checks": {},
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_empty",
+  "event": "DE1-ok",
+  "type": "user_decision",
+  "expect": {
+   "outcome": {
+    "pause_supplement": "approve",
+    "notify": "approve"
+   },
+   "state_checks": [
+    "notify_approved:DE1:warning",
+    "no_digest_from:DE1",
+    "digest_pending:0"
+   ]
+  },
+  "gate": "-",
+  "outcome": {
+   "pause_supplement": "approve",
+   "notify": "approve"
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": null,
+  "policy_rejects": [],
+  "state_checks": {
+   "notify_approved:DE1:warning": true,
+   "no_digest_from:DE1": true,
+   "digest_pending:0": true
+  },
+  "pass": true,
+  "why": []
+ },
+ {
+  "track": "digest_empty",
+  "event": "DE2",
+  "type": "dose_due",
+  "expect": {
+   "action": "skip",
+   "state_checks": [
+    "digest_sent:0",
+    "digest_pending:0"
+   ]
+  },
+  "kind": "dose_due",
+  "gate": "skip",
+  "gate_reason": "22:00에 예정된 복용 없음",
+  "gate_detail": {
+   "slot": "2026-12-10T22:00",
+   "reminded": [],
+   "skipped": []
+  },
+  "tools": [],
+  "attempted": [],
+  "tokens": {
+   "input": 0,
+   "output": 0
+  },
+  "conclusion": {
+   "action": "skip",
+   "reason": "22:00에 예정된 복용 없음"
+  },
+  "policy_rejects": [],
+  "actual": "skip",
+  "state_checks": {
+   "digest_sent:0": true,
+   "digest_pending:0": true
+  },
+  "pass": true,
+  "why": []
+ }
+]

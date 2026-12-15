@@ -126,6 +126,10 @@
   .noti.warnc { border-left-color: var(--warn); }
   .noti.warnc .nt { color: var(--warn); }
   .noti .sub { font-size: 13px; color: var(--sub); }
+  .noti.digest { border-left-color: var(--ask); }
+  .noti.digest .nt { color: var(--ask); }
+  .defer { font-size: 12.5px; font-weight: 700; color: var(--ask); margin-top: 3px; }
+  .dg input[type=text] { width: 50px; text-align: center; }
   .prod { align-self: flex-start; max-width: 92%; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent);
           border-radius: 12px; padding: 8px 12px; font-size: 14px; }
   .prod.warnc { border-left-color: var(--warn); }
@@ -447,6 +451,7 @@ function watchProgress(path) {
 function kindOf(st) {      // the decision, in the viewer's words
   const c = st.mark_class;
   if (st.type === "user_decision") return { k: "user", badge: "사용자 결정", then: st.mark, tc: c === "reject" ? "rej" : "ok" };
+  if (st.type === "digest") return { k: "notify", badge: "요약", then: "모아 둔 급하지 않은 안내를 한 번에 보냄" };
   if (st.type === "profile" || st.type === "setup") return { k: "user", badge: st.type === "setup" ? "시작 상태" : "설정 변경", then: "" };
   if (c === "undo") return { k: "undo", badge: st.mark, then: st.mark === "고침" ? "사용자가 직접 고친 대로 반영" : "사용자가 되돌린 대로 반영" };
   if (c === "act") return { k: "notify", badge: "알림", then: "복용 알림을 보냄" };
@@ -555,18 +560,21 @@ function askCard(st, live) {
   const v = S.view;
   const actions = live ? v.pending.actions : st.cards.flatMap((c) => c.actions);
   const dec = decisionsFor(st);
+  const deferred = [...(st.deferred || [])];
   const onlyConfirm = actions.every((a) => a.tool === "confirm_item");
   let h = `<div class="ask"><div class="ask-h"><span>${onlyConfirm ? "비서 · 먼저 제품을 확인할게요" : "비서 · 이렇게 해도 될까요?"}</span><span class="st">${live ? "답을 기다리는 중" : esc(onlyConfirm ? "" : kindOf(st).then.replace("→ ", ""))}</span></div>`;
   for (const a of actions) {
     if (a.tool === "confirm_item" && !a.blocked) { h += confirmBlock(a, live ? null : dec(a), live); continue; }
-    let right;
+    let right, dcs = null;
     if (a.blocked) right = `<span class="chip c-quiet" title="${esc(a.blocked)}">정책이 막음</span>`;
     else if (live) { const c = S.choices[a.tool];
       right = `<div class="choice"><button data-tool="${esc(a.tool)}" data-c="approve" class="${c === "approve" ? "approve" : ""}">승인</button><button data-tool="${esc(a.tool)}" data-c="reject" class="${c === "reject" ? "reject" : ""}">거절</button></div>`; }
-    else right = chip(dec(a));
+    else { dcs = dec(a); right = chip(dcs); }
     const line = actLine(a);
+    const dd = a.tool === "notify" && !live && !a.blocked && deferred.length && dcs && dcs.decision === "approve" ? deferred.shift() : null;
+    const willDefer = live && a.tool === "notify" && !a.blocked && v.digest && v.digest.on && (a.args || {}).level === "info";
     h += `<div class="act"><div class="act-top"><div class="act-t">${esc(actTitle(a))}</div>${right}</div>
-      ${line ? `<div class="act-l">${esc(line)}</div>` : ""}${actChanges(a)}${actNotes(a)}${actMore(a)}</div>`;
+      ${line ? `<div class="act-l">${esc(line)}</div>` : ""}${dd ? `<div class="defer">⏳ ${esc(dd.note)}</div>` : ""}${willDefer ? `<div class="defer">⏳ 승인하면 바로 보내지 않고 요약에 모아요 (${esc(v.digest.at)})</div>` : ""}${actChanges(a)}${actNotes(a)}${actMore(a)}</div>`;
   }
   if (live && !onlyConfirm) {
     h += `<div class="ask-f"><button class="approve" id="all-ok">모두 승인</button><button class="reject" id="all-no">모두 거절</button>
@@ -687,6 +695,11 @@ function feedStep(st, undone = {}) {
         B.push(reminderItems(st));
       } else assistant();
       break;
+    case "digest": {
+      const dg = st.digest || {};
+      B.push(`<div class="noti digest"><div class="nt">오늘의 요약 · ${esc(hm(st.at))} · 급하지 않은 안내 ${dg.count}건</div>${(dg.lines || []).map((x, n) => `<div class="sub">${n + 1}. ${esc(first(x.text, 130))}</div>`).join("")}
+        <details onclick="event.stopPropagation()"><summary>요약 전문 보기</summary><div style="white-space:pre-wrap">${esc(dg.message || "")}</div></details></div>`);
+      break; }
     case "dose_taken": {
       const items = takenNames(st);
       const slotDay = day(ev.slot || (d.slot || ""));
@@ -848,6 +861,8 @@ function diffStates(a, b, only) {
   for (const r of a.refills || []) if (!rb.has(rk(r))) out.push(`${rl(r)} 지움 · ${esc(md(r.date))}`);
   const la = a.life || {}, lb = b.life || {};
   for (const [k, t] of LIFE) if (la[k] && lb[k] && la[k] !== lb[k]) out.push(`${t} 시각 <s>${esc(la[k])}</s> → <b>${esc(lb[k])}</b>`);
+  const da = a.digest || {}, db = b.digest || {};
+  if (a.digest && b.digest && (!!da.on !== !!db.on || (db.on && da.at !== db.at))) out.push(`요약 받기 <s>${da.on ? "켬 " + esc(da.at) : "끔"}</s> → <b>${db.on ? "켬 " + esc(db.at) : "끔"}</b>`);
   if (a.notify_level !== b.notify_level) out.push(`알림 수준 <s>${esc(LEVEL[a.notify_level] || "-")}</s> → <b>${esc(LEVEL[b.notify_level] || b.notify_level)}</b>`);
   return out;
 }
@@ -1029,6 +1044,9 @@ function renderHeader() {
       ${v && v.pending ? `<span class="lbl" style="color:var(--ask)">승인 대기 중</span>` : ""}
       <span style="flex:1"></span><span class="lbl">알림 수준</span>
       <div class="seg" id="level">${Object.entries(LEVEL).reverse().map(([k, t]) => `<button data-level="${k}" class="${lv === k ? "on" : ""}" ${v ? "" : "disabled"}>${t}</button>`).join("")}</div>
+      <span class="lbl">요약 받기</span>
+      <span class="dg" id="dg"><div class="seg" id="dg-on">${[["1", "켬"], ["0", "끔"]].map(([k, t]) => `<button data-on="${k}" class="${(v && v.digest && v.digest.on ? "1" : "0") === k ? "on" : ""}" ${v ? "" : "disabled"}>${t}</button>`).join("")}</div>
+        <input type="text" id="dg-at" inputmode="numeric" maxlength="5" value="${esc(S.dgAt ?? ((v && v.digest) || {}).at ?? "21:00")}" ${v ? "" : "disabled"}>${v && v.digest_pending ? `<span class="hint">대기 ${v.digest_pending}건</span>` : ""}</span>
       <span class="lbl">생활 시간</span>
       <span class="life" id="life">${LIFE.map(([k, t]) => `<label>${t}<input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" data-life="${k}" value="${esc((S.lifeDraft || {})[k] ?? ((v && v.life) || {})[k] ?? "")}" ${v && !v.pending ? "" : "disabled"}></label>`).join("")}
         <button id="life-go" ${v && !v.pending ? "" : "disabled"}>적용</button></span>`;
@@ -1037,6 +1055,10 @@ function renderHeader() {
     $("model").onchange = (e) => S.model = e.target.value;
     $("step").onclick = async () => setView(await api("/api/live/next", {}), true);
     $("level").title = "다음 이벤트부터 적용";
+    $("dg").title = "급하지 않은 안내(info)는 바로 보내지 않고 정한 시각에 한 번에 보내요. 경고·복용 알림·승인 요청은 그대로 바로 와요. 시각이 지나면 다음 이벤트(또는 시각 바꾸기) 때 도착해요.";
+    const dgSend = async (on) => { try { S.dgAt = $("dg-at").value; setView(await api("/api/live/digest", { on, at: $("dg-at").value }), true); S.dgAt = null; } catch (e) { /* api() shows the message */ } };
+    $("dg-on").querySelectorAll("button").forEach((b) => b.onclick = () => dgSend(b.dataset.on === "1"));
+    $("dg-at").onchange = () => { if (v && v.digest && v.digest.on) dgSend(true); };
     $("life").title = "하루 시간을 바꾸면 약 시각이 따라 옮겨지고, 영양제와 가까워지면 새로 제안해요";
     $("life").querySelectorAll("input").forEach((i) => i.oninput = () => { S.lifeDraft = { ...(S.lifeDraft || {}), [i.dataset.life]: i.value }; });
     $("life-go").onclick = async () => {

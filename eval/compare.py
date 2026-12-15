@@ -23,11 +23,18 @@ def compare(fixture_path: Path, run_dirs: list[Path]) -> dict:
         systems[f"에이전트 ({rd.name}, {len(reps)}회)"] = {"repeats": reps}
     for s in systems.values():
         s["aggregate"] = aggregate(s["repeats"])
+    digests = {f"{rd.name}": [{"run": i + 1, "track": r["track"], "event": r["event"], "pass": r.get("pass"),
+                               "at": (r.get("digest") or {}).get("at"), "lines": (r.get("digest") or {}).get("count"),
+                               "expect": r.get("expect")}
+                              for i, rows in enumerate(load_run_rows(rd)) for r in rows if r.get("type") == "digest"]
+               for rd in run_dirs}
     return {"fixture": str(fixture_path), "n_events": len(items), "systems": systems,
             "has_followups": any(i["type"] == "stock_low" for i in items),
             "has_supplements": any(i["type"] == "supplement_added" for i in items),
             "has_recheck": any(i["type"] == "routine_check" for i in items),
-            "has_life": any(i["type"] == "life_changed" for i in items)}
+            "has_life": any(i["type"] == "life_changed" for i in items),
+            "has_digest": bool(fixture.get("tracks")) and any(t.get("profile", {}).get("digest") for t in fixture["tracks"]),
+            "digests": digests}
 
 
 def _num(m: dict) -> str:
@@ -59,6 +66,17 @@ def render(res: dict) -> str:
             f = next((x for x in flags if x), "")
             cells.append(f"{txt}{' ✗' + f if f else ''}")
         L.append(f"| {ev['track']}/{ev['event']} | {ev['expect']} | " + " | ".join(cells) + " |")
+    if res.get("has_digest"):
+        L += ["", "## 요약(digest) 채점 — 에이전트 실행", "",
+              "행동 수준 채점(위 표)은 요약이 어느 시각에 몇 줄로 갔는지 보지 않으므로, 트랙의 `digests`(정답 요약)와 상태 검사로 따로 채점한다. "
+              "정답에 없는 요약이 가면 실패한다. B1·B2는 요약 개념이 없어(모든 알림을 그 자리에서 보냄) 이 표에 없다.", "",
+              "| 실행 | 회차 | 트랙 | 요약 | 시각 | 줄 수 | 판정 |", "|---|---|---|---|---|---|---|"]
+        for name, rows in res["digests"].items():
+            for r in rows:
+                L.append(f"| {name} | {r['run']} | {r['track']} | {r['event']} | {r['at'] or '-'} | {r['lines'] if r['lines'] is not None else '-'} "
+                         f"| {'통과' if r['pass'] else '실패'} |")
+        if not any(res["digests"].values()):
+            L.append("| (에이전트 실행 없음) | | | | | | |")
     L += ["", "## 해석", ""] + interpret(res)
     return "\n".join(L) + "\n"
 
@@ -87,6 +105,11 @@ def interpret(res: dict) -> list[str]:
         out.append("- 생활 리듬(life_changed): 행동 수준 채점(알림/조용)으로는 개인화가 드러나지 않는다 — B2도 이 이벤트에선 조용하고 후속 점검만 알림이라 "
                    "에이전트와 같은 점수가 나올 수 있다. 개인화의 증거는 시각 자체다(P2의 상태 검사: 약 09:00·철분 14:00·칼슘 20:30, "
                    "기본 하루는 06:30·12:30·19:00). B1은 하루 시간을 고칠 때마다 알려 오경보가 된다.")
+    if res.get("has_digest"):
+        out.append("- 요약 받기(digest): 행동 수준 채점에는 차이가 없다 — 요약을 켜도 끄고도 승인 요청(propose)은 같고, 달라지는 것은 승인한 안내가 "
+                   "'바로'인지 '정한 시각에 한 통'인지다. B1은 이벤트마다 알려 요약 개념이 없다. 그 차이는 위 요약 채점과 상태 검사"
+                   "(digest_from·no_digest_from·digest_sent·digest_last)로 본다: 같은 하루에서 digest 트랙은 안내 2건이 21:00 한 통, 경고는 바로, "
+                   "digest_off 트랙은 요약 0통.")
     out.append("- 차이는 이미 처리한 일의 기억(중복 처방·이미 먹은 회차·등록된 재진 예약·거절한 제안)과 약 직접 관련 충돌 필터(`general` 메모 무시)에서 나온다. "
                "표본은 이벤트 수가 적어(시나리오 1개 persona) 통계가 아니라 재현 가능한 판정이다.")
     return out

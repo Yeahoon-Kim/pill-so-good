@@ -44,6 +44,7 @@ class Context:
     conclusion: dict | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
     event_at: str | None = None
+    clock: str | None = None        # the virtual time of the person's answer (an approved notify is queued from here)
     event_type: str | None = None
     detail: dict = field(default_factory=dict)               # the gate's detail for this event (stock, ended rx)
     supp: dict | None = None        # supplement_added: what review_supplement found (status, consult, draft_id)
@@ -56,6 +57,7 @@ class Context:
         self.event_id, self.checked, self.conclusion, self.supp, self.item = event_id, {}, None, None, None
         self.event_at, self.event_type, self.detail = at, type_, detail or {}
         self.event = event or {}
+        self.clock = None
 
     def kind_of_event(self) -> str:
         """wrong_item ('다른 제품이에요') re-runs the original event's procedure."""
@@ -722,6 +724,10 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
         """[승인 필요] 사용자에게 알림을 보낸다(재현 모드에서는 기록만). message: 바뀐 시간표·권고와 출처.
         questions: 약사에게 물어볼 질문 목록(출처 포함)."""
         _mark_all("notify", {"level": level, "message": message, "questions": questions or []})
+        when = ctx.clock or ctx.event_at
+        if level == "info" and when and store.digest()["on"]:      # she asked for non-urgent ones in one digest (agent/digest.py)
+            q = store.digest_enqueue(ctx.event_id, when, message, questions)
+            return _dump({"queued": True, "deliver_at": q["due"], "note": "사용자 설정으로 급하지 않은 안내는 요약에 모아 보냄. 다시 보내지 말 것."})
         return _dump({"sent": True})
 
     def create_refill_reminder(date: str, note: str, item_seq: str = "") -> str:

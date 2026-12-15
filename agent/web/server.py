@@ -31,7 +31,8 @@ TRACK_NOTE = {"main": "새 처방 S1→S7: 시간 조정 제안·경고·침묵�
 # demo first: the long story is what the screen opens on (live mode's default track)
 FIXTURES = [ROOT / "fixtures" / "scenario_demo.json", ROOT / "fixtures" / "scenario_step1.json",
             ROOT / "fixtures" / "scenario_step2.json", ROOT / "fixtures" / "scenario_undo.json",
-            ROOT / "fixtures" / "scenario_confirm.json", ROOT / "fixtures" / "scenario_life.json"]
+            ROOT / "fixtures" / "scenario_confirm.json", ROOT / "fixtures" / "scenario_life.json",
+            ROOT / "fixtures" / "scenario_digest.json"]
 DEFAULT_TRACK = "demo"
 INDEX = Path(__file__).with_name("index.html")
 RUNS = ROOT / "runs"
@@ -40,7 +41,7 @@ RUNS = ROOT / "runs"
 PROGRESS_WHAT = {"/api/live/next": "다음 이벤트", "/api/live/decide": "승인·거절 반영",
                  "/api/live/prescription": "처방 문자", "/api/live/taken": "먹었어",
                  "/api/live/add_supplement": "영양제 추가", "/api/live/wrong_item": "다른 제품이에요",
-                 "/api/live/life": "생활 시간 바꿈"}
+                 "/api/live/life": "생활 시간 바꿈", "/api/live/digest": "요약 받기 설정"}
 CORRECTIONS = {"/api/live/untake": "dose_untaken", "/api/live/stock": "stock_set", "/api/live/revert": "revert",
                "/api/live/cancel": "prescription_cancel", "/api/live/supplement": "supplement_set"}
 
@@ -435,6 +436,16 @@ class Live:
 
     def set_clock(self, at: str) -> None:
         self.clock = at[:16]
+        self.session.tick(self.clock)          # a digest whose time has come goes out
+        self._snap()
+
+    def set_digest(self, on: bool, at: str | None) -> None:
+        """'요약 받기': the person's opt-in to get non-urgent (info) notifications once a day. Turning it off sends what waits."""
+        import re
+        if at and not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", str(at).strip()):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "요약 시각은 HH:MM 형식이어야 해요.")
+        cfg = self.session.set_digest({"on": bool(on), "at": at}, self.clock)
+        self.trace.log("profile", track=self.track_id, digest=cfg, at=self.clock)
         self._snap()
 
     def set_level(self, level: str) -> None:
@@ -460,7 +471,8 @@ class Live:
                                        "at": (nxt.get("at") or "")[:16]},
                 "remaining": len(self.events) - self.i, "current_state": views.state_view(self.store, self.clock),
                 "taken_options": self.taken_options(),
-                "notify_level": self.store.profile().get("notify_level"), "life": self.store.life(), **data}
+                "notify_level": self.store.profile().get("notify_level"), "life": self.store.life(),
+                "digest": self.store.digest(), "digest_pending": len(self.store.digest_pending()), **data}
         out["products"] = product_info({"a": data, "b": out["current_state"]})
         return out
 
@@ -584,6 +596,8 @@ class App:
             live.set_clock(body.get("at", live.clock))
         elif path == "/api/live/life":
             live.life_changed(body.get("life") or {})
+        elif path == "/api/live/digest":
+            live.set_digest(bool(body.get("on")), body.get("at"))
         elif path == "/api/live/profile":
             live.set_level(body.get("notify_level", ""))
         else:

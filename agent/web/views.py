@@ -23,7 +23,7 @@ TYPE_LABEL = {"prescription_added": "새 처방", "prescription_ended": "처방 
               "dose_untaken": "먹었어 취소", "stock_set": "남은 개수 고침", "revert": "되돌리기",
               "supplement_set": "영양제 직접 바꿈", "prescription_cancel": "처방 취소", "supplement_added": "영양제 추가",
               "wrong_item": "다른 제품이에요", "routine_check": "영양제 점검",
-              "life_changed": "생활 시간 바꿈"}
+              "life_changed": "생활 시간 바꿈", "digest": "오늘의 요약"}
 # What the assistant is doing, in plain Korean, per tool call (live progress bubble and the record-mode step list).
 STEP_LABEL = {"review_prescription": "처방 읽고 약 찾기 · 영양제와 부딪히는지 점검", "review_event": "상황 점검",
               "review_supplement": "제품 찾기 · 성분·함량 합산 · 약과 부딪히는지 점검",
@@ -73,6 +73,10 @@ def _json(text: str):
         return None
 
 
+def digest_label(d: dict) -> str:
+    return f"요약 받기 → 켬 {d.get('at')}" if d.get("on") else "요약 받기 → 끔"
+
+
 def read_trace(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
@@ -97,9 +101,14 @@ def build_steps(records: list[dict]) -> list[dict]:
             new("setup", track, f"setup-{i}", i, text="; ".join(p.get("text", "") for p in r.get("prescriptions", [])))
             continue
         if t == "profile":
-            new("profile", track, r.get("event_id") or f"profile-{i}", i,
-                text=f"알림 수준 → {LEVEL_LABEL.get(r.get('notify_level'), r.get('notify_level'))}"
-                     + (f" — {r['note']}" if r.get("note") else ""), at=r.get("at"))
+            bits = ([f"알림 수준 → {LEVEL_LABEL.get(r.get('notify_level'), r.get('notify_level'))}"] if r.get("notify_level") else []) \
+                + ([digest_label(r["digest"])] if r.get("digest") else [])
+            new("profile", track, r.get("event_id") or f"profile-{i}", i, text=" · ".join(bits)
+                + (f" — {r['note']}" if r.get("note") else ""), at=r.get("at"))
+            continue
+        if t == "digest":            # the rule gate sent the queued info messages as one message (agent/digest.py)
+            new("digest", track, r["id"], i, text=r["message"], at=r["at"], digest={k: r.get(k) for k in ("count", "lines", "message")},
+                gate={"route": "skip", "reason": r.get("reason"), "detail": {}, "action": "notify"})
             continue
         if t == "event":
             ev = r["event"]
@@ -133,6 +142,8 @@ def build_steps(records: list[dict]) -> list[dict]:
             if by is not None and by is not st:
                 by["decisions"].append({**d, "origin": st["id"]})
                 by["last"] = max(by["last"], i)
+        elif t == "digest_queued":           # an approved info message waits for the digest instead of going out
+            st.setdefault("deferred", []).append({k: r.get(k) for k in ("at", "due", "text", "note")})
         elif t == "agent_text":
             st["agent_text"] = r.get("text")
         elif t == "recheck":                 # a change was re-checked and nothing new appeared (no follow-up event)
@@ -189,6 +200,9 @@ def _label(st: dict) -> None:
     """Timeline mark: 행동 / 제안(승인 대기·승인·거절) / 침묵 / 건너뜀, plus the reason shown in the middle."""
     g, f = st["gate"] or {}, st["final"]
     st["decider"] = "규칙 관문 (LLM 없음)" if g.get("route") == "skip" else "Deep Agents" if g.get("route") == "agent" else "-"
+    if st["type"] == "digest":
+        st["mark"], st["mark_class"], st["reason"] = "요약", "digest", (g.get("reason") or "")
+        return
     if st["type"] in ("setup", "profile"):
         st["mark"], st["mark_class"], st["reason"] = "설정", "info", st["text"]
         return
@@ -571,6 +585,8 @@ def state_view(store: StateStore, now: str | None) -> dict:
                       "adjusted": (s or {}).get("adjusted")})
     prof = store.profile()
     return {"at": now, "notify_level": prof.get("notify_level"), "life": prof.get("life"), "schedule": sched,
+            "digest": _safe(store.digest, {"on": False, "at": "21:00"}),
+            "digest_pending": len(_safe(store.digest_pending, [])),
             "supplements": [{k: s[k] for k in ("id", "report_no", "slot", "name", "active", "paused_reason")}
                             for s in store.supplements()],
             "stock": stock,

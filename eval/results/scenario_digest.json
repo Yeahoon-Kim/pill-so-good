@@ -1,0 +1,588 @@
+{
+ "fixture": "fixtures\\scenario_digest.json",
+ "n_events": 14,
+ "systems": {
+  "B1 항상 알림": {
+   "repeats": [
+    {
+     "n": 14,
+     "miss": 0,
+     "false_alarm": 4,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "digest",
+       "event": "DG1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG2",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG3",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG4",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG5",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG6",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG6>routine_check",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN2",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN3",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN4",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN5",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_empty",
+       "event": "DE1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_empty",
+       "event": "DE2",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 4.0,
+     "min": 4,
+     "max": 4
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "gate_pass_all": true,
+    "n": 14
+   }
+  },
+  "B2 엔진 그대로 전달": {
+   "repeats": [
+    {
+     "n": 14,
+     "miss": 0,
+     "false_alarm": 3,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "digest",
+       "event": "DG1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG2",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG3",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG4",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG5",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG6",
+       "expect": "skip",
+       "actual": "silent",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG6>routine_check",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN2",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN3",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN4",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN5",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_empty",
+       "event": "DE1",
+       "expect": "propose",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_empty",
+       "event": "DE2",
+       "expect": "skip",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": true,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 3.0,
+     "min": 3,
+     "max": 3
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "gate_pass_all": true,
+    "n": 14
+   }
+  },
+  "에이전트 (digest_haiku, 1회)": {
+   "repeats": [
+    {
+     "n": 14,
+     "miss": 0,
+     "false_alarm": 0,
+     "duplicate": 0,
+     "pref_violation": 0,
+     "gate_pass": true,
+     "per_event": [
+      {
+       "track": "digest",
+       "event": "DG1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG2",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG3",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG4",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG5",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG6",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest",
+       "event": "DG6>routine_check",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN2",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN3",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN4",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_off",
+       "event": "DN5",
+       "expect": "notify",
+       "actual": "notify",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_empty",
+       "event": "DE1",
+       "expect": "propose",
+       "actual": "propose",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      },
+      {
+       "track": "digest_empty",
+       "event": "DE2",
+       "expect": "skip",
+       "actual": "skip",
+       "miss": false,
+       "false_alarm": false,
+       "duplicate": false,
+       "pref_violation": false
+      }
+     ]
+    }
+   ],
+   "aggregate": {
+    "repeats": 1,
+    "miss": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "false_alarm": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "duplicate": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "pref_violation": {
+     "mean": 0.0,
+     "min": 0,
+     "max": 0
+    },
+    "gate_pass_all": true,
+    "n": 14
+   }
+  }
+ },
+ "has_followups": false,
+ "has_supplements": true,
+ "has_recheck": true,
+ "has_life": true,
+ "has_digest": true,
+ "digests": {
+  "digest_haiku": [
+   {
+    "run": 1,
+    "track": "digest",
+    "event": "digest#1",
+    "pass": true,
+    "at": "2026-12-10T21:00",
+    "lines": 2,
+    "expect": {
+     "action": "notify",
+     "at": "2026-12-10T21:00",
+     "lines": 2,
+     "includes_events": [
+      "DG1",
+      "DG2"
+     ],
+     "excludes_events": [
+      "DG3"
+     ]
+    }
+   },
+   {
+    "run": 1,
+    "track": "digest",
+    "event": "digest#2",
+    "pass": true,
+    "at": "2026-12-11T21:00",
+    "lines": 1,
+    "expect": {
+     "action": "notify",
+     "at": "2026-12-11T21:00",
+     "lines": 1,
+     "includes_events": [
+      "DG6>routine_check"
+     ]
+    }
+   }
+  ]
+ }
+}

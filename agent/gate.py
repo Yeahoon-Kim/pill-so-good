@@ -493,7 +493,9 @@ def _describe(store: StateStore, c: dict, undone: bool = True) -> dict:
 
 def _revert_core(target: str, store: StateStore) -> tuple[list, list, list, list]:
     res = store.revert_event(target)
+    store.digest_dropped = store.digest_drop(target)   # its info messages still waiting for the digest: not sent any more
     sent = [d for d in store.decisions() if d["event_id"] == target and d["tool"] == "notify" and d["decision"] == "approve"]
+    sent = sent[store.digest_dropped:]                  # only what really went out cannot be unsent
     undone = [_describe(store, c) for c in res["undone"]]
     conflicts = [{**_describe(store, c, undone=False), "changed_by": c["changed_by"]} for c in res["conflicts"]]
     return undone, conflicts, res["already"], sent
@@ -507,6 +509,8 @@ def _revert(event: dict, store: StateStore) -> GateResult:
     target = event.get("target") or ""
     undone, conflicts, already, sent = _revert_core(target, store)
     notes = []
+    if store.digest_dropped:
+        notes.append(f"요약으로 미뤄 둔 알림 {store.digest_dropped}건은 보내지 않음")
     if sent:
         notes.append(f"이미 보낸 알림 {len(sent)}건은 되돌릴 수 없음(받은 알림은 그대로)")
     if conflicts:
