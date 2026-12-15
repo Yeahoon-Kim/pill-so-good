@@ -165,15 +165,15 @@ figcaption b{color:var(--ink)}
   </div>
   <div class="cv-bot">
     <div class="kpis">
-      <div class="kpi"><div class="v">43 → 7 → 0 <small>오경보</small></div><div class="t"><b style="color:var(--ink)">오경보 = 울릴 필요가 없었는데 울린 알림.</b> 한 사람의 4주(판단 63개) 동안 매번 알리는 방식은 43번, 점검 결과를 그대로 전하는 방식은 7번, Pill so good은 0번. 꼭 알려야 할 것을 놓친 적도 0번 (실제 모델로 2회 모두)</div></div>
+      <div class="kpi"><div class="v">43 → 7 → 0 <small>오경보</small></div><div class="t"><b style="color:var(--ink)">오경보 = 울릴 필요가 없었는데 울린 알림.</b> 한 사람의 4주(판단 63개) 동안 매번 알리는 방식은 43번, 점검 결과를 그대로 전하는 방식은 7번, Pill so good은 0번. 꼭 알려야 할 것을 놓친 적도 0번 (실제 모델로 2회 모두. 정답은 실행 전에 정해 둔 모의 시나리오 기준, 8쪽)</div></div>
       <div class="kpi sm"><div class="v">$0.05</div><div class="t">한 사람의 4주(이벤트 71개)를<br>실제 모델로 한 바퀴 돌린 비용</div></div>
-      <div class="kpi sm"><div class="v">146</div><div class="t">API 키 없이 통과하는 자동 테스트.<br>키 없는 규칙 모델로<br>같은 시나리오를 재현</div></div>
+      <div class="kpi sm"><div class="v">179</div><div class="t">API 키 없이 통과하는 자동 테스트.<br>키 없는 규칙 모델로<br>같은 시나리오를 재현</div></div>
     </div>
     <div class="map">
       <div><b>왜 필요한가</b><span>문제·4주 이야기 2~3쪽</span></div>
       <div><b>말할 때와 침묵할 때</b><span>장면 4~5쪽 · 결과 8쪽</span></div>
       <div><b>끝까지 해내나</b><span>Deep Agents 단계 7쪽</span></div>
-      <div><b>이 사람에게 맞추나</b><span>알림 수준·거절 기억 5~6쪽</span></div>
+      <div><b>이 사람에게 맞추나</b><span>알림 수준·생활 시간·요약 받기 5쪽</span></div>
       <div><b>맡겨도 되나</b><span>승인·되돌리기 6쪽 · 기록 9쪽</span></div>
     </div>
     <p class="small">모든 사람·처방·복용 기록은 모의 데이터입니다. 이 비서는 의료 판단을 하지 않습니다. 공식 자료의 주의 문구를 알려 주고, 시간 조정으로 안 되면 약사·의사 상담을 권합니다. 저장소 고정 커밋: <b class="r">[제출 직전 커밋 해시]</b></p>
@@ -193,7 +193,7 @@ figcaption b{color:var(--ink)}
         <tr><td><b>평소 먹는 것</b></td><td>종합비타민, 오메가3, 칼슘+비타민 D, 철분. 아침 식후에 네 개를 한꺼번에</td></tr>
         <tr><td><b>생활 시간</b></td><td>기상 06:30 · 아침 07:00 · 점심 12:00 · 저녁 19:00</td></tr>
         <tr><td><b>목표</b></td><td>영양제를 계속 먹으면서, 새로 받은 약과 부딪히지 않게 먹기</td></tr>
-        <tr><td><b>선호</b></td><td>알림 수준 <code>안내까지</code> / <code>경고만</code> (개인화 축)</td></tr>
+        <tr><td><b>선호</b></td><td>알림 수준 <code>안내까지</code>/<code>경고만</code> · 알림 <code>모아 받기</code> · 생활 시간 (개인화 축)</td></tr>
       </table>
     </div>
     <div>
@@ -275,10 +275,12 @@ figcaption b{color:var(--ink)}
     </div>
   </div>
   <div class="box mint" style="margin-top:2mm">
-    <h3>개인화: 같은 약도 알림 수준에 따라 행동이 달라진다</h3>
-    <table class="tight"><thead><tr><th>설정</th><th>간격 조정으로 끝나는 경우</th><th>상담이 필요한 경고</th></tr></thead>
-      <tr><td><code>안내까지</code></td><td>시간표 안 + 알림 + 질문지 (<span class="id">L1</span>)</td><td>알림 + 질문지 (<span class="id">W1</span>)</td></tr>
-      <tr><td><code>경고만</code></td><td>시간표 안만, 알림 없음 (<span class="id">C1-end</span>)</td><td>그래도 알림 (<span class="id">C1</span>)</td></tr></table>
+    <h3>개인화: 설정과 생활 시간을 바꾸면 같은 약에도 행동이 달라진다</h3>
+    <table class="tight"><thead><tr><th style="width:34mm">바꾼 것</th><th>달라진 행동 (실제 모델 실행)</th></tr></thead>
+      <tr><td>알림 수준 <code>경고만</code></td><td>간격 조정으로 끝나면 시간표 안만, 알림 없음 (<span class="id">C1-end</span>) · 상담이 필요한 경고는 그래도 알림 (<span class="id">C1</span>)</td></tr>
+      <tr><td>늦게 일어나는 사람<br>(기상 09:00·저녁 20:30)</td><td>같은 갑상선 약 문자에 약 <b>09:00</b> · 철분 <b>14:00</b> · 칼슘 <b>20:30</b> (기본 하루는 06:30 · 12:30 · 19:00) (<span class="id">P2</span>)</td></tr>
+      <tr><td>생활 시간을 바꿈</td><td>약 시각이 따라 옮겨짐 → 철분과 4시간이 깨질 때만 새 시간표를 묻고 (<span class="id">LC2</span>), 안 깨지면 이유만 남기고 조용 (<span class="id">LC3</span>)</td></tr>
+      <tr><td>요약 받기 <code>21:00</code></td><td>급하지 않은 안내 2건은 밤에 "오늘의 요약" 한 통으로, 경고·복용 알림은 바로 (<span class="id">DG1</span>~<span class="id">DG3</span>)</td></tr></table>
   </div>
   <div class="foot"><span><b>Pill so good</b> · 침묵·거절</span><span>5 / 10</span></div>
 </section>
@@ -381,7 +383,8 @@ figcaption b{color:var(--ink)}
     <div class="box" style="font-size:8.2pt"><h3>조심해서 읽을 점</h3><ul>
       <li><b>재점검 시나리오에서는 B2도 관문을 지난다.</b> 후속 이벤트를 관문이 새것이 있을 때만 만들기 때문이다. 이 시나리오의 중복 0은 B2가 아니라 관문 덕분이다. B2 오경보 1건은 "경고만"인데 참고 정보를 보낸 <span class="id">RW1&gt;routine_check</span></li>
 
-      <li>모의 페르소나 1명, 손으로 만든 시나리오. 통계가 아니라 <b>같은 입력에 같은 판정이 나오는지 재현하는 시험</b>이다. 모든 수치는 46,105개 목록·지금 코드로 12/12 새로 돌린 실행이다</li></ul></div>
+      <li><b>조용해야 했던 43건 중 41건은 규칙 관문이, 2건(<span class="id">T1</span>, <span class="id">W10&gt;stock_low</span>)은 비서가 판단</b>해 조용했다. 오경보 0은 관문과 비서가 나눠 맡은 결과다</li>
+      <li>모의 페르소나 1명, 손으로 만든 시나리오. 통계가 아니라 <b>같은 입력에 같은 판정이 나오는지 재현하는 시험</b>이다. 모든 수치는 46,105개 목록·지금 코드로 12/12~15에 돌린 실행이다(4주 데모는 12/15 기능 추가 뒤 다시 돌려도 72/72)</li></ul></div>
     <div class="box" style="font-size:8.2pt"><h3>비용과 속도 · 토큰 사용량</h3>
       <table class="tight" style="font-size:7.8pt"><tbody id="cost"></tbody></table></div>
   </div>
@@ -390,7 +393,7 @@ figcaption b{color:var(--ink)}
 
 <!-- ============ 9 기록 ============ -->
 <section class="pg">
-  <div class="kick"><span class="n">기록 · 데이터 · 실행</span>대표 기록 11건(전체 23건은 10쪽 부록), 모두 저장소에 있음 <span class="tag">맡겨도 되나</span><span class="tag">끝까지 해내나</span></div>
+  <div class="kick"><span class="n">기록 · 데이터 · 실행</span>대표 기록 11건(전체 26건은 10쪽 부록), 모두 저장소에 있음 <span class="tag">맡겨도 되나</span><span class="tag">끝까지 해내나</span></div>
   <h2>모든 판단은 기록으로 남고,<br>API 키 없이 다시 돌려 볼 수 있다</h2>
   <table class="tight" style="font-size:7.7pt">
     <thead><tr><th>#</th><th>종류</th><th>기록</th><th>이벤트 id</th><th>한 줄</th></tr></thead>
@@ -414,7 +417,7 @@ figcaption b{color:var(--ink)}
 uv sync<br>
 uv run python -m agent.web --model stub &nbsp;&nbsp;<i># http://127.0.0.1:8765 기록 보기</i><br>
 uv run python -m agent.run --replay fixtures/scenario_demo.json --model stub &nbsp;&nbsp;<i># 4주 이야기 재현</i><br>
-uv run pytest &nbsp;&nbsp;<i># 테스트 146개 · 실제 모델은 .env에 ANTHROPIC_API_KEY, --model 빼기 (4주 약 $0.05)</i></div>
+uv run pytest &nbsp;&nbsp;<i># 테스트 179개 · 실제 모델은 .env에 ANTHROPIC_API_KEY, --model 빼기 (4주 약 $0.05)</i></div>
   <div class="foot"><span><b>Pill so good</b> · 기록·데이터·실행</span><span>9 / 10</span></div>
 </section>
 
@@ -427,7 +430,7 @@ uv run pytest &nbsp;&nbsp;<i># 테스트 146개 · 실제 모델은 .env에 ANTH
     <thead><tr><th style="width:30mm">날짜 · 이벤트</th><th style="width:50mm">사용 전 (지금)</th><th>사용 후 (비서)</th></tr></thead>
     <tbody id="baall"></tbody>
   </table></div>
-  <div><h3 style="font-size:10pt">실행 기록 23건 (9쪽의 원본)</h3>
+  <div><h3 style="font-size:10pt">실행 기록 26건 (9쪽의 원본)</h3>
   <table class="tight" style="font-size:7.2pt">
     <thead><tr><th>#</th><th>종류</th><th>기록</th><th>이벤트 id</th><th>한 줄</th></tr></thead>
     <tbody id="runsall"></tbody>
@@ -463,9 +466,9 @@ const BA=[
 ['12/5 타이레놀 3일','—','영양제와 직접 관련된 주의 없음 → <b>아무 말도 하지 않음</b>','T1'],
 ['12/9 와파린 7일','오메가3를 계속 함께 먹는다(출혈 위험)','오메가3 쉬기 제안 + 경고 + 질문지 4개. 사용자가 쉬기를 <b>거절</b> → 반영, 다시 묻지 않음','W1 W1-no'],
 ['12/10 와파린 5일분','—','12/16 재진 예약이 있어 <b>재처방 알림 안 함</b>','W10>stock_low'],
-['12/12 선물받은 홍삼','와파린과 함께 먹는다(출혈 위험)','식약처 병용 섭취정보의 출혈 주의 → 목록에 넣되 <b>상담 전까지 쉬는 상태</b> + 주의 알림, 아침 알림에서 빠짐','HS1'],
+['12/12 선물받은 홍삼','와파린과 함께 먹는다(출혈 위험)','식약처 출혈 주의 → 목록에 넣되 <b>상담 전까지 쉬는 상태</b> + 주의 알림','HS1'],
 ['12/16 와파린 재처방','—','이미 점검·처리(쉬기 거절 포함) → <b>새 알림 없음</b>','W2'],
-['12/17 항생제 5일','칼슘·철분이 항생제 흡수를 막는다','종합비타민 12:00로, 칼슘·철분 <b>처방 끝까지 쉬기</b>. "경고만"이지만 상담이 필요한 경고라 알림도','C1'],
+['12/17 항생제 5일','칼슘·철분이 항생제 흡수를 막는다','칼슘·철분 <b>처방 끝까지 쉬기</b>. "경고만"이어도 상담 필요한 경고라 알림','C1'],
 ['12/20 칼슘마그네슘 또','—','이미 목록에 있는 제품 → <b>조용</b>','M2'],
 ['12/21 항생제 끝','쉬었던 칼슘·철분을 잊는다','<b>쉬기 해제 + 처방 전 시간표로 복원</b>. "경고만"이라 알림 없이 승인 요청만','C1-end'],
 ['12/23 철분제 하나 더','합쳐 하루에 얼마인지 모른다','철 합계 <b>47 mg = 상한 45 mg의 104%</b>, 참고 한 줄, 12:30에. "경고만"이라 따로 알림 없음','FE1'],
@@ -496,11 +499,13 @@ const RES=[['4주 데모','63','0 / 43 / 5','0 / 7 / 5','<b class="g">0 / 0 / 0<
 ['step 2 복용·재고·종료·거절','22','0 / 12 / 3','0 / 4 / 3','<b class="g">0 / 0 / 0</b>','현재 코드 1회 (이전 3회 각 26/26)','scenario_step2.md'],
 ['제품 확인','10','0 / 2 / 0','<b class="r">1</b> / 0 / 0','<b class="g">0 / 0 / 0</b>','1회 24/24','scenario_confirm.md'],
 ['재점검','15','0 / 12 / 3','0 / 1 / 0','<b class="g">0 / 0 / 0</b>','1회 18/18','scenario_recheck.md'],
-['되돌리기·고치기','—','—','—','—','1회 33/33','undo_haiku/summary.md']];
+['되돌리기·고치기','—','—','—','—','1회 33/33','undo_haiku/summary.md'],
+['생활 시간 (개인화)','5','0 / 2 / 0','0 / 0 / 0','<b class="g">0 / 0 / 0</b>','1회 8/8','scenario_life.md'],
+['요약 받기 (개인화)','14','0 / 4 / 0','0 / 3 / 0','<b class="g">0 / 0 / 0</b>','1회 24/24','scenario_digest.md']];
 $('res').innerHTML=RES.map(r=>tr(r.map((c,i)=>i==6?`<code>${c}</code>`:c))).join('');
 
-const COST=[['4주 데모 1회 (71 이벤트)','약 $0.048 · 입력 409K / 출력 15K 토큰 (2회 합 818,546 / 29,958)'],['재점검 1회 (18행)','약 $0.013 · 111,721 / 4,306'],['제품 확인 1회 (24행)','약 $0.057 · 498,968 / 13,798'],['화면 실시간 main 1회','약 $0.015'],['사진 1장 읽기','약 $0.0003'],
-['승인 카드까지','갑상선 L1 7.2~8.3초 · 와파린 W1 6.6~7.0초 · 타이레놀 T1 2.9~3.1초 · 항생제 C1 14.5~14.6초'],['재고 부족·처방 종료','2.4~4.6초'],['규칙 관문 · 새것 없는 재점검','즉시 (모델 호출 없음)']];
+const COST=[['4주 데모 1회 (71 이벤트)','약 $0.048 · 입력 409K / 출력 15K 토큰 (2회 합 818,546 / 29,958)'],['재점검 1회 (18행)','약 $0.013 · 111,721 / 4,306'],['제품 확인 1회 (24행)','약 $0.057 · 498,968 / 13,798'],['사진 1장 읽기','약 $0.0003'],['관문이 막은 호출','4주 72건(후속 포함) 중 61건은 모델 없이. 모두 보냈다면 약 $0.30 (추정)'],
+['승인 카드까지','갑상선 L1 7.2~8.3초 · 와파린 W1 6.6~7.0초 · 타이레놀 T1 2.9~3.1초 · 항생제 C1 14.5~14.6초'],['재고 부족·처방 종료','2.4~4.6초 · 관문이 끝내는 일은 즉시']];
 $('cost').innerHTML=COST.map(([a,b])=>tr([`<b>${a}</b>`,b])).join('');
 
 const D='runs/demo_haiku_x2/run2',CF='runs/confirm_haiku',RC='runs/recheck_haiku';
@@ -511,8 +516,8 @@ const RUNS=[['행동 (제안·승인)',D,'L1 L1-ok','갑상선 약 × 철분·�
 ['침묵 (중복 영양제)',D,'M2','같은 칼슘마그네슘 재입력 → 조용'],['제품 확인 (애매)',CF,'CA1','"에브리타임" → 고르지 않고 후보 카드 → 사용자가 고른 제품으로 점검'],['제품 확인 (없음)',CF,'CN1','"담백하루 초임계 알티지 오메가3" → 후보 + [목록에 없음] → 조용히 끝'],
 ['제품 확인 (약)',CF,'CD1 CD2','철자 다른 갑상선 약, 없는 함량의 와파린 → 확인 뒤 점검'],['정정 (다른 제품이에요)',CF,'CW2','승인한 와파린 변경을 되돌리고 다른 함량으로 다시 점검'],['사진 입력',CF,'CP1 CP3','약 봉투·홍삼 라벨 모의 사진 → 확인 → 같으면 점검, 함량 다르면 확인'],
 ['시작 점검',D,'R0','철분·칼슘 간격 위반 → 철분 07:30 → 19:30 제안, 승인'],['과량 참고 (경고만)',D,'FE1','철 47 mg(104%) 참고 줄, 12:30에. 알림 없음'],['재점검 → 수정안',RC,'RC3>routine_check','칼슘 재개로 철분과 겹침 → 철분만 19:30 제안(거절), RC4에서 다시 안 물음'],
-['재점검 → 참고 안내',RC,'RC6>routine_check','둘째 철분제 재개 → 철 59 mg(131%) 참고만, RC8에서 다시 안 알림'],['새 영양제 + 참고 줄',RC,'RA1','광동 철분 → 칼슘과 2시간 띄운 19:30 + 104% 참고, 승인 뒤 재점검 조용']];
-const RUNS_SHOW=['L1 L1-ok','T1','D03-0630','W1 W1-no','W2','W10>stock_low','UP1-revert','P1','CA1','CP1 CP3','RC3>routine_check'];
+['재점검 → 참고 안내',RC,'RC6>routine_check','둘째 철분제 재개 → 철 59 mg(131%) 참고만, RC8에서 다시 안 알림'],['개인화 (생활 시간)','runs/life_haiku','P2 P2-ok','기상 09:00인 사람 → 같은 약 문자에 약 09:00·철분 14:00·칼슘 20:30'],['생활 시간 바꿈','runs/life_haiku','LC2>routine_check LC3','약 시각이 옮겨져 철분 간격이 깨질 때만 다시 제안, 아니면 조용'],['요약 받기','runs/digest_haiku','DG1 DG2 DG3','안내 2건은 21:00 오늘의 요약 한 통, 와파린 경고는 바로'],['새 영양제 + 참고 줄',RC,'RA1','광동 철분 → 칼슘과 2시간 띄운 19:30 + 104% 참고, 승인 뒤 재점검 조용']];
+const RUNS_SHOW=['L1 L1-ok','T1','D03-0630','W1 W1-no','W2','W10>stock_low','UP1-revert','P1','P2 P2-ok','DG1 DG2 DG3','RC3>routine_check'];
 $('runsall').innerHTML=RUNS.map(([k,r,e,t],i)=>tr([i+1,k,`<code>${r.replace('runs/','')}</code>`,id(e),t])).join('');
 $('runs').innerHTML=RUNS.filter(r=>RUNS_SHOW.includes(r[2])).map(([k,r,e,t],i)=>tr([i+1,k,`<code>${r.replace('runs/','')}</code>`,id(e),t])).join('');
 
