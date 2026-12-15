@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>Pill so good · animated scenes</title>
+<style>
+  :root { --teal:#2c6e63; --teal2:#3f8f80; --teal-d:#1f5a50; --pale:#e8efec; --cream:#f4f3ee; --ink:#1d1d1b;
+          --amber:#c98a1a; --purple:#5b5bb8; --red:#b54a3a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { width:1920px; height:1080px; overflow:hidden; background:var(--cream);
+              font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif; color:var(--ink); word-break:keep-all; }
+  #stage { position:absolute; inset:0; overflow:hidden; }
+  svg { position:absolute; inset:0; width:1920px; height:1080px; }
+  .abs { position:absolute; }
+  code { font-family:Consolas,'Courier New',monospace; background:#e8efec; color:#1f5a50; padding:1px 8px; border-radius:6px; }
+</style></head>
+<body><div id="stage"></div>
+<script>
+/* ---------- helpers ---------- */
+const NS='http://www.w3.org/2000/svg';
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const seg=(t,a,b)=>clamp((t-a)/(b-a));
+const lerp=(a,b,u)=>a+(b-a)*u;
+const E={
+  out:t=>1-Math.pow(1-t,3), in:t=>t*t*t, io:t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,
+  back:t=>{const c=1.9;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)},
+  spring:t=>t<=0?0:t>=1?1:1-Math.exp(-6.5*t)*Math.cos(t*Math.PI*2.4),
+};
+function rnd(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return(s-1)/2147483646}}
+function svgEl(tag,attrs={},parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function G(parent,html){const g=svgEl('g',{},parent);if(html)g.innerHTML=html;return g}
+function tf(g,x,y,s=1,r=0,sy){g.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${r.toFixed(2)}) scale(${s.toFixed(4)} ${(sy??s).toFixed(4)})`)}
+function div(parent,css,html=''){const d=document.createElement('div');d.className='abs';d.style.cssText=css;d.innerHTML=html;parent.appendChild(d);return d}
+const T='font-family="Malgun Gothic, sans-serif" font-weight="800"';
+
+/* ---------- person ---------- */
+function ik(S,P,L1,L2,sign){ // 2-bone IK: shoulder S -> target P, elbow bends to side `sign`
+  let dx=P[0]-S[0],dy=P[1]-S[1],d=Math.hypot(dx,dy);const m=L1+L2-1;if(d>m){dx*=m/d;dy*=m/d;d=m}
+  d=Math.max(d,Math.abs(L1-L2)+1);const a=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-a*a));
+  const ux=dx/d,uy=dy/d;return{elbow:[S[0]+ux*a-uy*h*sign,S[1]+uy*a+ux*h*sign],hand:[S[0]+dx,S[1]+dy]}
+}
+function Person(parent,o={}){
+  const c=Object.assign({hair:'#9b9ba3',hair2:'#84848d',top:'#2c6e63',top2:'#245a51',skin:'#f1c7a2',skin2:'#e3b28b',coat:false,glasses:true,bun:false,pants:'#33405a'},o);
+  const g=svgEl('g',{},parent);
+  g.innerHTML=`
+  <ellipse class="shadow" cx="0" cy="722" rx="150" ry="20" fill="rgba(0,0,0,.10)"/>
+  <g class="legs"><rect x="-98" y="380" width="86" height="320" rx="32" fill="${c.pants}"/><rect x="12" y="380" width="86" height="320" rx="32" fill="${c.pants}"/>
+    <path d="M-112 690 q0 -12 14 -12 h62 q22 0 24 22 v10 q0 14 -14 14 h-72 q-14 0 -14 -14z" fill="#3a2f2a"/>
+    <path d="M112 690 q0 -12 -14 -12 h-62 q-22 0 -24 22 v10 q0 14 14 14 h72 q14 0 14 -14z" fill="#3a2f2a" transform="translate(0 0)"/></g>
+  <path class="torso" d="M-138 150 Q-142 108 -92 100 L92 100 Q142 108 138 150 L128 430 Q0 452 -128 430 Z" fill="${c.top}"/>
+  ${c.coat?`<path d="M-138 150 Q-142 108 -92 100 L92 100 Q142 108 138 150 L128 470 Q0 492 -128 470 Z" fill="#fbfbf8" stroke="#d7dad6" stroke-width="3"/>
+     <path d="M-60 100 L0 230 L60 100" fill="${c.top}" stroke="#d7dad6" stroke-width="3"/><path d="M0 230 V470" stroke="#d7dad6" stroke-width="3"/>
+     <g transform="translate(80 235)"><rect x="-24" y="-24" width="48" height="48" rx="10" fill="#fff" stroke="#2c6e63" stroke-width="4"/><path d="M-4 -16h8v12h12v8h-12v12h-8v-12h-12v-8h12z" fill="#2c6e63"/></g>`
+    :`<path d="M-44 100 L0 200 L44 100 Z" fill="#f6efe2"/><path d="M-44 100 L0 200 L44 100" fill="none" stroke="${c.top2}" stroke-width="6" stroke-linejoin="round"/>
+     <path d="M0 200 V440" stroke="${c.top2}" stroke-width="5"/><circle cx="0" cy="262" r="7" fill="${c.top2}"/><circle cx="0" cy="330" r="7" fill="${c.top2}"/>`}
+  <rect x="-26" y="66" width="52" height="50" rx="14" fill="${c.skin2}"/>
+  <g class="armL"><path class="aL" fill="none" stroke="${c.coat?'#fbfbf8':c.top}" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/><circle class="hL" r="28" fill="${c.skin}"/></g>
+  <g class="armR"><path class="aR" fill="none" stroke="${c.coat?'#fbfbf8':c.top}" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/><circle class="hR" r="28" fill="${c.skin}"/></g>
+  <g class="head">
+    ${c.bun?`<circle cx="0" cy="-124" r="40" fill="${c.hair}"/>`:''}
+    <path d="M-104 -16 C-116 -128 116 -128 104 -16 C112 44 98 104 72 116 L-72 116 C-98 104 -112 44 -104 -16Z" fill="${c.hair2}"/>
+    <circle cx="-86" cy="12" r="17" fill="${c.skin2}"/><circle cx="86" cy="12" r="17" fill="${c.skin2}"/>
+    <ellipse cx="0" cy="0" rx="85" ry="98" fill="${c.skin}"/>
+    <path d="M-90 -6 C-100 -100 -44 -118 6 -114 C62 -110 102 -84 90 -6 C86 -34 70 -62 34 -80 C4 -90 -38 -82 -62 -62 C-78 -48 -86 -28 -90 -6Z" fill="${c.hair}"/>
+    <ellipse class="blush" cx="-52" cy="44" rx="22" ry="12" fill="#f08c7a" opacity=".28"/><ellipse class="blush" cx="52" cy="44" rx="22" ry="12" fill="#f08c7a" opacity=".28"/>
+    <g class="eyes"><ellipse cx="-42" cy="-4" rx="19" ry="21" fill="#fff"/><ellipse cx="42" cy="-4" rx="19" ry="21" fill="#fff"/>
+      <circle class="pL" r="9.5" fill="#2b2420"/><circle class="pR" r="9.5" fill="#2b2420"/>
+      <circle class="hlL" r="3" fill="#fff"/><circle class="hlR" r="3" fill="#fff"/>
+      <rect class="lidL" x="-64" y="-28" width="44" height="0" fill="${c.skin}"/><rect class="lidR" x="20" y="-28" width="44" height="0" fill="${c.skin}"/></g>
+    ${c.glasses?`<g fill="rgba(255,255,255,.16)" stroke="#3b3b3b" stroke-width="5"><circle cx="-42" cy="-4" r="33"/><circle cx="42" cy="-4" r="33"/></g><path d="M-9 -8 Q0 -16 9 -8" fill="none" stroke="#3b3b3b" stroke-width="5"/><path d="M-75 -10 L-88 -14 M75 -10 L88 -14" stroke="#3b3b3b" stroke-width="5"/>`:''}
+    <path class="browL" d="M-66 -52 L-18 -52" stroke="${c.glasses?'#6c6c74':'#5a3d2b'}" stroke-width="7" stroke-linecap="round"/>
+    <path class="browR" d="M18 -52 L66 -52" stroke="${c.glasses?'#6c6c74':'#5a3d2b'}" stroke-width="7" stroke-linecap="round"/>
+    <path d="M-8 24 Q0 32 8 24" fill="none" stroke="${c.skin2}" stroke-width="4" stroke-linecap="round"/>
+    <ellipse class="mopen" cx="0" cy="58" rx="16" ry="0" fill="#8a2f2f"/>
+    <path class="mouth" fill="none" stroke="#9a4a42" stroke-width="6" stroke-linecap="round"/>
+    <path class="lineL" d="M-44 40 Q-52 56 -40 72" fill="none" stroke="${c.skin2}" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+    <path class="lineR" d="M44 40 Q52 56 40 72" fill="none" stroke="${c.skin2}" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+  </g>`;
+  const q=s=>g.querySelector(s);
+  const P={lookX:0,lookY:0,brow:0,browY:0,mouth:.3,open:0,tilt:0,bob:0,blink:0,blush:1,
+           L:[-150,330],R:[150,330],headX:0,headY:0};
+  const SL=[-118,138],SR=[118,138];
+  function update(p={}){
+    Object.assign(P,p);
+    q('.head').setAttribute('transform',`translate(${P.headX} ${P.headY+P.bob}) rotate(${P.tilt} 0 100)`);
+    q('.eyes').querySelectorAll('circle').forEach(()=>{});
+    const lx=P.lookX*11,ly=P.lookY*10;
+    q('.pL').setAttribute('cx',-42+lx);q('.pL').setAttribute('cy',-4+ly);q('.pR').setAttribute('cx',42+lx);q('.pR').setAttribute('cy',-4+ly);
+    q('.hlL').setAttribute('cx',-38+lx);q('.hlL').setAttribute('cy',-9+ly);q('.hlR').setAttribute('cx',46+lx);q('.hlR').setAttribute('cy',-9+ly);
+    const lid=P.blink*44;q('.lidL').setAttribute('height',lid);q('.lidR').setAttribute('height',lid);
+    q('.browL').setAttribute('transform',`translate(0 ${P.browY}) rotate(${-P.brow*16} -42 -52)`);
+    q('.browR').setAttribute('transform',`translate(0 ${P.browY}) rotate(${P.brow*16} 42 -52)`);
+    const my=64,cv=P.mouth*26;
+    q('.mouth').setAttribute('d',`M-28 ${my} Q0 ${my+cv} 28 ${my}`);
+    q('.mopen').setAttribute('ry',P.open*22);q('.mopen').setAttribute('cy',my+P.open*8);
+    q('.blush').setAttribute('opacity',.28*P.blush);
+    const a=ik(SL,P.L,150,140,-1),b=ik(SR,P.R,150,140,1);
+    q('.aL').setAttribute('d',`M${SL[0]} ${SL[1]} L${a.elbow[0]} ${a.elbow[1]} L${a.hand[0]} ${a.hand[1]}`);
+    q('.aR').setAttribute('d',`M${SR[0]} ${SR[1]} L${b.elbow[0]} ${b.elbow[1]} L${b.hand[0]} ${b.hand[1]}`);
+    q('.hL').setAttribute('cx',a.hand[0]);q('.hL').setAttribute('cy',a.hand[1]);q('.hR').setAttribute('cx',b.hand[0]);q('.hR').setAttribute('cy',b.hand[1]);
+  }
+  update();
+  return{g,update,P};
+}
+
+/* ---------- props ---------- */
+function bottleSVG(label,color,w=118,h=176){
+  const lines=label.split('\n');
+  return `<g><rect x="${-w*0.32}" y="${-h-20}" width="${w*0.64}" height="30" rx="8" fill="#e9e6dc" stroke="#555" stroke-width="4"/>
+  <rect x="${-w/2}" y="${-h+6}" width="${w}" height="${h-6}" rx="22" fill="#fff" stroke="#555" stroke-width="4"/>
+  <rect x="${-w/2+2}" y="${-h*0.66}" width="${w-4}" height="${h*0.44}" fill="${color}"/>
+  <text x="0" y="${-h*0.44+(lines.length>1?-8:6)}" text-anchor="middle" font-size="${lines.length>1?25:28}" fill="#fff" ${T}>${lines[0]}</text>
+  ${lines[1]?`<text x="0" y="${-h*0.44+22}" text-anchor="middle" font-size="25" fill="#fff" ${T}>${lines[1]}</text>`:''}
+  <rect x="${-w/2+14}" y="${-h+24}" width="14" height="${h*0.3}" rx="7" fill="rgba(255,255,255,.7)"/></g>`;
+}
+function pillSVG(c1,c2,len=64,r=22){return `<g><rect x="${-len/2}" y="${-r}" width="${len}" height="${r*2}" rx="${r}" fill="${c2}"/><path d="M0 ${-r} h${len/2-r} a${r} ${r} 0 0 1 0 ${r*2} h${-(len/2-r)}z" fill="${c1}"/><rect x="${-len/2+8}" y="${-r+6}" width="${len*0.5}" height="7" rx="3.5" fill="rgba(255,255,255,.55)"/></g>`}
+
+/* ============================ SCENE: intro (사용자와 문제) ============================ */
+const SCENES={};
+SCENES.intro=function(root,D,C){
+  const svg=svgEl('svg',{viewBox:'0 0 1920 1080'},root);
+  const defs=svgEl('defs',{},svg);
+  defs.innerHTML=`<linearGradient id="wallR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef3f0"/><stop offset="1" stop-color="#dde9e4"/></linearGradient>
+   <linearGradient id="wallP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f3ef"/><stop offset="1" stop-color="#cfe3dc"/></linearGradient>
+   <radialGradient id="sun"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>`;
+  const cam=G(svg);
+  const PX=2800;                                    // pharmacy offset
+  /* room */
+  const room=G(cam,`<rect x="-400" y="-300" width="2800" height="1180" fill="url(#wallR)"/>
+    <rect x="-400" y="800" width="2800" height="400" fill="#d9d0bd"/><rect x="-400" y="800" width="2800" height="10" fill="#c7bda5"/>
+    <g transform="translate(150 120)"><circle cx="130" cy="100" r="150" fill="url(#sun)" class="sunglow"/>
+      <rect x="0" y="0" width="260" height="300" rx="14" fill="#cfe6ee" stroke="#fff" stroke-width="14"/><path d="M130 0V300M0 150H260" stroke="#fff" stroke-width="10"/>
+      <circle class="sun" cx="196" cy="76" r="30" fill="#ffd45a"/></g>
+    <rect x="860" y="636" width="900" height="22" rx="8" fill="#a8825a"/><rect x="900" y="658" width="24" height="142" fill="#8f6c47"/><rect x="1696" y="658" width="24" height="142" fill="#8f6c47"/>
+    <rect x="880" y="650" width="860" height="8" fill="#8f6c47" opacity=".5"/>`);
+  const rm=svgEl('g',{},cam);
+  const bx=[1000,1150,1300,1450], bl=[['종합\n비타민','#e0a030'],['오메가3','#3f8f80'],['칼슘\n+D','#6f86d6'],['철분','#c2644f']];
+  const bott=bl.map((b,i)=>{const g=G(rm,bottleSVG(b[0],b[1]));return g});
+  const thy=G(rm,bottleSVG('갑상선\n약','#5b5bb8'));
+  const thyGlow=svgEl('circle',{r:110,fill:'#5b5bb8',opacity:0,cx:1625,cy:560},rm);rm.insertBefore(thyGlow,thy);
+  /* schedule board (wall) */
+  const board=G(cam);
+  const bd=div(document.getElementById('stage'),'left:0;top:0;width:0;height:0');bd.remove();
+  board.innerHTML=`<rect x="900" y="50" width="820" height="350" rx="30" fill="#fff" stroke="#cfd9d4" stroke-width="5"/>
+    <text x="940" y="110" font-size="34" fill="#2c6e63" ${T}>A씨의 하루 시간표</text>
+    <line x1="950" y1="290" x2="1680" y2="290" stroke="#b8c7c1" stroke-width="8" stroke-linecap="round"/>
+    ${['06','09','12','15','18','21'].map((h,i)=>`<g><line x1="${950+i*146}" y1="278" x2="${950+i*146}" y2="302" stroke="#8a9a94" stroke-width="5"/><text x="${950+i*146}" y="344" text-anchor="middle" font-size="26" fill="#6b7a74" ${T}>${h}시</text></g>`).join('')}`;
+  const bPills={};
+  const bg=G(board);
+  bPills.thy=G(bg,pillSVG('#5b5bb8','#8d8de0',70,24));
+  bPills.fe=G(bg,pillSVG('#c2644f','#e29b8a',64,22));
+  bPills.ca=G(bg,pillSVG('#6f86d6','#b6c3f0',64,22));
+  const bracket=G(board,`<path d="M0 0 H300" stroke="#c98a1a" stroke-width="7" stroke-dasharray="14 10" stroke-linecap="round"/><path d="M0 -14 V14 M300 -14 V14" stroke="#c98a1a" stroke-width="7" stroke-linecap="round"/>
+    <rect x="95" y="-58" width="110" height="46" rx="23" fill="#fff8ea" stroke="#c98a1a" stroke-width="4"/><text x="150" y="-26" text-anchor="middle" font-size="28" fill="#a06a08" ${T}>4시간</text>`);
+  const cap=G(board,`<text x="1310" y="432" text-anchor="end" font-size="30" fill="#55554f" ${T}></text>`);
+  /* pharmacy */
+  const ph=svgEl('g',{},cam);
+  ph.innerHTML=`<rect x="${PX-400}" y="-300" width="2800" height="1180" fill="url(#wallP)"/>
+    <rect x="${PX-400}" y="800" width="2800" height="400" fill="#d6cdb9"/><rect x="${PX-400}" y="800" width="2800" height="10" fill="#c7bda5"/>
+    <g transform="translate(${PX+640} 70)"><rect x="0" y="0" width="640" height="130" rx="24" fill="#2c6e63"/>
+      <g transform="translate(70 65)"><rect x="-38" y="-38" width="76" height="76" rx="16" fill="#fff"/><path d="M-9 -26h18v17h17v18h-17v17h-18v-17h-17v-18h17z" fill="#2c6e63"/></g>
+      <text x="140" y="88" font-size="72" fill="#fff" ${T}>약국</text></g>
+    ${[0,1,2].map(r=>`<g transform="translate(${PX+80} ${250+r*140})"><rect width="420" height="14" rx="6" fill="#b79d78"/>${
+       Array.from({length:6},(_,i)=>`<rect x="${14+i*66}" y="-${54+(i*13+r*7)%24}" width="52" height="${54+(i*13+r*7)%24}" rx="6" fill="${['#9ccbbd','#f2d089','#b9c4ee','#e8b3a7','#cfe3dc','#d7c9ea'][(i+r*2)%6]}"/>`).join('')}</g>`).join('')}`;
+  const aPh=Person(cam,{});                          // A씨 at pharmacy
+  const pharm=Person(cam,{coat:true,top:'#3f8f80',hair:'#6b4a35',hair2:'#5a3d2b',bun:true,glasses:false});
+  const counter=svgEl('g',{},cam);
+  counter.innerHTML=`<rect x="${PX+1000}" y="640" width="1000" height="180" rx="10" fill="#f6f2e8" stroke="#d1c8b2" stroke-width="4"/>
+    <rect x="${PX+990}" y="624" width="1020" height="28" rx="10" fill="#c9b48d"/>`;
+  const rx=G(cam,`<g><rect x="-80" y="-105" width="160" height="210" rx="10" fill="#fff" stroke="#bcc7c2" stroke-width="4"/>
+     <rect x="-80" y="-105" width="160" height="42" rx="10" fill="#2c6e63"/><text x="0" y="-74" text-anchor="middle" font-size="26" fill="#fff" ${T}>처방전</text>
+     <text x="-56" y="-18" font-size="38" fill="#2c6e63" ${T}>Rx</text>
+     ${[0,1,2,3].map(i=>`<rect x="-56" y="${12+i*22}" width="${i==3?60:112}" height="8" rx="4" fill="#cdd6d2"/>`).join('')}</g>`);
+  const bag=G(cam,`<path d="M-90 -10 L-70 -150 H70 L90 -10 V120 H-90Z" fill="#f3e6cb" stroke="#c5ae80" stroke-width="5"/>
+     <path d="M-70 -150 H70 L60 -120 H-60Z" fill="#e3d1a8"/><rect x="-62" y="-60" width="124" height="100" rx="10" fill="#fff" stroke="#5b5bb8" stroke-width="4"/>
+     <text x="0" y="-18" text-anchor="middle" font-size="27" fill="#5b5bb8" ${T}>갑상선 약</text><g transform="translate(0 16)">${pillSVG('#5b5bb8','#8d8de0',64,20)}</g>`);
+  /* thought clouds + effects */
+  const fx=svgEl('g',{},cam);
+  const cloud=G(cam);
+  cloud.innerHTML=`<g class="cl"><path d="M-380 40 C-470 40 -490 -70 -400 -90 C-420 -190 -300 -230 -230 -170 C-190 -270 -40 -270 0 -170 C60 -250 220 -230 230 -120 C330 -140 400 -40 330 20 C400 90 320 170 230 150 C180 230 40 240 0 170 C-60 240 -190 230 -220 150 C-310 190 -420 130 -380 40Z" fill="#fff" stroke="#b9c8c2" stroke-width="6"/></g>
+    <circle class="t1" r="26" fill="#fff" stroke="#b9c8c2" stroke-width="6"/><circle class="t2" r="16" fill="#fff" stroke="#b9c8c2" stroke-width="6"/><circle class="t3" r="9" fill="#fff" stroke="#b9c8c2" stroke-width="6"/>`;
+  const cl=cloud.querySelector('.cl'),t1=cloud.querySelector('.t1'),t2=cloud.querySelector('.t2'),t3=cloud.querySelector('.t3');
+  const cloudIn=G(cloud);                          // jumbled timeline inside cloud
+  cloudIn.innerHTML=`<line x1="-300" y1="40" x2="300" y2="40" stroke="#b8c7c1" stroke-width="8" stroke-linecap="round"/>
+     ${[0,1,2,3,4].map(i=>`<line x1="${-300+i*150}" y1="28" x2="${-300+i*150}" y2="52" stroke="#8a9a94" stroke-width="5"/>`).join('')}`;
+  const cp=[['#5b5bb8','#8d8de0'],['#c2644f','#e29b8a'],['#6f86d6','#b6c3f0'],['#e0a030','#f3cf85'],['#3f8f80','#8fcabf']].map(c=>G(cloudIn,pillSVG(c[0],c[1],64,22)));
+  const clock=G(cloud,`<circle r="46" fill="#fff8ea" stroke="#c98a1a" stroke-width="7"/><path class="hand1" d="M0 0 V-26" stroke="#a06a08" stroke-width="7" stroke-linecap="round"/><path class="hand2" d="M0 0 H20" stroke="#a06a08" stroke-width="7" stroke-linecap="round"/><circle r="6" fill="#a06a08"/>`);
+  const h1=clock.querySelector('.hand1'),h2=clock.querySelector('.hand2');
+  const qm=Array.from({length:6},(_,i)=>{const e=svgEl('text',{'font-size':[110,80,96,70,88,100][i],'text-anchor':'middle',fill:['#c98a1a','#5b5bb8','#2c6e63','#b54a3a','#c98a1a','#5b5bb8'][i],'font-family':'Malgun Gothic','font-weight':800},fx);e.textContent='?';return e});
+  const idea=G(cam);
+  idea.innerHTML=`<g class="cl2"><path d="M-470 20 C-560 20 -580 -90 -490 -110 C-510 -210 -390 -250 -320 -190 C-280 -290 -130 -290 -90 -190 C-30 -270 130 -250 140 -140 C240 -160 310 -60 240 0 C310 70 230 150 140 130 C90 210 -50 220 -90 150 C-150 220 -280 210 -310 130 C-400 170 -510 110 -470 20Z" fill="#fff" stroke="#2c6e63" stroke-width="7"/></g>`;
+  const ideaBox=idea.querySelector('.cl2');
+  const ideaTx=div(document.getElementById('stage'),'left:0;top:0;width:640px;text-align:center;font-weight:800;font-size:46px;line-height:1.3;color:#1d1d1b;opacity:0;transform-origin:center');
+  ideaTx.innerHTML='‘알아서 계산해 알려 주는<br><span style="color:#2c6e63">알리미</span>가 없을까?’';
+  const bulb=G(cam,`<circle r="60" fill="#ffe9a8" opacity=".9"/><path d="M-22 22 Q-44 -6 -30 -30 Q-12 -58 18 -52 Q50 -42 44 -6 Q40 10 24 22 V40 H-22Z" fill="#ffd45a" stroke="#c98a1a" stroke-width="6" stroke-linejoin="round"/><path d="M-18 52 H20 M-12 66 H14" stroke="#c98a1a" stroke-width="7" stroke-linecap="round"/>
+     ${[0,1,2,3,4,5,6].map(i=>`<line x1="0" y1="-8" x2="0" y2="-8" stroke="#c98a1a" stroke-width="6" stroke-linecap="round" transform="rotate(${-90+(i-3)*34} 0 -8) translate(0 -88)"><animate attributeName="y2" values="0;-26" dur="1s" fill="freeze"/></line>`).join('')}`);
+  const tag=G(cam,`<rect x="-132" y="-34" width="264" height="68" rx="34" fill="#2c6e63"/><text x="0" y="12" text-anchor="middle" font-size="36" fill="#fff" ${T}>55세 A씨</text>`);
+  const sub=div(document.getElementById('stage'),'left:0;top:0');sub.remove();
+  const sunHint=G(cam);
+  /* mini-caption for morning */
+  const morn=G(cam,`<rect x="-110" y="-30" width="220" height="60" rx="30" fill="#fff8ea" stroke="#c98a1a" stroke-width="4"/><text x="0" y="12" text-anchor="middle" font-size="30" fill="#a06a08" ${T}>☀ 매일 아침</text>`);
+
+  const A=Person(cam,{});
+  const AS=0.8;
+  const aX=520,gY=800;          // ground
+  const bob=(t,f=1.2,a=3)=>Math.sin(t*f*Math.PI*2)*a;
+  const c=C.length>=7?C:Array.from({length:7},(_,i)=>i*D/7);
+  const cx=[...c,D];
+
+  function camSet(x,y,z){cam.setAttribute('transform',`translate(960 540) scale(${z}) translate(${-x} ${-y})`)}
+
+  return function(t){
+    /* camera: 0 room, pan to pharmacy during seg2, back at seg3, zoom to face seg5, ease out seg6 */
+    const pan1=E.io(seg(t,c[2]-0.35,c[2]+0.55)), pan2=E.io(seg(t,c[3]-0.25,c[3]+0.55));
+    const pan=pan1-pan2;
+    const zIn=E.io(seg(t,c[5]-0.1,c[5]+0.7)), zOut=E.io(seg(t,c[6]-0.2,c[6]+0.8));
+    const headX=aX, headY=gY-720*AS+0;               // world head centre of A
+    let camX=lerp(960,PX+960,pan), camY=540, z=1;
+    // seg5 zoom to face
+    const zz=zIn*(1-zOut);
+    camX=lerp(camX,headX+30,zz); camY=lerp(camY,headY-20,zz); z=lerp(1,2.5,zz);
+    // seg6: pull back to a medium shot
+    const z6=zOut; camX=lerp(camX,780,z6*0.0+0);
+    if(t>=c[6]-0.2){const u=zOut; camX=lerp(headX+30,960,u); camY=lerp(headY-20,540,u); z=lerp(2.5,1,u)}
+    camSet(camX,camY,z);
+
+    /* --- A in room --- */
+    const enter=E.out(seg(t,0,0.9));
+    const aWorldX=lerp(aX-420,aX,enter);
+    let look=[0.9,0.35],brow=0,mouth=0.45,open=0,tilt=0,L=[-150,330],R=[150,330],headTilt=0;
+    // seg1: looks at bottles
+    if(t>=c[1]) {look=[0.95,0.55]}
+    // seg3: notices thyroid
+    // seg4: thinking pose (hand to chin, eyes up, worry)
+    const th=E.out(seg(t,c[4],c[4]+0.6)), th2=1-E.out(seg(t,c[5]+0.5,c[6]+0.6));
+    const think=th*(t<c[6]?1:th2);
+    if(think>0){
+      const wob=Math.sin((t-c[4])*3.2);
+      look=[lerp(look[0],-0.4+wob*0.7,think),lerp(look[1],-0.9,think)];
+      brow=lerp(brow,0.8,think);mouth=lerp(mouth,-0.5,think);tilt=lerp(0,-7,think)+wob*2*think;
+      R=[lerp(150,52,think),lerp(330,86,think)];
+    }
+    // seg5 (close-up): bewildered
+    const cu=E.out(seg(t,c[5],c[5]+0.5))*(t<c[6]+0.3?1:0);
+    if(cu>0){look=[lerp(look[0],Math.sin((t-c[5])*5)*0.3,cu),lerp(look[1],-0.2,cu)];brow=lerp(brow,1,cu);mouth=lerp(mouth,-0.7,cu);open=lerp(0,.35,cu);tilt=lerp(tilt,-9+Math.sin((t-c[5])*6)*3,cu);}
+    // seg6: aha
+    const ah=E.out(seg(t,c[6]+0.5,c[6]+1.2));
+    if(ah>0){mouth=lerp(mouth,0.9,ah);brow=lerp(brow,-0.1,ah);browY0=0;look=[lerp(look[0],0.2,ah),lerp(look[1],-0.7,ah)];open=lerp(open,0.15,ah);tilt=lerp(tilt,-4,ah);R=[lerp(R[0],150,ah*(1-think*0)),lerp(R[1],330,ah)];}
+    const blinkP=((t*0.37)%1);const blink=blinkP>0.96?1-Math.abs(blinkP-0.98)/0.02*0:0;
+    A.update({lookX:look[0],lookY:look[1],brow,browY:-brow*3,mouth,open,tilt,bob:bob(t,0.8,3),blink:(t%3.1>3.0)?1:0,L,R});
+    tf(A.g,aWorldX,gY-720*AS+0,AS);
+    A.g.querySelector('.shadow').setAttribute('opacity',1);
+    // A at pharmacy
+    const pEnter=E.out(seg(t,c[2]-0.3,c[2]+0.4));
+    const pLook=[0.9,0.1];
+    const takeBag=E.io(seg(t,c[2]+2.0,c[2]+2.9));
+    const rxIn=E.io(seg(t,c[2]+0.7,c[2]+1.6));
+    aPh.update({lookX:t<c[2]+1.6?0.9:0.2+0*takeBag,lookY:t<c[2]+1.6?0:0.5,mouth:0.5,brow:0,bob:bob(t,.9,3),blink:(t%3.4>3.3)?1:0,
+       R:[lerp(150,300,Math.max(0,takeBag)*0.0+0),330], L:[-150,330]});
+    tf(aPh.g,PX+760,gY-720*AS,AS);
+    // pharmacist handing paper
+    const handOut=rxIn*(1-takeBag)+takeBag*0.0;
+    pharm.update({lookX:-0.9,lookY:0.15,mouth:0.8,open:0.1,brow:0,bob:bob(t,.7,2),blink:(t%2.7>2.6)?1:0,
+       R:[lerp(130,-380+0*rxIn,0),lerp(300,360,0)],L:[-150,330]});
+    tf(pharm.g,PX+1480,gY-720*AS-18,AS);
+    // arms for pharmacist: handing out toward A (left on screen)
+    {
+      const reach=E.io(seg(t,c[2]+0.5,c[2]+1.2))*(1-E.io(seg(t,c[2]+1.7,c[2]+2.3)));
+      const ax=lerp(-120,-330,reach),ay=lerp(340,300,reach);
+      pharm.update({L:[ax,ay],R:[150,330]});
+    }
+    // pharmacist is behind the counter: counter drawn above her; A in front -> order: aPh, pharm, counter
+    // prescription paper: from pharmacist's hand across the counter to A, then swap for bag
+    {
+      const sx=PX+1480-330*AS, sy=gY-720*AS-18+300*AS; // pharmacist's hand (world)
+      const px=lerp(PX+1480-250*AS, PX+1080, E.io(seg(t,c[2]+1.0,c[2]+2.0))), py=lerp(sy-20,590,E.io(seg(t,c[2]+1.0,c[2]+2.0)));
+      const pv=t>c[2]+0.5 && t<c[2]+2.6?1:0;
+      const rxS=lerp(0.6,1,E.spring(seg(t,c[2]+0.5,c[2]+1.2)));
+      rx.setAttribute('transform',`translate(${px} ${py}) rotate(${lerp(-12,-3,seg(t,c[2]+1,c[2]+2))}) scale(${rxS})`);
+      rx.style.opacity=pv*(1-E.io(seg(t,c[2]+2.2,c[2]+2.6)));
+      const bs=E.spring(seg(t,c[2]+2.4,c[2]+3.2));
+      bag.setAttribute('transform',`translate(${PX+1160} ${lerp(660,556,E.out(seg(t,c[2]+2.4,c[2]+3.0)))}) scale(${bs*0.85})`);
+      bag.style.opacity=(t>c[2]+2.4 && t<c[3]-0.1)?1:0;
+    }
+    /* decor visibility */
+    tf(tag,aWorldX,gY-720*AS-150,E.spring(seg(t,0.35,1.0)));tag.style.opacity=(t<c[2]-0.2)?1:0;
+    // bottles
+    bott.forEach((b,i)=>{
+      const a=E.spring(seg(t,0.7+i*0.18,1.3+i*0.18));
+      const jump=(t>=c[1]+0.2+i*((c[2]-c[1]-0.6)/4)&&t<c[1]+0.8+i*((c[2]-c[1]-0.6)/4))?Math.sin(seg(t,c[1]+0.2+i*((c[2]-c[1]-0.6)/4),c[1]+0.8+i*((c[2]-c[1]-0.6)/4))*Math.PI)*34:0;
+      tf(b,bx[i],lerp(250,650,a)-jump,1,0);b.style.opacity=clamp(a*3);
+    });
+    const thyIn=E.spring(seg(t,c[3]+0.15,c[3]+0.85));
+    tf(thy,1625,lerp(250,650,thyIn),1.0,0);thy.style.opacity=t>=c[3]-0.05?clamp(thyIn*3):0;
+    thyGlow.setAttribute('opacity',(t>=c[3]&&t<c[4])?0.18+0.12*Math.sin(t*8):0);
+    // morning tag
+    tf(morn,1240,574,E.spring(seg(t,c[1]-0.05,c[1]+0.5)));morn.style.opacity=(t>=c[1]-0.05&&t<c[2]-0.3)?1:0;
+    // schedule board
+    const bIn=E.out(seg(t,c[3]+0.7,c[3]+1.4));
+    board.style.opacity=bIn*(t<c[4]?1:1-E.out(seg(t,c[4],c[4]+0.35)));
+    board.setAttribute('transform',`translate(0 ${lerp(30,0,bIn)})`);
+    const pl=(h)=>950+(h-6)/3*146;
+    const sh=E.io(seg(t,c[3]+1.2,c[3]+2.0));
+    tf(bPills.thy,pl(6.5),270,sh*0+1,0);
+    tf(bPills.fe,pl(lerp(7.5,6.9,0)),270,1,0);
+    const feX=pl(7.5), caX=pl(7.5);
+    tf(bPills.ca,caX+0*sh,230,1,0);tf(bPills.fe,feX,270,1,0);
+    bPills.ca.style.opacity=bPills.fe.style.opacity=clamp(seg(t,c[3]+1.0,c[3]+1.5));
+    bPills.thy.style.opacity=clamp(seg(t,c[3]+0.7,c[3]+1.1));
+    const br=E.out(seg(t,c[3]+1.8,c[3]+2.5));
+    tf(bracket,pl(6.5)+34,196,1,0,1);bracket.style.opacity=br;
+    bracket.firstChild.setAttribute('stroke-dashoffset',(1-br)*60);
+    /* thought cloud */
+    const cIn=E.spring(seg(t,c[4]+0.1,c[4]+0.9));
+    const headTopX=aWorldX+150, headTopY=gY-720*AS-60;
+    const cloudOn=t>=c[4]+0.1&&t<c[5]+0.25;
+    const cOut=1-E.in(seg(t,c[5]-0.05,c[5]+0.3));
+    const cS=cloudOn?cIn*cOut:0;
+    tf(cloud,1010,230,0.82*cS+0.0001,0);
+    // tail circles
+    const tl=[[aWorldX+120,gY-720*AS-70,26],[aWorldX+200,gY-720*AS-120,16],[aWorldX+245,gY-720*AS-170,9]];
+    // tails inside cloud group (local coords) – recompute relative to cloud origin
+    [t1,t2,t3].forEach((e,i)=>{e.setAttribute('cx',(tl[i][0]-1010)/0.82);e.setAttribute('cy',(tl[i][1]-230)/0.82);e.setAttribute('r',[34,22,12][i]);
+      e.style.opacity=clamp(seg(t,c[4]+0.02+i*0.08,c[4]+0.25+i*0.08))*(cloudOn||t<c[4]?1:0)*cOut*(t>=c[4]?1:0)});
+    // jumbled pills + clock inside the cloud
+    cloudIn.style.opacity=cS>0.5?1:0;
+    cp.forEach((p,i)=>{
+      const ph0=(t-c[4])*(0.9+i*0.13)+i*1.7;
+      const x=-240+((Math.sin(ph0*1.3)*0.5+0.5)*480), y=-60+((Math.cos(ph0*0.9+i)*0.5+0.5)*60)-60+60;
+      tf(p,x,-8-((i%2)*70)+Math.sin(ph0*2)*10,1,Math.sin(ph0)*14);
+      const sx=Math.sin(ph0*1.3)*0.5+0.5;p.setAttribute('transform',`translate(${-250+sx*500} ${(i%2?-70:-10)+Math.sin(ph0*2)*12+40}) rotate(${Math.sin(ph0)*16})`);
+    });
+    tf(clock,-250,-100,1,0);
+    h1.setAttribute('transform',`rotate(${(t-c[4])*220})`);h2.setAttribute('transform',`rotate(${(t-c[4])*18})`);
+    clock.setAttribute('transform',`translate(0 -108)`);
+    /* question marks (close-up) */
+    qm.forEach((q,i)=>{
+      const st=c[5]+0.45+i*0.28,u=seg(t,st,st+1.5);
+      const ang=[-160,-20,-125,-55,-175,-5][i]*Math.PI/180,dist=lerp(100,[250,260,200,210,300,320][i],E.out(u));
+      const x=headX+20+Math.cos(ang)*dist, y=headY-30+Math.sin(ang)*dist*0.62;
+      q.setAttribute('x',0);q.setAttribute('y',0);
+      q.setAttribute('transform',`translate(${x} ${y}) rotate(${Math.sin(u*9+i)*14}) scale(${E.back(seg(t,st,st+0.35))})`);
+      q.style.opacity=(t<c[6]-0.1)?clamp(u*5)*(1-E.in(seg(u,0.7,1))):0;
+    });
+    /* idea cloud */
+    const iIn=E.spring(seg(t,c[6]+0.3,c[6]+1.1));
+    const iCx=1120,iCy=255;
+    tf(idea,iCx,iCy,0.8*iIn+0.0001,0);
+    // text: fixed screen position computed from the camera (final pose z=1.15 at 880,430)
+    const zf=1.15,u6=zOut;
+    const sxp=960+(iCx-camX)*z,syp=540+(iCy-camY)*z;
+    ideaTx.style.left=(sxp-380)+'px';ideaTx.style.top=(syp-92)+'px';ideaTx.style.width='640px';
+    ideaTx.style.transform=`scale(${0.8*z*iIn})`;ideaTx.style.opacity=clamp(seg(t,c[6]+0.7,c[6]+1.2));
+    const bulbS=E.spring(seg(t,c[6]+1.3,c[6]+2.0));
+    tf(bulb,iCx+420,iCy-120,bulbS*0.9,0);bulb.style.opacity=t>=c[6]+1.3?1:0;
+    // tails for idea cloud
+    // question marks are in fx group (world)
+    // room vs pharmacy visibility is handled by camera
+    // A in room hidden while camera at pharmacy? (just offscreen)
+  };
+};
+
+/* ============================ other scenes are appended below ============================ */
+</script>
+<script src="scenes2.js"></script>
+<script>
+const Q=new URLSearchParams(location.search);
+const NAME=Q.get('scene'),DUR=parseFloat(Q.get('d')||'10'),CUES=(Q.get('cues')||'').split(',').filter(Boolean).map(parseFloat);
+const stage=document.getElementById('stage');
+const FN=SCENES[NAME](stage,DUR,CUES);
+window.setT=t=>{FN(t);return true};
+window.ready=true;
+</script>
+</body></html>

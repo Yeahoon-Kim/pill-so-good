@@ -1,0 +1,54 @@
+"""Narration recorded as one file per shot: submission/video/voice/<shot>.m4a (1..13).
+
+Each file is trimmed to its speech plus a short lead-in and tail, so a shot's slot = its trimmed length. The phrase
+starts inside the trimmed file are the cue times for the animated scenes (scripts/scenes/scenes.html).
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+from functools import lru_cache
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+VOICE = ROOT / "submission" / "video" / "voice"
+LEAD, TAIL = 0.30, 0.45          # seconds of silence kept before the first word and after the last
+NOISE, MIN_GAP = "-38dB", 0.25   # silencedetect settings for phrase pauses
+
+
+def files() -> dict[int, Path]:
+    got = {int(p.stem): p for p in VOICE.glob("*.m4a") if p.stem.isdigit()}
+    return dict(sorted(got.items()))
+
+
+def _dur(path: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                       capture_output=True, text=True)
+    return float(r.stdout.strip())
+
+
+@lru_cache(maxsize=None)
+def timing(n: int) -> dict:
+    """{'path', 'start', 'end', 'len', 'phrases': [phrase start times relative to the trimmed start]}"""
+    path = files()[n]
+    total = _dur(path)
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-af", f"silencedetect=noise={NOISE}:d={MIN_GAP}",
+                        "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", r.stderr)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+    sil = list(zip(starts, ends))
+    speech0 = next((e for s, e in sil if s <= 0.05), 0.0)                  # end of the leading silence
+    speech1 = next((s for s, e in sil if e >= total - 0.05 and s > speech0), total)
+    start, end = max(0.0, speech0 - LEAD), min(total, speech1 + TAIL)
+    phrases = [speech0] + [e for s, e in sil if speech0 < s and e < speech1]
+    return {"path": path, "start": start, "end": end, "len": end - start,
+            "phrases": [round(p - start, 3) for p in phrases]}
+
+
+if __name__ == "__main__":
+    tot = 0.0
+    for n in files():
+        t = timing(n)
+        tot += t["len"]
+        print(f"{n:>2} {t['len']:6.2f}s  phrases {t['phrases']}")
+    print(f"total {tot:.1f}s")

@@ -2,6 +2,7 @@
 
     uv run python scripts/make_video.py                       # draft: script timings, narration burned in as subtitles
     uv run python scripts/make_video.py --audio narration.m4a # final: shot lengths from the narration's pauses, muxed
+    uv run python scripts/make_video.py --voice               # final from submission/video/voice/1..13.m4a (one per shot)
         [--cuts 26.1,37.0,...]   12 boundaries (seconds) by hand instead of pause detection
         [--subs]                 burn subtitles into the final too
         [--out path.mp4]
@@ -35,9 +36,10 @@ LIMIT = 180.0
 
 # what each shot shows: recorded clips (webm) or cards (png), with relative weights for cards
 PARTS = {
-    1: [("01a_person.png", 9), ("01b_schedule.png", 9), ("01c_think.png", 8)],
-    2: [("02a_title.png", 4), ("02b_screen.png", 7)],
-    3: [("03_arch.png", 1)],
+    # animated scenes: scripts/render_scenes.py shots (a file <name>_user.mp4 next to one replaces it, e.g. 01_intro_user)
+    1: ["01_intro"],
+    2: ["02_title"],
+    3: ["03_arch"],
     4: ["04_start_check.webm"],
     5: ["05_prescription.webm"],
     6: ["06_taken_skip.webm"],
@@ -47,8 +49,8 @@ PARTS = {
     10: ["10_undo.webm"],
     11: ["11a_iron_info.webm", "11b_refill.webm"],
     # 12b/12c: the user's LangSmith recordings (trace, evaluation experiment), else their placeholder cards
-    12: [("12a_numbers.png", 8), "12b_langsmith", "12c_langsmith_eval"],
-    13: [("13_end.png", 1)],
+    12: ["12a_numbers!", "12b_langsmith", "12c_langsmith_eval"],     # "!" = keep its own length, others fill the rest
+    13: ["13_end"],
 }
 OPTIONAL = {"12b_langsmith": ("12b_langsmith_placeholder.png", 7), "12c_langsmith_eval": ("12c_langsmith_eval.png", 4)}
 CODE_FONT, TEXT_FONT = "Consolas", "Malgun Gothic"
@@ -150,6 +152,11 @@ def keep_spans(meta: dict, length: float) -> list[tuple[float, float]]:
 
 
 def clip_source(name: str) -> tuple[Path, dict] | None:
+    stem = Path(name).stem
+    for ext in (".webm", ".mp4", ".mov"):
+        p = SHOTS / f"{stem}_user{ext}"
+        if p.exists():
+            return p, {}
     for ext in (".webm", ".mp4", ".mov"):
         p = SHOTS / (Path(name).stem + ext)
         if p.exists():
@@ -166,17 +173,19 @@ def plan_shot(n: int) -> list[dict]:
         if isinstance(part, tuple):
             parts.append({"kind": "card", "src": CARDS / part[0], "weight": part[1]})
             continue
+        fixed = part.endswith("!")
+        part = part.rstrip("!")
         got = clip_source(part)
         if got is None and part in OPTIONAL:
             card, weight = OPTIONAL[part]
             parts.append({"kind": "card", "src": CARDS / card, "weight": weight, "note": "placeholder"})
             continue
         if got is None:
-            sys.exit(f"missing shot clip {part} (run scripts/record_shots.py)")
+            sys.exit(f"missing shot clip {part} (run scripts/record_shots.py, or render_scenes.py shots)")
         src, meta = got
         raw = duration(src)
         spans = keep_spans(meta, raw)
-        parts.append({"kind": "clip", "src": src, "spans": spans, "raw": raw,
+        parts.append({"kind": "clip", "src": src, "spans": spans, "raw": raw, "fixed": fixed,
                       "len": sum(b - a for a, b in spans)})
     for p in parts:
         if p["kind"] == "card" and not p["src"].exists():
@@ -187,7 +196,11 @@ def plan_shot(n: int) -> list[dict]:
 def split_slot(parts: list[dict], total: float) -> None:
     """Give each part a target length: clips get their natural length (scaled down together if needed), cards share
     what is left by weight."""
-    clips = [p for p in parts if p["kind"] == "clip"]
+    for p in parts:
+        if p.get("fixed"):
+            p["target"] = min(p["len"], total - 1.0 * (len(parts) - 1))
+    total -= sum(p["target"] for p in parts if p.get("fixed"))
+    clips = [p for p in parts if p["kind"] == "clip" and not p.get("fixed")]
     cards = [p for p in parts if p["kind"] == "card"]
     natural = sum(p["len"] for p in clips)
     card_min = 2.5 * len(cards)
@@ -328,6 +341,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--audio", type=Path, help="narration audio: final.mp4 with shot lengths from its pauses")
+    ap.add_argument("--voice", action="store_true", help="narration = submission/video/voice/<shot>.m4a, trimmed")
     ap.add_argument("--cuts", help="12 comma-separated boundaries in seconds (instead of pause detection)")
     ap.add_argument("--subs", action="store_true", help="burn subtitles into the final too")
     ap.add_argument("--out", type=Path)
@@ -340,7 +354,23 @@ def main(argv=None) -> int:
 
     slots, narr = read_script()
     badges = read_badges(SCRIPT.read_text(encoding="utf-8"))
-    if args.audio:
+    if args.voice:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import voice
+        if sorted(voice.files()) != list(range(1, 14)):
+            sys.exit(f"voice/ needs 1..13.m4a, has {sorted(voice.files())}")
+        lengths = [voice.timing(n)["len"] for n in range(1, 14)]
+        args.audio = VID / "_voice.wav"
+        pieces = []
+        for n in range(1, 14):
+            t = voice.timing(n)
+            pieces += ["-ss", f"{t['start']:.3f}", "-t", f"{t['len']:.3f}", "-i", str(t["path"])]
+        fc = "".join(f"[{i}:a]aresample=48000,aformat=channel_layouts=mono[a{i}];" for i in range(13)) + \
+            "".join(f"[a{i}]" for i in range(13)) + "concat=n=13:v=0:a=1[out]"
+        run(["ffmpeg", "-y", "-v", "error", *pieces, "-filter_complex", fc, "-map", "[out]", str(args.audio)])
+        print(f"음성 13개를 앞뒤 무음을 깎아 이어 붙임: {sum(lengths):.1f}s")
+        out = args.out or VID / "final.mp4"
+    elif args.audio:
         lengths = audio_segments(args.audio, slots, args.cuts)
         out = args.out or VID / "final.mp4"
     else:
@@ -382,6 +412,8 @@ def main(argv=None) -> int:
     run(cmd, cwd=WORK)
     out.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(WORK / "out.mp4"), out)
+    if args.voice:
+        args.audio.unlink(missing_ok=True)
 
     total = duration(out)
     print(f"\n{out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}: {mmss(total)} ({total:.2f}s)")
