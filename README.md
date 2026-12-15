@@ -70,7 +70,7 @@
 git clone <저장소 주소> supplement-assistant
 cd supplement-assistant
 uv sync                                  # 의존성 설치 (처음 약 10~60초)
-uv run pytest -q                         # 테스트 131개, 키 필요 없음 (약 30초)
+uv run pytest -q                         # 테스트 150개, 키 필요 없음 (약 1분)
 uv run python -m agent.run --replay fixtures/scenario_step1.json --model stub   # 규칙 모델로 시나리오 재생, 이벤트별 PASS 표
 uv run python -m eval.compare --fixture fixtures/scenario_step1.json --run runs/step1_haiku_now   # 기준선 2개와 비교 -> eval/results/scenario_step1.md
 uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기: Ctrl+C, 포트: --port 8770)
@@ -136,7 +136,7 @@ uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기
 - [ ] 고정 커밋 저장소 + README + 예제 데이터 + 실행 방법
 - [x] 실행 기록 5건 이상 (행동, 침묵, 보류, 승인 거절)
 - [x] Deep Agents 수행 단계 / 기존 자산과 새 구현 / 알려진 한계
-- [ ] 깨끗한 환경 설치 시험 통과
+- [x] 깨끗한 환경 설치 시험 통과 (12/15, 커밋 9d38498: 테스트 150개 · 시나리오 6개 재생 · 기준선 비교 · 화면)
 - [ ] 개인정보·API 키 포함 여부 점검
 
 ## 구현 범위와 알려진 한계

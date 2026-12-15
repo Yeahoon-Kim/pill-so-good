@@ -1,5 +1,5 @@
 # 상황판 — LangChain Personal Agent 해커톤: 새 처방이 생기면 알아서 점검하는 영양제 비서
-> 갱신: 2026-12-15 / 영상 완성본 2:41.9(사용자 녹음 + 움직이는 장면) 사용자 검토 대기. 설명서 완료(10쪽). 다음: 영상 검토, 설치 시험 재실행, 개인정보 점검, ZIP 묶기
+> 갱신: 2026-12-15 / 영상 완성본 2:41.9 사용자 확인("지금 좋은데?"). 설치 시험 재실행 통과(테스트 150). 개인정보 점검: 키·연락처 없음, 실명 2곳(커밋 작성자·엔진 LICENSE) 사용자 결정 대기. 다음: 실명 처리 → push(승인) → 주소·해시 채우기 → ZIP
 
 ## 목표
 - 목표: 「영양제 관리 파트너」의 기존 점검 엔진을 도구로 쓰는 Deep Agents 개인 에이전트로 수상
@@ -25,11 +25,11 @@
 | 코어 과량 점검 이식(#238 상한 초과 시 문제, #239 홍국·오메가3 기능성 기준, 코어 7498067) | 완료(12/12). 참고 정보로만 표시(승인 카드·info 알림, 출처 id). DB 39.1MB, 테스트 139, compare IDENTICAL, Haiku demo 2회·confirm·step1·step2 전부 통과 |
 | 재점검(구성 바뀔 때 새것만)·시작 점검(`routine_check`, 데모 R0 철분 07:30→19:30)·데모 과량 장면(FE1 광동 철분, 상한 104% 참고 줄) | 완료(12/12). 테스트 146, Haiku demo 2회 72/72·recheck 18/18·confirm 24/24·step1 8/8·step2 26/26, 비용 약 $0.30. 웹 `?step=R0`·`?step=FE1`·`?run=runs/recheck_haiku&step=RC6>routine_check` |
 | LangSmith 추적 (에이전트 실행 + 규칙 관문, 프로젝트 supplement-assistant) | 완료. step1 Haiku 8/8, 업로드 확인 |
-| 깨끗한 환경 설치 시험 | 완료(7565765). 새 clone, 키 없이 pytest 108·stub 재현·비교·화면 통과. Python 3.12 고정 |
+| 깨끗한 환경 설치 시험 | 완료(12/15, 9d38498). 새 clone·키 없이 `uv sync`, pytest 150 통과, stub 재생 6개 시나리오 실패 0, `eval.compare`, 화면 기록 보기·실시간 demo 첫 이벤트(승인 카드) 확인. README 테스트 수 131→150 고침 |
 | 설명서·영상 대본 초안 | 초안 완료 `submission/`. 문서 페이지 https://claude.ai/artifact/BR5EYLihLYoCLmqspRCnRh. 사용자 검토 대기 | 코드 제출=GitHub, 영상=실시간 실제 모델 장면 포함 (사용자 결정) |
 | LangChain 기능 드러내기 (대본 7안: 샷 3 구성도·화면 이름표·샷 12 LangSmith 마무리, 설명서 4장 절, README 표) | 완료(12/12). draft 2:59. 설명서 A4 추정 16쪽(10쪽 초과, 사용자 결정 필요). `write_todos`는 데모에서 안 불림 → 이름표에 안 씀. `log/2026-12-12_1752_LangChain-기능-드러내기.md` |
 | 설명서 재디자인 (A4 10쪽 HTML → PDF, 실제 화면 카드 캡처) | 완료(12/13). 원본 `submission/explainer/index.html`, 제출본 `설명서.pdf`, 빌드·넘침 검사 `scripts/build_explainer.py`, 캡처 `scripts/explainer_shots.py`. 페이지 https://claude.ai/artifact/Lj5UFuQghg36WNiP8sr61o. 9쪽 LangSmith 평가 캡처 채움(12/13). 12/14 맥락 없는 에이전트 첫인상 리뷰 → 수정 1·3·4·5 반영, 2(전/후 그림을 표지로)는 건너뜀. **완료·확정(12/14)**: 본문 9쪽 + 부록(3쪽 전/후 전체·9쪽 실행 기록 전체). 제출 직전에 커밋 해시 채우고 "초안" 표시 지울 것. `log/2026-12-14_0050_설명서-첫인상-리뷰-반영.md` `log/2026-12-13_0141_설명서-재디자인-A4-10쪽.md` |
-| 영상 완성본 `submission/video/final.mp4` 2:41.9 (12/15): 사용자 녹음 13개(`voice/1..13.m4a`, 샷마다 하나) + 움직이는 장면 5개(A씨 도입·제목·구조·숫자·끝, `scripts/scenes/`, `render_scenes.py shots`) + 기존 시연 녹화. `make_video.py --voice`. 사용자가 Gemini 도입 영상을 주면 `shots/01_intro_user.mp4`로 두면 바뀜. 남은 것: GitHub 주소(끝 장면 `?gh=`), 5번 내레이션 "처방전을 찍어보내면"과 화면(문자 입력) 불일치 | 사용자 검토 대기 |
+| 영상 완성본 `submission/video/final.mp4` 2:41.9 (12/15): 사용자 녹음 13개(`voice/1..13.m4a`, 샷마다 하나) + 움직이는 장면 5개(A씨 도입·제목·구조·숫자·끝, `scripts/scenes/`, `render_scenes.py shots`) + 기존 시연 녹화 + 합성 BGM(`make_bgm.py`, -21dB·말할 때 줄임·-16 LUFS). `make_video.py --voice --bgm submission/video/bgm.wav`. 12/15 고친 것: 끝 장면 글자를 내레이션 문장 그대로·말하는 순간에 맞춤, 2:25 부근 소리 6.8초 빠짐(소리를 wav로 먼저 섞고 붙임, 실제 소리 길이 확인 추가, 63구간 대조 어긋남 0). 사용자 확인 "지금 좋은데?" 사용자가 Gemini 도입 영상을 주면 `shots/01_intro_user.mp4`로 두면 바뀜. 남은 것: GitHub 주소(끝 장면 `?gh=`), 5번 내레이션 "처방전을 찍어보내면"과 화면(문자 입력) 불일치 | 사용자 확인(12/15). 남은 것: 공개 주소 넣고 다시 만들기, (선택) Typecast 목소리 판 — `.env`에 `TYPECAST_API_KEY` 필요 |
 | 시연 영상 녹화 (`scripts/record_shots.py`·`make_video.py`, 실제 Haiku 화면) | 초안 완료(12/12) `submission/video/draft.mp4` 2:59, 녹화 실행 채점 0/0/0, 비용 약 $0.09. 남은 것: 내레이션 녹음 → `make_video.py --audio`, GitHub 주소. 샷 12 LangSmith 화면은 12/13 Claude in Chrome 캡처로 채움(`shots/12b_langsmith.mp4`·`12c_langsmith_eval.mp4`, 핵심 장면 이어 붙인 것). `log/2026-12-12_1452_시연영상-녹화.md` |
 | 팀 구성 (형 참여 여부) | 사용자 결정 예정, 팀 병합 마감 12/14 20:00 |
 
@@ -65,6 +65,8 @@
 | 2026-12-07 | LLM API 한도 월 $100. 반복은 Haiku, 최종 실행만 상위 모델 | `log/2026-12-08_0000_API-예산-월100달러-재확정.md` |
 
 ## 사용자 답을 기다리는 것
+- **실명 처리(push 전)**: 커밋 작성자 이름·이메일(전 커밋), `agent/engine/LICENSE.supplement-partner` 저작권 줄. 닉네임/팀명으로 바꿀지. 그 밖의 키·연락처·실명은 없음(`log/2026-12-15_2240_설치시험-개인정보-점검.md`)
+- 5번 장면 다시 찍기(내레이션 "처방전을 찍어 보내면" vs 화면 문자 입력)
 - 팀 구성 (형 참여 여부, 12/14 20:00까지)
 - 옛 `submission/설명서.md`·Docs 페이지를 지울지(내용은 새 설명서·`범위와-한계.md`로 옮김) · 내레이션 초당 5.1자 녹음해 보고 조정
 - 제출 탭 확인함: 파일 1개 + 메모뿐 → ZIP 하나로 낼 것. 주최 제출 가이드·설명서 샘플은 아직 안 올라옴 — 12/18 전후 재확인 (`log/2026-12-13_0010_제출-방식-추가-조사.md`)
