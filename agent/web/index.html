@@ -60,6 +60,9 @@
   .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 4px 1px 8px; vertical-align: middle; }
   #livebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   #livebar .lbl { font-size: 13px; color: var(--sub); }
+  #livebar .life { display: inline-flex; align-items: center; gap: 4px; }
+  #livebar .life label { display: inline-flex; flex-direction: column; font-size: 10.5px; color: var(--sub); line-height: 1.1; }
+  #livebar .life input { width: 50px; padding: 3px 4px; font-size: 13px; text-align: center; }
   #err { color: var(--warn); font-size: 14px; }
   #dev { background: #fafaf7; border-bottom: 1px solid var(--line); padding: 8px 20px; font-size: 13.5px; color: var(--sub);
          display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
@@ -349,11 +352,12 @@
 "use strict";
 const S = { mode: "record", meta: null, view: null, sel: null, runPath: null, choices: {}, model: "", dev: false,
             devStep: false, rejMsg: "", lastSel: null, slot: {}, fixStock: null, editSup: null, pick: null,
-            open: {}, photo: null, photoKind: null };
+            open: {}, photo: null, photoKind: null, lifeDraft: null };
 const UNDO_TYPES = ["dose_untaken", "stock_set", "revert", "supplement_set", "prescription_cancel"];
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LEVEL = { include_info: "안내까지", warning_only: "경고만" };
+const LIFE = [["wake", "기상"], ["breakfast", "아침"], ["lunch", "점심"], ["dinner", "저녁"], ["bed", "취침"]];
 const WD = "일월화수목금토";
 const BY = { user: "사람", policy: "정책", system: "응답 없음(보류)" };
 
@@ -713,10 +717,18 @@ function feedStep(st, undone = {}) {
       B.push(`<div class="sys">처방 기간 끝 · ${esc(first(st.text, 50))}</div>`); assistant(); break;
     case "routine_check": {
       const f = d.findings || [];
-      B.push(`<div class="sys">${esc(st.type_label)} · ${esc(d.reason === "start" ? `등록된 영양제 ${(d.supplements || []).length}개` : `${ev.cause || ""}에서 바뀜`)}</div>`);
+      B.push(`<div class="sys">${esc(st.type_label)} · ${esc(d.reason === "start" ? `등록된 영양제 ${(d.supplements || []).length}개` : (d.cause_type === "life_changed" ? "생활 시간이 바뀌어 약 시각이 옮겨짐" : `${ev.cause || ""}에서 바뀜`))}</div>`);
       if (f.length) B.push(`<div class="prod"><div class="nt">비서 · ${d.reason === "start" ? "처음 등록된 영양제 점검" : "바뀐 뒤 새로 생긴 것"}</div>` +
         f.map((x) => `<div class="sub">${x.kind === "spacing" ? "간격 · " : "참고 · "}${esc(x.title)}${x.kind === "spacing" ? "" : " — " + esc(x.text)} [${esc(x.source)}]</div>`).join("") + `</div>`);
       assistant(); break; }
+    case "life_changed": {
+      const ch = (st.undo || {}).changes || [], lf = ch.filter((x) => x.kind === "life"), mv = ch.filter((x) => x.kind === "medicine");
+      me(lf.length ? `생활 시간 바꿈: ${lf.map((x) => `${x.what} ${x.before}→${x.after}`).join(" · ")}` : `생활 시간 바꿈 · ${first(st.text, 60)}`);
+      if (mv.length) B.push(`<div class="rec">✓ 약 시각이 따라 옮겨짐 · ${esc(mv.map((x) => `${x.what.replace(/ 복용 시각$/, "")} ${x.before} → ${x.after}`).join(" · "))}</div>`);
+      const re = (String(st.reason || "").split("재점검: ")[1] || "").trim();
+      if (c !== "undo") quiet(first(String(st.reason || "").replace(/^[^:]+:\s*/, ""), 60));
+      else if (re) B.push(`<div class="rec">✓ 다시 점검함 · ${esc(re)}</div>`);
+      break; }
     case "dose_untaken": case "stock_set": case "revert": case "supplement_set": case "prescription_cancel":
       me(undoText(st));
       if (c === "undo") B.push(`<div class="rec back">↩ ${esc(undoSummary(st.undo || {}))}</div>`);
@@ -834,6 +846,8 @@ function diffStates(a, b, only) {
   const rl = (r) => r.kind === "appointment" || r.kind === "registered" ? "진료 예약" : "재처방 준비 알림";
   for (const r of b.refills || []) if (!ra.has(rk(r))) out.push(`${rl(r)} 저장 · ${esc(md(r.date))} ${esc(r.note ? first(r.note, 40) : "")}`);
   for (const r of a.refills || []) if (!rb.has(rk(r))) out.push(`${rl(r)} 지움 · ${esc(md(r.date))}`);
+  const la = a.life || {}, lb = b.life || {};
+  for (const [k, t] of LIFE) if (la[k] && lb[k] && la[k] !== lb[k]) out.push(`${t} 시각 <s>${esc(la[k])}</s> → <b>${esc(lb[k])}</b>`);
   if (a.notify_level !== b.notify_level) out.push(`알림 수준 <s>${esc(LEVEL[a.notify_level] || "-")}</s> → <b>${esc(LEVEL[b.notify_level] || b.notify_level)}</b>`);
   return out;
 }
@@ -994,7 +1008,7 @@ function renderHeader() {
       const ds = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
       const its = steps.filter((s) => day(s.at) === ds);
       const rej = its.some((s) => s.mark_class === "reject" && s.type !== "user_decision"), ask = its.some((s) => s.cards.length);
-      const tip = its.filter((s) => s.cards.length || ["prescription_added", "supplement_added", "prescription_ended", "stock_low", "profile", "routine_check"].includes(s.type))
+      const tip = its.filter((s) => s.cards.length || ["prescription_added", "supplement_added", "prescription_ended", "stock_low", "profile", "routine_check", "life_changed"].includes(s.type))
         .map((s) => `${hm(s.at)} ${s.type_label} · ${kindOf(s).badge}`).join("\n");
       strip += `<button class="day ${ds === cur ? "cur" : cur && ds < cur ? "past" : ""}" data-day="${ds}" ${its.length ? "" : "disabled"} title="${esc(fmtDay(ds) + (tip ? "\n" + tip : ""))}">
         <span class="dot ${rej ? "rej" : ask ? "ask" : ""}"></span>${t.getDate()}<span class="bar"></span></button>`;
@@ -1014,12 +1028,23 @@ function renderHeader() {
       <button id="step" class="primary" ${!v || !nx || v.pending ? "disabled" : ""}>다음 이벤트 ▶${nx ? ` · ${esc(md(day(nx.at)))} ${esc(hm(nx.at))} ${esc(nx.type)}` : v ? " (끝)" : ""}</button>
       ${v && v.pending ? `<span class="lbl" style="color:var(--ask)">승인 대기 중</span>` : ""}
       <span style="flex:1"></span><span class="lbl">알림 수준</span>
-      <div class="seg" id="level">${Object.entries(LEVEL).reverse().map(([k, t]) => `<button data-level="${k}" class="${lv === k ? "on" : ""}" ${v ? "" : "disabled"}>${t}</button>`).join("")}</div>`;
+      <div class="seg" id="level">${Object.entries(LEVEL).reverse().map(([k, t]) => `<button data-level="${k}" class="${lv === k ? "on" : ""}" ${v ? "" : "disabled"}>${t}</button>`).join("")}</div>
+      <span class="lbl">생활 시간</span>
+      <span class="life" id="life">${LIFE.map(([k, t]) => `<label>${t}<input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" data-life="${k}" value="${esc((S.lifeDraft || {})[k] ?? ((v && v.life) || {})[k] ?? "")}" ${v && !v.pending ? "" : "disabled"}></label>`).join("")}
+        <button id="life-go" ${v && !v.pending ? "" : "disabled"}>적용</button></span>`;
     if (keep && !v) $("track").value = keep;
     $("start").onclick = startLive;
     $("model").onchange = (e) => S.model = e.target.value;
     $("step").onclick = async () => setView(await api("/api/live/next", {}), true);
     $("level").title = "다음 이벤트부터 적용";
+    $("life").title = "하루 시간을 바꾸면 약 시각이 따라 옮겨지고, 영양제와 가까워지면 새로 제안해요";
+    $("life").querySelectorAll("input").forEach((i) => i.oninput = () => { S.lifeDraft = { ...(S.lifeDraft || {}), [i.dataset.life]: i.value }; });
+    $("life-go").onclick = async () => {
+      const cur = (v && v.life) || {}, ch = {};
+      for (const [k] of LIFE) { const x = (S.lifeDraft || {})[k]; if (x && x !== cur[k]) ch[k] = x; }
+      if (!Object.keys(ch).length) return;
+      try { setView(await api("/api/live/life", { life: ch }), true); S.lifeDraft = null; renderAll(); } catch (e) { /* api() shows the message */ }
+    };
     $("level").querySelectorAll("button").forEach((b) => b.onclick = async () => setView(await api("/api/live/profile", { notify_level: b.dataset.level }), true));
   }
   $("composer").hidden = !(S.mode === "live" && v) || !!(v && v.pending);   // while a proposal waits, the phone shows only the approval card
@@ -1077,7 +1102,7 @@ async function loadRun(path) {
   if (hit) S.sel = hit.key;
   setView(v, false);
 }
-async function startLive() { S.choices = {}; S.rejMsg = ""; setView(await api("/api/live/start", { track: $("track").value, model: S.model }), true); }
+async function startLive() { S.choices = {}; S.rejMsg = ""; S.lifeDraft = null; setView(await api("/api/live/start", { track: $("track").value, model: S.model }), true); }
 
 async function setMode(mode) {
   S.mode = mode; S.view = null; S.sel = null;

@@ -27,7 +27,8 @@ PRICE = {"input": 0.10 / 1e6, "output": 0.50 / 1e6}     # Haiku 5.5, USD per tok
 SCHEDULE_KIND = {"update_schedule": "schedule", "pause_supplement": "pause", "resume_supplement": "resume",
                  "notify": "notify", "create_refill_reminder": "refill", "add_supplement": "supplement"}
 EVENT_LABEL = {"prescription_added": "새 처방", "stock_low": "재고 부족", "prescription_ended": "처방 종료",
-               "supplement_added": "새 영양제", "wrong_item": "다른 제품이에요", "routine_check": "영양제 점검"}
+               "supplement_added": "새 영양제", "wrong_item": "다른 제품이에요", "routine_check": "영양제 점검",
+               "life_changed": "생활 시간 바꿈"}
 CONFIRM_KINDS = ("prescription_added", "supplement_added", "wrong_item")
 NONE_CHOICE = "none"         # the person's "목록에 없음"
 NONE_MESSAGE = ("사용자가 '목록에 없음'을 골랐습니다. 이 제품을 판단하지 말고 쓰기 도구 없이 "
@@ -39,7 +40,7 @@ ALLOWED_WRITES = {"stock_low": {"create_refill_reminder", "notify"},
                   "supplement_added": {"add_supplement", "notify"},
                   "routine_check": {"update_schedule", "notify"}}
 # What changes what or when she takes supplements (docs/design.md 5-2): a re-check runs after these.
-RECHECK_GATE = ("supplement_set", "revert", "prescription_cancel", "wrong_item")
+RECHECK_GATE = ("supplement_set", "revert", "prescription_cancel", "wrong_item", "life_changed")
 RECHECK_TOOLS = {"add_supplement", "resume_supplement"}
 LEVO, IRON, CALCIUM, OMEGA3 = "H03AA01", "20172880193513", "200400200061000", "200600200081475"
 
@@ -96,6 +97,16 @@ def state_check(name: str, store: StateStore, before: dict) -> bool:
         return any(e["kind"] == "medicine" and e["ref"] == name.split(":", 1)[1] for e in store.schedule())
     if name.startswith("medicine_not_in_schedule:"):
         return not any(e["kind"] == "medicine" and e["ref"] == name.split(":", 1)[1] for e in store.schedule())
+    # daily rhythm (fixtures/scenario_life.json)
+    if name.startswith("medicine_time:"):                            # medicine_time:<ATC or item_seq>=HH:MM[,HH:MM]
+        who, want = name.split(":", 1)[1].split("=")
+        got = sorted({t for rx in store.prescriptions() if who in (rx["atc"], rx["item_seq"]) for t in rx["times"]})
+        sched = sorted(e["time"] for e in store.schedule() if e["kind"] == "medicine"
+                       and any(who in (rx["atc"], rx["item_seq"]) and rx["item_seq"] == e["ref"] for rx in store.prescriptions()))
+        return got == sorted(want.split(",")) and sched == got      # the prescription row and the schedule agree
+    if name.startswith("life:"):                                     # life:<wake|breakfast|lunch|dinner|bed>=HH:MM
+        key, want = name.split(":", 1)[1].split("=")
+        return store.life().get(key) == want
     # undo (fixtures/scenario_undo.json)
     if name.startswith("supplement_time:"):                          # supplement_time:<report_no>=HH:MM[,HH:MM]
         ref, want = name.split(":", 1)[1].split("=")
@@ -144,14 +155,17 @@ class Session:
 
     def _setup(self, persona: dict, overrides: dict) -> None:
         s = self.store
-        s.set_profile(age=persona["age"], sex=persona["sex"], life=persona["life"],
+        # track `profile` overrides: notify_level, life (partial, merged over the persona's), schedule (habit times)
+        life = {**persona["life"], **(overrides.get("life") or {})}
+        s.set_profile(age=persona["age"], sex=persona["sex"], life=life,
                       notify_level=overrides.get("notify_level", persona["notify_level"]))
+        habit = overrides.get("schedule") or persona["schedule"]
         names = dict(self.kb.execute("select report_no, name from products"))
         for sup in persona["supplements"]:
             s.add_supplement(sup["report_no"], names[sup["report_no"]], sup["slot"])
         s.set_schedule([{"kind": "supplement", "ref": no, "name": names[no], "time": t, "label": "기존 습관"}
-                        for no, ts in persona["schedule"].items() for t in ts])
-        self.setup_times = {no: list(ts) for no, ts in persona["schedule"].items()}
+                        for no, ts in habit.items() for t in ts])
+        self.setup_times = {no: list(ts) for no, ts in habit.items()}
 
     def _seed(self, setup: dict) -> None:
         """Track state before the replay starts (step 2): prescriptions already being taken, refills registered."""
@@ -189,12 +203,13 @@ class Session:
                 event["original"] = copy.deepcopy(orig)
         before = self._before(event)
         self.trace.log("event", track=self.track_id, event=event)
-        found = recheck.findings(self.store, self.kb) if event["type"] in RECHECK_GATE else None
+        meds = event["type"] == "life_changed"          # her day moved: medicine times moved with it
+        found = recheck.findings(self.store, self.kb, meds=meds) if event["type"] in RECHECK_GATE else None
         with self.store.acting(event["id"], "gate"):       # every state change is logged under its event (undo)
             verdict = self._gate(event)
         if found is not None:
             changed = bool((verdict.detail.get("undo") or {}).get("changed"))
-            fu, why = self._recheck(event, found)
+            fu, why = self._recheck(event, found, meds, (verdict.detail.get("undo") or {}).get("changes"))
             verdict.followups += fu
             if why and changed:
                 verdict.reason += f" / {why}"
@@ -238,15 +253,26 @@ class Session:
             event, fus = self.queued.pop(0)
             self._followups(event, fus)
 
-    def _recheck(self, event: dict, before: list[dict]) -> tuple[list[dict], str]:
-        """After a change: a routine_check follow-up when something new appeared, else the reason it stays quiet."""
-        after = recheck.findings(self.store, self.kb)
+    def _recheck(self, event: dict, before: list[dict], meds: bool = False, changes: list[dict] | None = None
+                 ) -> tuple[list[dict], str]:
+        """After a change: a routine_check follow-up when something new appeared, else the reason it stays quiet.
+        meds: medicine–supplement spacing counts too (a life change moves medicine times)."""
+        after = recheck.findings(self.store, self.kb, meds=meds)
         new = recheck.new_after_change(before, after, self.store)
         if new:
-            return [{"id": f"{event['id']}>routine_check", "type": "routine_check", "at": event.get("at"),
-                     "cause": event["id"], "new": [f["key"] for f in new]}], ""
+            fu = {"id": f"{event['id']}>routine_check", "type": "routine_check", "at": event.get("at"),
+                  "cause": event["id"], "new": [f["key"] for f in new]}
+            if meds:
+                fu.update(meds=True, cause_type=event["type"])
+            return [fu], ""
         old = recheck.reported_line(self.store, after)
-        why = "재점검: 새로 생긴 간격·상한 문제 없음" + (f"(이미 알렸거나 원래 있던 것: {old})" if old else "")
+        if event["type"] == "life_changed":
+            moved = [c for c in changes or [] if c.get("kind") == "medicine"]
+            head = "약 시각만 바뀜" if moved else "먹는 약 시각은 그대로"
+            why = f"재점검: {head}, 영양제 간격·상한에 새로 생긴 문제 없음"
+        else:
+            why = "재점검: 새로 생긴 간격·상한 문제 없음"
+        why += f"(이미 알렸거나 원래 있던 것: {old})" if old else ""
         self.trace.log("recheck", track=self.track_id, event_id=event["id"], reason=why)
         return [], why
 
@@ -266,6 +292,8 @@ class Session:
         d = verdict.detail
         if event["type"] == "routine_check":
             what = ("시작 점검: 처음 등록된 영양제를 한 번 점검했습니다." if d.get("reason") == "start" else
+                    f"재점검: 이벤트 {d.get('cause')}로 생활 시간이 바뀌어 약 시각이 옮겨졌고(영양제는 그대로), 다시 점검해 아래가 새로 생겼습니다."
+                    if d.get("cause_type") == "life_changed" else
                     f"재점검: 이벤트 {d.get('cause')}로 먹는 영양제·시각이 바뀌어 다시 점검했고, 아래가 새로 생겼습니다.")
             lines = [f"- {'간격' if f['kind'] == 'spacing' else '참고 정보'}: {f['title']} — {f['text']} [{f['source']}]"
                      for f in d.get("findings", [])]

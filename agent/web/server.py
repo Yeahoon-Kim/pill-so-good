@@ -31,7 +31,7 @@ TRACK_NOTE = {"main": "새 처방 S1→S7: 시간 조정 제안·경고·침묵�
 # demo first: the long story is what the screen opens on (live mode's default track)
 FIXTURES = [ROOT / "fixtures" / "scenario_demo.json", ROOT / "fixtures" / "scenario_step1.json",
             ROOT / "fixtures" / "scenario_step2.json", ROOT / "fixtures" / "scenario_undo.json",
-            ROOT / "fixtures" / "scenario_confirm.json"]
+            ROOT / "fixtures" / "scenario_confirm.json", ROOT / "fixtures" / "scenario_life.json"]
 DEFAULT_TRACK = "demo"
 INDEX = Path(__file__).with_name("index.html")
 RUNS = ROOT / "runs"
@@ -39,7 +39,8 @@ RUNS = ROOT / "runs"
 
 PROGRESS_WHAT = {"/api/live/next": "다음 이벤트", "/api/live/decide": "승인·거절 반영",
                  "/api/live/prescription": "처방 문자", "/api/live/taken": "먹었어",
-                 "/api/live/add_supplement": "영양제 추가", "/api/live/wrong_item": "다른 제품이에요"}
+                 "/api/live/add_supplement": "영양제 추가", "/api/live/wrong_item": "다른 제품이에요",
+                 "/api/live/life": "생활 시간 바꿈"}
 CORRECTIONS = {"/api/live/untake": "dose_untaken", "/api/live/stock": "stock_set", "/api/live/revert": "revert",
                "/api/live/cancel": "prescription_cancel", "/api/live/supplement": "supplement_set"}
 
@@ -409,6 +410,14 @@ class Live:
             raise ApiError(HTTPStatus.BAD_REQUEST, "되돌릴 항목(target)이 없습니다.")
         self._handle(event)
 
+    def life_changed(self, life: dict) -> None:
+        """The person edits her daily times (wake / breakfast / lunch / dinner / bed): same path as a replay event."""
+        self._need_no_pending()
+        life = {k: str(v).strip() for k, v in (life or {}).items() if k in gate.LIFE_KEYS and str(v).strip()}
+        if not life:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "바꿀 시각을 하나 이상 입력해 주세요.")
+        self._handle({"id": self._uid(), "type": "life_changed", "at": self.clock, "life": life})
+
     def decide(self, decisions: dict[str, str], message: str | None, choice: str | None = None) -> None:
         if not self.session.pending:
             raise ApiError(HTTPStatus.CONFLICT, "승인할 제안이 없습니다.")
@@ -451,7 +460,7 @@ class Live:
                                        "at": (nxt.get("at") or "")[:16]},
                 "remaining": len(self.events) - self.i, "current_state": views.state_view(self.store, self.clock),
                 "taken_options": self.taken_options(),
-                "notify_level": self.store.profile().get("notify_level"), **data}
+                "notify_level": self.store.profile().get("notify_level"), "life": self.store.life(), **data}
         out["products"] = product_info({"a": data, "b": out["current_state"]})
         return out
 
@@ -573,6 +582,8 @@ class App:
             live.correct(CORRECTIONS[path], body)
         elif path == "/api/live/clock":
             live.set_clock(body.get("at", live.clock))
+        elif path == "/api/live/life":
+            live.life_changed(body.get("life") or {})
         elif path == "/api/live/profile":
             live.set_level(body.get("notify_level", ""))
         else:

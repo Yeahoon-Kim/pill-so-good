@@ -38,6 +38,12 @@ Start check and re-check (`routine_check`, docs/design.md section 5-5; agent/rec
   information (policy A): include_info → agent (info notification), warning_only → silent here with the reason.
   Nothing new → silent with the reason, no LLM. Reported keys are remembered so nothing is reported twice.
 
+Daily rhythm (`life_changed`, the person edits wake / breakfast / lunch / dinner / bed; her own input, no approval):
+the gate stores the new times and moves the dose times of running prescriptions that follow a meal/wake/bed slot
+(slot_to_time), logging what moved. The runner then re-checks like after any change of when she takes things
+(RECHECK_GATE): a new spacing/limit finding (medicine–supplement spacing included) → `routine_check` follow-up
+(schedule fix draft, approval); nothing new → quiet with the reason.
+
 Gate `action` uses the scored vocabulary: notify (a reminder was sent) or skip (handled quietly).
 """
 from __future__ import annotations
@@ -152,17 +158,21 @@ def _routine_check(event: dict, store: StateStore, kb) -> GateResult:
     if kb is None:
         return GateResult("skip", "점검: 지식 DB가 없어 점검하지 않음")
     start = event.get("reason") == "start"
+    meds = start or bool(event.get("meds"))          # a life change moves medicine times: spacing to medicines counts
     level = store.profile().get("notify_level", "include_info")
     active = [s["slot"] or s["name"] for s in store.supplements(active_only=True)]
-    now = recheck.findings(store, kb, meds=start)
+    now = recheck.findings(store, kb, meds=meds)
     if start:
         what = f"시작 점검(등록된 영양제 {len(active)}개: {', '.join(active)})"
         items = recheck.unreported(now, store)
     else:
         want = set(event.get("new") or [])
-        what = f"재점검(이벤트 {event.get('cause') or '?'}로 먹는 영양제·시각이 바뀜)"
+        what = (f"재점검(이벤트 {event.get('cause') or '?'}로 생활 시간이 바뀌어 약 시각이 옮겨짐)"
+                if event.get("cause_type") == "life_changed" else
+                f"재점검(이벤트 {event.get('cause') or '?'}로 먹는 영양제·시각이 바뀜)")
         items = recheck.unreported([f for f in now if f["key"] in want], store)
-    detail = {"reason": "start" if start else "changed", "cause": event.get("cause"), "supplements": active,
+    detail = {"reason": "start" if start else "changed", "cause": event.get("cause"),
+              "cause_type": event.get("cause_type"), "supplements": active,
               "level": level, "findings": items, "checked": len(now)}
     if not items:
         old = recheck.reported_line(store, now)
@@ -618,6 +628,46 @@ def _wrong_item(event: dict, store: StateStore) -> GateResult:
                        "wrong": {"id": item["id"], "name": item.get("name")}})
 
 
+# --- daily rhythm (personalization) ---------------------------------------------------------------------------------
+
+LIFE_KEYS = ("wake", "breakfast", "lunch", "dinner", "bed")
+LIFE_KO = {"wake": "기상", "breakfast": "아침", "lunch": "점심", "dinner": "저녁", "bed": "취침"}
+
+
+def _life_changed(event: dict, store: StateStore) -> GateResult:
+    """The person edits her daily times (event `life`: any of wake/breakfast/lunch/dinner/bed as HH:MM). Own input: no
+    approval. The times are stored, dose times of running prescriptions that follow the day are recomputed (slot_to_time)
+    and logged; whether this creates a new spacing problem is decided afterwards by the runner's re-check."""
+    from .state import hhmm, minutes
+    raw = event.get("life") or {}
+    want: dict[str, str] = {}
+    for k, v in raw.items():
+        if k not in LIFE_KEYS:
+            return GateResult("skip", f"생활 시간 바꾸기: 알 수 없는 항목 {k!r}라 바꾼 것 없음")
+        if not re.fullmatch(r"\d{1,2}:\d{2}", str(v).strip()) or minutes(str(v).strip()) >= 1440 or int(str(v).strip()[-2:]) > 59:
+            return GateResult("skip", f"생활 시간 바꾸기: {LIFE_KO[k]} 시각 {v!r}이(가) HH:MM 형식이 아니라 바꾼 것 없음")
+        want[k] = hhmm(minutes(str(v).strip()))
+    old = store.life()
+    new = {**old, **want}
+    order = [minutes(new[k]) for k in LIFE_KEYS if k in new]
+    if not want:
+        return _undo("생활 시간 바꾸기: 바꿀 시각이 없어 바꾼 것 없음", [])
+    if any(a >= b for a, b in zip(order, order[1:])):
+        return _undo("생활 시간 바꾸기: 하루 순서(기상 < 아침 < 점심 < 저녁 < 취침, 자정 전)가 맞지 않아 바꾼 것 없음", [])
+    changes = [{"kind": "life", "key": k, "what": LIFE_KO[k], "before": old.get(k, "-"), "after": v}
+               for k, v in want.items() if old.get(k) != v]
+    if not changes:
+        return _undo("생활 시간 바꾸기: 이미 그 시각이라 바꾼 것 없음", [])
+    moved = store.apply_life(new)
+    changes += [{"kind": "medicine", "what": f"{m['short']} 복용 시각", "before": ", ".join(m["from"]),
+                 "after": ", ".join(m["to"])} for m in moved]
+    life_txt = ", ".join(f"{c['what']} {c['before']} → {c['after']}" for c in changes if c["kind"] == "life")
+    med_txt = "; ".join(f"{c['what']} {c['before']} → {c['after']}" for c in changes if c["kind"] == "medicine")
+    return _undo(f"생활 시간 바꿈: {life_txt}" + (f" → 약 시각이 따라 옮겨짐({med_txt})" if med_txt else
+                                                " → 따라 옮길 약 시각 없음"),
+                 changes, extra={"life": new, "medicine_moved": moved})
+
+
 UNDO = {"dose_untaken": _dose_untaken, "stock_set": _stock_set, "revert": _revert, "supplement_set": _supplement_set,
-        "prescription_cancel": _prescription_cancel}
-UNDO_FIX = {"stock_set", "supplement_set"}          # shown as 고침; the rest as 되돌림
+        "prescription_cancel": _prescription_cancel, "life_changed": _life_changed}
+UNDO_FIX = {"stock_set", "supplement_set", "life_changed"}          # shown as 고침; the rest as 되돌림

@@ -22,7 +22,8 @@ TYPE_LABEL = {"prescription_added": "새 처방", "prescription_ended": "처방 
               "user_decision": "승인/거절", "setup": "시작 상태", "profile": "설정 변경",
               "dose_untaken": "먹었어 취소", "stock_set": "남은 개수 고침", "revert": "되돌리기",
               "supplement_set": "영양제 직접 바꿈", "prescription_cancel": "처방 취소", "supplement_added": "영양제 추가",
-              "wrong_item": "다른 제품이에요", "routine_check": "영양제 점검"}
+              "wrong_item": "다른 제품이에요", "routine_check": "영양제 점검",
+              "life_changed": "생활 시간 바꿈"}
 # What the assistant is doing, in plain Korean, per tool call (live progress bubble and the record-mode step list).
 STEP_LABEL = {"review_prescription": "처방 읽고 약 찾기 · 영양제와 부딪히는지 점검", "review_event": "상황 점검",
               "review_supplement": "제품 찾기 · 성분·함량 합산 · 약과 부딪히는지 점검",
@@ -169,10 +170,14 @@ def _event_text(ev: dict) -> str:
         bits = ([("다시 먹기" if ev["active"] else "쉬기")] if ev.get("active") is not None else []) + \
                ([f"시간 {ev['time'] if isinstance(ev['time'], str) else ', '.join(ev['time'])}"] if ev.get("time") else [])
         return f"영양제 {ev.get('supplement', '')}: {', '.join(bits)}"
+    if ev["type"] == "life_changed":
+        from ..gate import LIFE_KO
+        return "생활 시간 바꿈: " + " · ".join(f"{LIFE_KO.get(k, k)} {v}" for k, v in (ev.get("life") or {}).items())
     if ev["type"] == "supplement_added":
         return ev.get("text") or f"신고번호 {ev.get('report_no', '')}"
     if ev["type"] == "routine_check":
         return ("등록된 영양제를 한 번 점검 (영양제끼리 간격·합계와 상한)" if ev.get("reason") == "start" else
+                f"{ev.get('cause', '')}에서 생활 시간이 바뀌어 약 시각이 옮겨짐 → 다시 점검" if ev.get("cause_type") == "life_changed" else
                 f"{ev.get('cause', '')}에서 먹는 영양제·시각이 바뀜 → 다시 점검")
     if ev["type"] == "stock_low":
         s = ev.get("stock") or {}
@@ -565,7 +570,7 @@ def state_view(store: StateStore, now: str | None) -> dict:
                       "visit_by": (s or {}).get("visit_by"), "note": (s or {}).get("note", ""),
                       "adjusted": (s or {}).get("adjusted")})
     prof = store.profile()
-    return {"at": now, "notify_level": prof.get("notify_level"), "schedule": sched,
+    return {"at": now, "notify_level": prof.get("notify_level"), "life": prof.get("life"), "schedule": sched,
             "supplements": [{k: s[k] for k in ("id", "report_no", "slot", "name", "active", "paused_reason")}
                             for s in store.supplements()],
             "stock": stock,

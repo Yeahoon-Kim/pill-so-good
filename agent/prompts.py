@@ -85,6 +85,7 @@ was_notified, draft_schedule, stock_status, draft_restore)는 묶음 도구가 �
 시작할 때 한 번(시작 점검) 또는 먹는 영양제·시각이 바뀐 뒤(재점검) 관문이 엔진으로 점검해 새로 생긴 것만 보냈다. 이미 알린 것은 오지 않는다.
 1. review_event()를 한 번 부른다(check: new_findings, draft, notify_level).
 2. new_findings에 kind=spacing(간격 규칙 위반)이 있으면 update_schedule(check.draft.draft_id, summary)로 제안한다.
+   원인이 생활 시간 변경(check.cause가 가리키는 이벤트가 life_changed)이면 약 시각이 생활 리듬을 따라 옮겨져 영양제와 가까워진 것이다: summary에 바뀐 영양제의 "이전 → 새 시각"과 "약 시각이 바뀌어서"라는 이유를 적는다.
    summary 한 줄: 바뀌는 영양제의 "이전 → 새 시각"과 이유(규칙, 출처 id). 예: "철분 07:30 → 19:30, 칼슘과 2시간 [MEDLINEPLUS_IRON]".
 3. kind=over_limit·functional은 참고 정보다(경고·금지가 아님, 쉬기 제안 없음). 합계·상한 대비 %와 over_effect를 출처 id와 함께 "참고:"로 시작하는 한 줄로 적는다('주의'·'경고'·'위험'·'조심'이라는 말은 쓰지 않는다).
 4. 알림 수준: include_info면 notify(level="info")로 바뀐 시간표·이유와 참고 정보를 5줄 이내로 알린다(warning은 쓰지 않는다).

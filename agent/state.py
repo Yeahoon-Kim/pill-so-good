@@ -232,6 +232,32 @@ class StateStore:
     def life(self) -> dict:
         return self.profile().get("life", {})
 
+    def apply_life(self, life: dict) -> list[dict]:
+        """The person's daily times changed: store them and move the dose times of running prescriptions that follow a
+        meal / wake / bed slot (slot_to_time), in the prescription rows and in the schedule's medicine entries.
+        Returns what moved: [{item_seq, name, short, from, to}]. Fixed clock slots ('08:00') do not move."""
+        self.set_profile(life=life)
+        moved: dict[str, dict] = {}
+        for rx in self.prescriptions():
+            new = [slot_to_time(s, life) for s in rx["slots"]]
+            if sorted(new) == sorted(rx["times"]):
+                continue
+            row = self._row("prescriptions", rx["id"])
+            self._write_row("prescriptions", rx["id"], {**row, "times": json.dumps(new)})
+            m = moved.setdefault(rx["item_seq"], {"item_seq": rx["item_seq"], "name": rx["name"],
+                                                           "short": rx["match_name"], "from": [], "to": []})
+            m["from"] = sorted(set(m["from"]) | set(rx["times"]))
+        if not moved:
+            return []
+        current = self.schedule()
+        keep = [e for e in current if not (e["kind"] == "medicine" and e["ref"] in moved)]
+        for seq, m in moved.items():
+            times = sorted({t for rx in self.prescriptions() if rx["item_seq"] == seq for t in rx["times"]})
+            m["to"] = times
+            keep += [{"kind": "medicine", "ref": seq, "name": m["name"], "time": t, "label": "처방 (고정)"} for t in times]
+        self.set_schedule(keep)
+        return list(moved.values())
+
     # --- supplements -----------------------------------------------------------------------------------------
     def add_supplement(self, report_no: str, name: str, slot: str = "", servings: float = 1.0) -> int:
         cur = self.db.execute("insert into supplements (report_no, slot, name, servings) values (?, ?, ?, ?)",
