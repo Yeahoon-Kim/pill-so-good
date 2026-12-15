@@ -11,7 +11,7 @@ from agent.run import Session, run_once
 from agent.state import StateStore, Trace
 from agent.stub_model import RuleBasedChatModel
 from agent.tools import open_kb
-from agent.web.server import App, ApiError
+from agent.web.server import App, ApiError, run_view
 from eval.compare import compare
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -148,3 +148,30 @@ def test_web_live_life_editor(tmp_path):
     quiet = v["steps"][-1]
     assert quiet["type"] == "life_changed" and "약 시각만 바뀜" in quiet["reason"] and v["pending"] is None
     assert v["current_state"]["life"]["breakfast"] == "09:00"
+
+
+def test_time_move_keeps_stock_known_and_record_view_shows_life_changed(tmp_path):
+    s = _after_s1(tmp_path)
+    store = s.store
+    seq = store.prescriptions()[0]["item_seq"]
+    for d in ("10", "11", "12"):
+        store.log_intake("medicine", seq, f"2026-12-{d}T06:35", f"2026-12-{d}T06:30")
+    now = "2026-12-13T08:00"
+    before = store.stock(seq, now)
+    s.handle({"id": "L2", "type": "life_changed", "at": now, "life": {"wake": "07:00", "breakfast": "09:30", "lunch": "13:00"}})
+    after = store.stock(seq, now)
+    assert before["status"] == after["status"] == "known" and before["remaining"] == after["remaining"]
+    assert after["times"] == ["09:00"]
+    # a real gap is still a gap
+    gap = store.stock(seq, "2026-12-14T16:00")
+    assert gap["status"] == "unknown" and "2026-12-13T09:00" in gap["missing_records"]
+
+
+def test_record_view_of_the_haiku_run_shows_life_changed():
+    v = run_view("runs/life_haiku")
+    steps = {s["id"]: s for s in v["steps"]}
+    lc2, lc3 = steps["LC2"], steps["LC3"]
+    assert lc2["type_label"] == "생활 시간 바꿈" and lc2["mark"] == "고침" and "기상 07:00" in lc2["text"]
+    assert {c["kind"] for c in lc2["undo"]["changes"]} == {"life", "medicine"}
+    assert "약 시각만 바뀜" in lc3["reason"] and lc3["mark"] == "고침"
+    assert steps["LC2>routine_check"]["type_label"] == "재점검" and "생활 시간이 바뀌어" in steps["LC2>routine_check"]["text"]

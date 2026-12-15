@@ -272,5 +272,6 @@
  },
  "has_followups": false,
  "has_supplements": false,
- "has_recheck": true
+ "has_recheck": true,
+ "has_life": true
 }

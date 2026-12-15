@@ -524,6 +524,18 @@ class StateStore:
                         due.add(slot)
                 day += timedelta(days=1)
         missing = sorted(due - taken_slots)
+        # A dose recorded at a time the drug had before the person changed her day (life_changed moves dose times) no
+        # longer matches a due slot: it still counts for that day, so a time move does not turn the stock "unknown".
+        stray: dict[str, int] = {}
+        for t in taken_slots - due:
+            stray[t[:10]] = stray.get(t[:10], 0) + 1
+        left = []
+        for slot in missing:
+            if stray.get(slot[:10]):
+                stray[slot[:10]] -= 1
+            else:
+                left.append(slot)
+        missing = left
         remaining_max = base - len(records) * per_dose
         fills = sum(1 for rx in self.prescriptions(active_only=False) if rx["item_seq"] == item_seq
                     and not rx.get("canceled"))

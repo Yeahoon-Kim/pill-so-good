@@ -26,7 +26,8 @@ def compare(fixture_path: Path, run_dirs: list[Path]) -> dict:
     return {"fixture": str(fixture_path), "n_events": len(items), "systems": systems,
             "has_followups": any(i["type"] == "stock_low" for i in items),
             "has_supplements": any(i["type"] == "supplement_added" for i in items),
-            "has_recheck": any(i["type"] == "routine_check" for i in items)}
+            "has_recheck": any(i["type"] == "routine_check" for i in items),
+            "has_life": any(i["type"] == "life_changed" for i in items)}
 
 
 def _num(m: dict) -> str:
@@ -82,6 +83,10 @@ def interpret(res: dict) -> list[str]:
         out.append("- 시작 점검·재점검(routine_check): B1·B2는 점검할 때마다 엔진 결과(철–칼슘 간격 메모 등)를 다시 보내 이미 알린 문제를 "
                    "되풀이한다(중복). 에이전트는 관문이 새로 생긴 것만 골라, 간격 위반이면 시간표 수정안을, 상한 초과는 참고 정보로만 낸다"
                    "('경고만'이면 보내지 않음). 새것이 없으면 후속 이벤트를 만들지 않고 바뀐 이벤트의 이유에 적는다.")
+    if res.get("has_life"):
+        out.append("- 생활 리듬(life_changed): 행동 수준 채점(알림/조용)으로는 개인화가 드러나지 않는다 — B2도 이 이벤트에선 조용하고 후속 점검만 알림이라 "
+                   "에이전트와 같은 점수가 나올 수 있다. 개인화의 증거는 시각 자체다(P2의 상태 검사: 약 09:00·철분 14:00·칼슘 20:30, "
+                   "기본 하루는 06:30·12:30·19:00). B1은 하루 시간을 고칠 때마다 알려 오경보가 된다.")
     out.append("- 차이는 이미 처리한 일의 기억(중복 처방·이미 먹은 회차·등록된 재진 예약·거절한 제안)과 약 직접 관련 충돌 필터(`general` 메모 무시)에서 나온다. "
                "표본은 이벤트 수가 적어(시나리오 1개 persona) 통계가 아니라 재현 가능한 판정이다.")
     return out
