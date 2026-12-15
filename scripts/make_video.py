@@ -363,18 +363,7 @@ def main(argv=None) -> int:
         if sorted(voice.files()) != list(range(1, 14)):
             sys.exit(f"voice/ needs 1..13.m4a, has {sorted(voice.files())}")
         lengths = [voice.timing(n)["len"] for n in range(1, 14)]
-        args.audio = VID / "_voice.wav"
-        pieces, pads = [], []
-        for n in range(1, 14):
-            t = voice.timing(n)
-            pad = max(0.0, -t["start"])                       # a lead longer than the file's own silence
-            pieces += ["-ss", f"{max(0.0, t['start']):.3f}", "-t", f"{t['len'] - pad:.3f}", "-i", str(t["path"])]
-            pads.append(pad)
-        fc = "".join(f"[{i}:a]aresample=48000,aformat=channel_layouts=mono,adelay={int(pads[i] * 1000)}:all=1,"
-                     f"apad=whole_dur={voice.timing(i + 1)['len']:.3f}[a{i}];" for i in range(13)) + \
-            "".join(f"[a{i}]" for i in range(13)) + "concat=n=13:v=0:a=1[out]"
-        run(["ffmpeg", "-y", "-v", "error", *pieces, "-filter_complex", fc, "-map", "[out]", str(args.audio)])
-        print(f"음성 13개를 앞뒤 무음을 깎아 이어 붙임: {sum(lengths):.1f}s")
+        args.audio = VID / "_voice.wav"          # built after the shots, to their measured lengths
         out = args.out or VID / "final.mp4"
     elif args.audio:
         lengths = audio_segments(args.audio, slots, args.cuts)
@@ -400,6 +389,25 @@ def main(argv=None) -> int:
         timeline.append((n, t, t + lengths[n - 1]))
         t += lengths[n - 1]
 
+    if args.voice:      # each narration file, cut sample-exactly and padded to its shot's real (frame-rounded) length
+        SR = 48000
+        real = {}
+        for f in seg_files:
+            real[int(f.name[1:3])] = real.get(int(f.name[1:3]), 0.0) + duration(f)
+        ins, fc = [], ""
+        for n in range(1, 14):
+            t = voice.timing(n)
+            ins += ["-i", str(t["path"])]
+            pad = max(0.0, -t["start"])
+            total = round(real[n] * SR)
+            fc += (f"[{n - 1}:a]aresample={SR},aformat=sample_fmts=fltp:channel_layouts=mono,"
+                   f"atrim=start={max(0.0, t['start']):.4f}:end={t['end']:.4f},asetpts=N/SR/TB,"
+                   f"adelay={pad * 1000:.0f}:all=1,apad=whole_len={total},atrim=end_sample={total}[a{n}];")
+        fc += "".join(f"[a{n}]" for n in range(1, 14)) + "concat=n=13:v=0:a=1[out]"
+        run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex", fc, "-map", "[out]", str(args.audio)])
+        drift = [round(sum(real[k] for k in range(1, n + 1)) - sum(lengths[:n]), 3) for n in range(1, 14)]
+        print(f"음성 13개를 장면 실제 길이에 맞춰 이어 붙임: {sum(real.values()):.2f}s (장면 경계 오차 {drift})")
+
     (WORK / "list.txt").write_text("".join(f"file '{f.name}'\n" for f in seg_files), encoding="utf-8")
     run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "joined.mp4"],
         cwd=WORK)
@@ -410,17 +418,16 @@ def main(argv=None) -> int:
     vf = ["-vf", "ass=subs.ass"] if burn else []
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"] if burn else ["-c:v", "copy"]
     if args.audio:
-        if args.bgm:
-            amix = (f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit=2[v][sc];"
-                    f"[2:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={args.bgm_db}dB[m0];"
+        if args.bgm:    # mix the sound on its own first (wav), then mux: one simple step each, nothing dropped
+            amix = (f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit=2[v][sc];"
+                    f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume={args.bgm_db}dB[m0];"
                     f"[m0][sc]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=600[m];"
-                    f"[v][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11[a]")
-            vfx = ["-filter_complex", (vf[1] and f"[0:v]{vf[1]}[vo];") + amix] if vf else ["-filter_complex", amix]
-            vmap = "[vo]" if vf else "0:v"
-            cmd = ["ffmpeg", "-y", "-v", "error", "-i", "joined.mp4", "-i", str(args.audio.resolve()),
-                   "-stream_loop", "-1", "-i", str(args.bgm.resolve()), *vfx, *enc,
-                   "-c:a", "aac", "-b:a", "192k", "-map", vmap, "-map", "[a]", "-shortest", "-movflags", "+faststart",
-                   "out.mp4"]
+                    f"[v][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,"
+                    f"aresample=48000[a]")
+            run(["ffmpeg", "-y", "-v", "error", "-i", str(args.audio.resolve()), "-i", str(args.bgm.resolve()),
+                 "-filter_complex", amix, "-map", "[a]", "mix.wav"], cwd=WORK)
+            cmd = ["ffmpeg", "-y", "-v", "error", "-i", "joined.mp4", "-i", "mix.wav", *vf, *enc,
+                   "-c:a", "aac", "-b:a", "192k", "-map", "0:v", "-map", "1:a", "-movflags", "+faststart", "out.mp4"]
         else:
             cmd = ["ffmpeg", "-y", "-v", "error", "-i", "joined.mp4", "-i", str(args.audio.resolve()), *vf, *enc,
                    "-c:a", "aac", "-b:a", "192k", "-map", "0:v", "-map", "1:a", "-shortest", "-movflags", "+faststart",
@@ -434,6 +441,12 @@ def main(argv=None) -> int:
         args.audio.unlink(missing_ok=True)
 
     total = duration(out)
+    if args.audio:      # the sound must really last as long as the picture (a gap in the packets plays as a skip)
+        run(["ffmpeg", "-y", "-v", "error", "-i", str(out), "-vn", "-ac", "1", "-ar", "16000", "check.wav"], cwd=WORK)
+        heard = duration(WORK / "check.wav")
+        if abs(heard - total) > 0.1:
+            sys.exit(f"소리가 {total - heard:.1f}s 빠짐: 영상 {total:.2f}s, 실제로 들리는 소리 {heard:.2f}s")
+        print(f"소리 길이 확인: {heard:.2f}s (영상 {total:.2f}s)")
     print(f"\n{out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}: {mmss(total)} ({total:.2f}s)")
     if total > LIMIT:
         print(f"경고: 3:00({LIMIT:.0f}s)보다 {total - LIMIT:.1f}s 깁니다")
