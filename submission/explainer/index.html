@@ -172,7 +172,7 @@ figcaption b{color:var(--ink)}
     <div class="kpis">
       <div class="kpi"><div class="v">43 → 7 → 0 <small>오경보</small></div><div class="t"><b style="color:var(--ink)">오경보 = 울릴 필요가 없었는데 울린 알림.</b> 한 사람의 4주(판단 63개) 동안 매번 알리는 방식은 43번, 점검 결과를 그대로 전하는 방식은 7번, Pill so good은 0번. 꼭 알려야 할 것을 놓친 적도 0번 (실제 모델로 2회 모두. 정답은 실행 전에 정해 둔 모의 시나리오 기준, 8쪽)</div></div>
       <div class="kpi sm"><div class="v">$0.05</div><div class="t">한 사람의 4주(이벤트 71개)를<br>실제 모델로 한 바퀴 돌린 비용</div></div>
-      <div class="kpi sm"><div class="v">187</div><div class="t">API 키 없이 통과하는 자동 테스트.<br>키 없는 규칙 모델로<br>같은 시나리오를 재현</div></div>
+      <div class="kpi sm"><div class="v">188</div><div class="t">API 키 없이 통과하는 자동 테스트.<br>키 없는 규칙 모델로<br>같은 시나리오를 재현</div></div>
     </div>
     <div class="map">
       <div><b>왜 필요한가</b><span>문제·4주 이야기 2~3쪽</span></div>
@@ -181,7 +181,7 @@ figcaption b{color:var(--ink)}
       <div><b>이 사람에게 맞추나</b><span>알림 수준·생활 시간·요약 받기 5쪽</span></div>
       <div><b>맡겨도 되나</b><span>승인·되돌리기 6쪽 · 기록 9쪽</span></div>
     </div>
-    <p class="small">위 가족 이야기를 빼면, 모든 사람·처방·복용 기록은 모의 데이터입니다. 이 비서는 의료 판단을 하지 않습니다. 공식 자료의 주의 문구를 알려 주고, 시간 조정으로 안 되면 약사·의사 상담을 권합니다. 저장소: <b>github.com/Yeahoon-Kim/pill-so-good</b> · 고정 커밋 <b>d46f378</b></p>
+    <p class="small">위 가족 이야기를 빼면, 모든 사람·처방·복용 기록은 모의 데이터입니다. 이 비서는 의료 판단을 하지 않습니다. 공식 자료의 주의 문구를 알려 주고, 시간 조정으로 안 되면 약사·의사 상담을 권합니다. 저장소: <b>github.com/Yeahoon-Kim/pill-so-good</b> · 고정 커밋 <b>6b3d2db</b></p>
   </div>
   <div class="foot"><span><b>Pill so good</b> · MLML</span><span>1 / 10</span></div>
 </section>
@@ -422,7 +422,7 @@ figcaption b{color:var(--ink)}
 uv sync<br>
 uv run python -m agent.web --model stub &nbsp;&nbsp;<i># http://127.0.0.1:8765 기록 보기</i><br>
 uv run python -m agent.run --replay fixtures/scenario_demo.json --model stub &nbsp;&nbsp;<i># 4주 이야기 재현</i><br>
-uv run pytest &nbsp;&nbsp;<i># 테스트 187개 · 실제 모델은 .env에 ANTHROPIC_API_KEY, --model 빼기 (4주 약 $0.05)</i></div>
+uv run pytest &nbsp;&nbsp;<i># 테스트 188개 · 실제 모델은 .env에 ANTHROPIC_API_KEY, --model 빼기 (4주 약 $0.05)</i></div>
   <div class="foot"><span><b>Pill so good</b> · 기록·데이터·실행</span><span>9 / 10</span></div>
 </section>
 
