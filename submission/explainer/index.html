@@ -47,10 +47,10 @@ figcaption b{color:var(--ink)}
 /* cover */
 .cover{padding:0;gap:0}
 .cv-top{position:relative;background:var(--g);color:#fff;padding:15mm 15mm 11mm;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:8mm;padding-bottom:16mm}
-.cv-top .meta{font-size:8.6pt;opacity:.85;margin-bottom:12mm;white-space:nowrap}
+.cv-top .meta{font-size:8.6pt;opacity:.85;margin-bottom:9mm;white-space:nowrap}
 .cv-top h1{font-size:44pt;font-weight:900;letter-spacing:-.03em;line-height:1}
 .cv-top .sub{font-size:14pt;font-weight:500;margin-top:3mm;line-height:1.35}
-.cv-top .claim{font-size:16pt;font-weight:700;line-height:1.45;margin-top:14mm;border-top:1px solid rgba(255,255,255,.35);padding-top:6mm}
+.cv-top .claim{font-size:16pt;font-weight:700;line-height:1.45;margin-top:9mm;border-top:1px solid rgba(255,255,255,.35);padding-top:6mm}
 .cv-top .claim span{color:#ffd6e0}
 .cv-top .ba{margin-top:9mm;display:grid;gap:2mm;font-size:9pt}
 .cv-top .ba div{display:grid;grid-template-columns:24mm minmax(0,1fr);gap:2mm;background:rgba(255,255,255,.09);border-radius:2mm;padding:1.6mm 2.4mm}
@@ -60,6 +60,7 @@ figcaption b{color:var(--ink)}
 .cv-shot img{border-radius:4mm;box-shadow:0 4mm 10mm rgba(0,0,0,.35)}
 .cv-shot .lab{position:absolute;left:-5mm;top:-10.5mm;background:#ffd6e0;color:var(--ink);font-weight:700;font-size:8.4pt;padding:1.2mm 3mm;border-radius:2mm}
 .cv-bot{padding:10mm 15mm 17mm;display:flex;flex-direction:column;justify-content:space-between;flex:1}
+.why{border-left:1.2mm solid var(--g);padding:.5mm 0 .5mm 4mm;margin-bottom:4mm}.why>b{display:block;font-size:10pt;color:var(--g2);margin-bottom:1mm}.why p{font-size:9.6pt;line-height:1.6}
 .kpis{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:5mm;align-items:end}
 .kpi.sm .v{font-size:17pt}
 .kpi .v{font-size:27pt;font-weight:900;line-height:1;color:var(--g);letter-spacing:-.02em}
@@ -164,6 +165,10 @@ figcaption b{color:var(--ink)}
     <figure class="cv-shot"><span class="lab">실제 화면 · 새 갑상선 약을 받은 날</span><img class="shot" src="img/card_L1.png" alt="약국 문자, 확인한 약, 비서의 시간표 변경 제안과 승인"></figure>
   </div>
   <div class="cv-bot">
+    <div class="why">
+      <b>만든 이유 · 우리 가족 이야기</b>
+      <p>엄마는 처방약 5가지와 영양제 3가지, 할머니도 처방약 5가지와 영양제 3가지를 매일 드신다. 나이가 들수록 약은 늘어난다. 젊은 나는 몰랐지만, 8가지면 서로 부딪힐 수 있는 짝이 <b>28개</b>, 12가지면 <b>66개</b>로 빠르게 늘어난다. 가짓수가 많으니 빼먹는 날도 생긴다. 열 가지가 넘으면 기억만으로 빠짐없이 챙기기 어렵다. 그래서 <b>복약 점검을 대신 챙겨 주는 비서</b>를 만들었다.</p>
+    </div>
     <div class="kpis">
       <div class="kpi"><div class="v">43 → 7 → 0 <small>오경보</small></div><div class="t"><b style="color:var(--ink)">오경보 = 울릴 필요가 없었는데 울린 알림.</b> 한 사람의 4주(판단 63개) 동안 매번 알리는 방식은 43번, 점검 결과를 그대로 전하는 방식은 7번, Pill so good은 0번. 꼭 알려야 할 것을 놓친 적도 0번 (실제 모델로 2회 모두. 정답은 실행 전에 정해 둔 모의 시나리오 기준, 8쪽)</div></div>
       <div class="kpi sm"><div class="v">$0.05</div><div class="t">한 사람의 4주(이벤트 71개)를<br>실제 모델로 한 바퀴 돌린 비용</div></div>
@@ -176,7 +181,7 @@ figcaption b{color:var(--ink)}
       <div><b>이 사람에게 맞추나</b><span>알림 수준·생활 시간·요약 받기 5쪽</span></div>
       <div><b>맡겨도 되나</b><span>승인·되돌리기 6쪽 · 기록 9쪽</span></div>
     </div>
-    <p class="small">모든 사람·처방·복용 기록은 모의 데이터입니다. 이 비서는 의료 판단을 하지 않습니다. 공식 자료의 주의 문구를 알려 주고, 시간 조정으로 안 되면 약사·의사 상담을 권합니다. 저장소 고정 커밋: <b class="r">[제출 직전 커밋 해시]</b></p>
+    <p class="small">위 가족 이야기를 빼면, 모든 사람·처방·복용 기록은 모의 데이터입니다. 이 비서는 의료 판단을 하지 않습니다. 공식 자료의 주의 문구를 알려 주고, 시간 조정으로 안 되면 약사·의사 상담을 권합니다. 저장소 고정 커밋: <b class="r">[제출 직전 커밋 해시]</b></p>
   </div>
   <div class="foot"><span><b>Pill so good</b> · MLML</span><span>1 / 10</span></div>
 </section>
