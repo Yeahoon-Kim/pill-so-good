@@ -134,7 +134,7 @@ SCENES.numbers=function(root,D,C){
 SCENES.personal=function(root,D,C){
   root.style.background=P.cream;
   const bg=drift(root,8,11,[P.g,P.amb,P.blue],.05);
-  const c0=cue(C,0,.3),c1=cue(C,1,D*.52);
+  const c0=cue(C,0,.3),cm=cue(C,1,2.7),c2=cue(C,2,4.6),c1=cue(C,3,D*.62);   // phrases: 생활 시간 바꾸면 / 약 시각 옮기고 / 간격 깨질 때만 묻고 / 급하지 않은 안내는 모아서
   // left: daily rhythm
   const L=div(root,'left:90px;top:70px;width:860px;height:900px;border-radius:32px;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.08)','');
   const lh=div(root,`left:140px;top:110px;font-size:52px;font-weight:900;color:${P.g}`,'생활 시간이 바뀌면');
@@ -168,22 +168,22 @@ SCENES.personal=function(root,D,C){
   return t=>{
     bg(t);
     show(L,seg(t,0,.5),30);show(lh,seg(t,.2,.7),20);show(ls,seg(t,c0+.4,c0+1),20);show(axis,seg(t,.3,.8),0);ticks.forEach((k,i)=>show(k,seg(t,.4+i*.05,.9+i*.05),10));
-    const mv=E.io(seg(t,c0+1.4,c0+2.8));                 // medicine 06:30 → 09:00
-    const mh=lerp(6.5,9,mv), ih=lerp(12.5,13.5,E.io(seg(t,c0+5.2,c0+6.2)));
+    const mv=E.io(seg(t,cm-.3,cm+1.1));                 // medicine 06:30 → 09:00
+    const mh=lerp(6.5,9,mv), ih=lerp(12.5,13.5,E.io(seg(t,c2+1.0,c2+1.8)));
     place(med,X(mh),AX-70);place(mdot,X(mh),AX-9);place(iron,X(ih),AX-70);place(idot,X(ih),AX-9);
     [med,mdot,iron,idot].forEach(e=>e.style.opacity=clamp(seg(t,.6,1.1)));
     const g=ih-mh, bad=g<4-1e-6;
-    span.style.left=X(mh)+'px';span.style.width=(X(ih)-X(mh))+'px';span.style.background=bad?P.red:P.g;span.style.opacity=clamp(seg(t,c0+2.4,c0+2.9));
-    gap.style.left=((X(mh)+X(ih))/2)+'px';gap.style.color=bad?P.red:P.g;gap.style.opacity=clamp(seg(t,c0+2.6,c0+3.1));
+    span.style.left=X(mh)+'px';span.style.width=(X(ih)-X(mh))+'px';span.style.background=bad?P.red:P.g;span.style.opacity=clamp(seg(t,cm+.7,cm+1.2));
+    gap.style.left=((X(mh)+X(ih))/2)+'px';gap.style.color=bad?P.red:P.g;gap.style.opacity=clamp(seg(t,cm+.9,cm+1.4));
     gap.textContent=bad?`${g.toFixed(1)}시간 · 4시간 필요 ✗`:`${g.toFixed(1)}시간 ✓`;
-    show(ask,seg(t,c0+3.6,c0+4.3),40,.08);show(quiet,seg(t,c0+6.6,c0+7.2),10);
+    show(ask,seg(t,c2-.1,c2+.5),40,.08);show(quiet,seg(t,c2+1.8,c2+2.3),10);
     // right
-    show(R,seg(t,c1-.8,c1-.3),30);show(rh,seg(t,c1-.6,c1-.1),20);show(rs,seg(t,c1,c1+.5),20);show(tray,seg(t,c1+.3,c1+.8),0);tray.style.opacity=(clamp(seg(t,c1+.3,c1+.8))*(1-E.io(seg(t,D-2.6,D-2.0)))).toFixed(3);
-    const fall=(el,i,st,ty)=>{const u=E.out(seg(t,st,st+.8));place(el,1070,lerp(250,ty,u));el.style.opacity=clamp(seg(t,st,st+.2))};
-    const merge=E.io(seg(t,D-3.0,D-2.2));
-    notes.forEach((el,i)=>{fall(el,i,c1+.9+i*.9,640+i*100);el.style.opacity=(+el.style.opacity*(1-merge)).toFixed(3)});
-    const wu=E.out(seg(t,c1+2.8,c1+3.5));place(warn,1070,lerp(250,300,wu));warn.style.opacity=clamp(seg(t,c1+2.8,c1+3.0));
-    show(digest,seg(t,D-2.4,D-1.6),20,.12);show(foot,seg(t,1,1.6),10);
+    show(R,seg(t,c1-.8,c1-.3),30);show(rh,seg(t,c1-.6,c1-.1),20);show(rs,seg(t,c1-.2,c1+.3),20);show(tray,seg(t,c1,c1+.4),0);tray.style.opacity=(clamp(seg(t,c1,c1+.4))*(1-E.io(seg(t,D-1.9,D-1.4)))).toFixed(3);
+    const fall=(el,i,st,ty)=>{const u=E.out(seg(t,st,st+.8));place(el,1070,lerp(ty-50,ty,u));el.style.opacity=clamp(seg(t,st,st+.35))};
+    const merge=E.io(seg(t,D-1.9,D-1.4));
+    notes.forEach((el,i)=>{fall(el,i,c1+.3+i*.6,665+i*95);el.style.opacity=(+el.style.opacity*(1-merge)).toFixed(3)});
+    const ws=c1+1.6;const wu=E.out(seg(t,ws,ws+.6));place(warn,1070,lerp(250,300,wu));warn.style.opacity=clamp(seg(t,ws,ws+.2));
+    show(digest,seg(t,D-1.6,D-1.0),20,.12);show(foot,seg(t,1,1.6),10);
   };
 };
 
