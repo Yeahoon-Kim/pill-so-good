@@ -1,5 +1,5 @@
 # 상황판 — LangChain Personal Agent 해커톤: 새 처방이 생기면 알아서 점검하는 영양제 비서
-> 갱신: 2026-12-16 / GitHub에 올림(비공개 github.com/Yeahoon-Kim/pill-so-good, 고정 커밋 51d01b0). 설명서 해시·주소 채우고 "초안" 뗌, 영상 끝 장면에 주소. 제출 ZIP `dist/PillSoGood_MLML.zip`(39MB: 설명서·영상·소스). 대기: 저장소 공개 여부, 제출 승인. 다음: 12/18 전후 대회 제출 안내 재확인
+> 갱신: 2026-12-16 / GitHub에 올림(공개 github.com/Yeahoon-Kim/pill-so-good, 고정 커밋 51d01b0). 설명서 해시·주소 채우고 "초안" 뗌, 영상 끝 장면에 주소. 제출 ZIP `dist/PillSoGood_MLML.zip`(39MB: 설명서·영상·소스). 대기: 제출 승인. 다음: 12/18 전후 대회 제출 안내 재확인
 
 ## 목표
 - 목표: 「영양제 관리 파트너」의 기존 점검 엔진을 도구로 쓰는 Deep Agents 개인 에이전트로 수상
