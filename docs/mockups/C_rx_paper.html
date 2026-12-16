@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Pill so good · 시안 C · 복약지도 종이</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --g:#1f6b62; --g2:#164f48; --mint:#e4f1ee; --cream:#f6f5f0;
+  --paper:#fbfaf4; --rule:rgba(22,79,72,.10); --ink:#1d2523; --ink2:#4a5653; --ink3:#6b7572;
+  --amb:#94600a; --ambbg:#fdf2dc; --red:#b0281f; --redbg:#fbe8e5; --blue:#2457a6; --bluebg:#e8eefa;
+  --line:#e3e0d6;
+  --serif:"Noto Serif KR",serif; --sans:"Pretendard","Pretendard Variable",system-ui,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden}
+body{font-family:var(--sans);color:var(--ink);background:var(--cream);font-size:16px;line-height:1.5;
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+::selection{background:#cfe6e0;color:var(--g2)}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- brand bar ---------- */
+.brand{height:58px;background:var(--g2);color:#fff;display:flex;align-items:center;padding:0 28px;gap:20px}
+.logo{width:56px;height:30px}
+.word{font-family:var(--serif);font-weight:900;font-size:25px;letter-spacing:-.01em}
+.tag{color:#bfdcd5;font-size:15px;padding-left:18px;border-left:1px solid rgba(255,255,255,.22)}
+.persona{margin-left:auto;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);
+  border-radius:999px;padding:6px 16px 6px 8px;font-size:14.5px;color:#e6f2ef}
+.persona .av{width:26px;height:26px;border-radius:50%;background:#e4f1ee;color:var(--g2);display:grid;place-items:center;font-weight:800;font-size:12px}
+.persona b{color:#fff;font-weight:700}
+.persona .sep{opacity:.45}
+.seg{display:flex;background:rgba(0,0,0,.22);border-radius:10px;padding:3px}
+.seg button{padding:6px 16px;border-radius:8px;font-size:14.5px;font-weight:600;color:#cfe5df;display:flex;align-items:center;gap:7px}
+.seg button.on{background:#fff;color:var(--g2)}
+.seg .rec{width:8px;height:8px;border-radius:50%;background:var(--g)}
+.seg .live{width:8px;height:8px;border-radius:50%;border:2px solid #cfe5df}
+.devbtn{display:flex;align-items:center;gap:6px;font-size:14px;color:#bfdcd5;padding:6px 10px;border-radius:8px}
+.devbtn svg{width:15px;height:15px}
+
+/* ---------- control bar / 4-week strip ---------- */
+.ctrl{height:84px;display:flex;align-items:center;gap:18px;padding:0 28px;border-bottom:1px solid var(--line);background:#fbfaf6}
+.nav{display:flex;gap:6px}
+.nav button{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border:1px solid #d6d2c5;border-radius:10px;background:#fff;font-size:15px;font-weight:600;color:var(--ink)}
+.nav button:hover{border-color:var(--g)}
+.now{min-width:206px}
+.now .d{font-family:var(--serif);font-weight:700;font-size:19px;line-height:1.2}
+.now .s{font-size:13px;color:var(--ink3)}
+.strip{display:flex;gap:10px;flex:1;align-items:flex-end}
+.wk{display:flex;flex-direction:column;gap:4px}
+.wk .wl{font-size:12px;color:var(--ink3);font-weight:600;letter-spacing:.01em;padding-left:2px}
+.wk .wl b{color:var(--ink2)}
+.days{display:flex;gap:2px;background:#efece2;border-radius:9px;padding:3px}
+.day{width:37px;height:40px;border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;font-weight:600;color:var(--ink2);position:relative}
+.day .dt{height:6px;display:flex;gap:3px}
+.day .dt i{width:6px;height:6px;border-radius:50%;display:block}
+.day .dt .a{background:var(--amb)} .day .dt .r{background:var(--red)}
+.day.cur{background:var(--g2);color:#fff;box-shadow:0 2px 6px rgba(22,79,72,.3)}
+.day.cur .dt .a{background:#f3c46e}
+.day.we{color:#6f7673}
+.legend{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2);padding-left:14px;border-left:1px solid var(--line);white-space:nowrap}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+/* ---------- main ---------- */
+.main{display:grid;grid-template-columns:486px 1fr 452px;gap:22px;padding:18px 28px 0;height:938px}
+.panel-h{display:flex;align-items:baseline;gap:10px;padding:0 4px 10px}
+.panel-h h2{font-size:17px;font-weight:800;letter-spacing:-.01em}
+.panel-h span{font-size:13px;color:var(--ink3)}
+
+/* phone feed (clean, modern) */
+.phone{background:#fff;border:1px solid #e6e3da;border-radius:22px;height:876px;overflow:hidden;display:flex;flex-direction:column}
+.ph-top{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid #f0eee8}
+.ph-top .mini{width:36px;height:20px}
+.ph-top b{font-size:15px}
+.ph-top span{font-size:12.5px;color:var(--ink3);margin-left:auto}
+.feed{padding:12px 16px 16px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.dsep{align-self:center;font-size:12px;color:var(--ink3);background:#f3f2ed;border-radius:999px;padding:2px 12px}
+.quiet{display:flex;align-items:center;gap:10px;font-size:13.5px;color:#636a67;padding:3px 4px}
+.quiet .t{font-variant-numeric:tabular-nums;width:40px;color:#6f7673;font-size:12.5px}
+.quiet .ic{width:18px;height:18px;border-radius:50%;background:#f0efe9;display:grid;place-items:center;flex:none}
+.quiet .ic svg{width:11px;height:11px;stroke:#8b918e}
+.quiet em{font-style:normal;color:#5d6562}
+.quiet .done{margin-left:auto;font-size:12px;color:var(--g);font-weight:600;white-space:nowrap}
+.bubble-me{align-self:flex-end;background:var(--g);color:#fff;border-radius:16px 16px 4px 16px;padding:7px 14px;font-size:14px;font-weight:600}
+.tm{font-size:12px;color:#6f7673;padding-left:4px}
+.sms{background:#f3f2ed;border-radius:4px 16px 16px 16px;padding:10px 14px;font-size:14.5px;line-height:1.5;max-width:92%}
+.sms .from{font-size:12px;color:var(--ink3);margin-bottom:3px;display:flex;align-items:center;gap:6px}
+.sms .from svg{width:13px;height:13px}
+.verify{display:flex;gap:10px;align-items:flex-start;background:var(--mint);border-radius:12px;padding:9px 12px;font-size:13px;color:#2c4a45;line-height:1.45}
+.verify svg{width:16px;height:16px;stroke:var(--g);margin-top:2px}
+.verify b{color:var(--g2)}
+.verify .ok{display:inline-flex;align-items:center;gap:3px;color:var(--g);font-weight:700}
+
+/* approval card: the only elevated thing */
+.ask{margin-top:3px;background:#fff;border:1.5px solid #e4c98f;border-radius:16px;box-shadow:0 14px 30px -10px rgba(148,96,10,.35),0 2px 6px rgba(148,96,10,.12);overflow:hidden}
+.ask-h{background:var(--ambbg);padding:10px 14px;display:flex;align-items:center;gap:9px}
+.ask-h .q{font-weight:800;font-size:15px;color:#6e4706}
+.ask-h .wait{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--amb)}
+.ask-h .wait i{width:7px;height:7px;border-radius:50%;background:var(--amb);box-shadow:0 0 0 3px rgba(148,96,10,.18)}
+.item{padding:11px 14px;border-top:1px solid #f1ebdc}
+.item-h{display:flex;align-items:center;gap:8px}
+.item-h b{font-size:15px}
+.yn{margin-left:auto;display:flex;gap:6px}
+.yn button{font-size:13px;font-weight:700;padding:4px 11px;border-radius:8px;border:1px solid #d9d5c8;color:var(--ink2);background:#fff}
+.yn button.y{border-color:var(--g);color:var(--g)}
+.chg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chg span{font-size:13.5px;background:#f6f4ec;border-radius:7px;padding:3px 9px;white-space:nowrap}
+.chg s{color:#7d8481;text-decoration-thickness:1.5px}
+.chg b{color:var(--ink)}
+.msg{margin-top:7px;font-size:14px;line-height:1.5;color:var(--ink2);background:#f6f4ec;border-radius:9px;padding:7px 11px}
+.reason{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid #f1ebdc}
+.reason input{flex:1;height:36px;border:1px solid #ddd8ca;border-radius:9px;padding:0 12px;font:inherit;font-size:13.5px;color:var(--ink);background:#fdfcf8}
+.reason input::placeholder{color:#7d8481}
+.all{display:flex;gap:8px;padding:0 14px 14px}
+.all button{flex:1;height:44px;border-radius:11px;font-size:15.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px}
+.all .ok{background:var(--g);color:#fff}
+.all .no{background:#fff;border:1px solid #d6d2c5;color:var(--ink2)}
+
+/* ---------- the slip: 복약지도 paper ---------- */
+.slip-wrap{position:relative;height:910px}
+.slip{position:relative;height:100%;background:var(--paper);border-radius:4px 4px 6px 6px;
+  box-shadow:0 1px 0 #e9e5d8,0 10px 24px -14px rgba(60,50,20,.18);border:1px solid #e7e2d3;overflow:hidden}
+.slip::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,transparent 0 31px,var(--rule) 31px 32px);background-position:0 8px;opacity:.85}
+.slip-head{position:relative;background:var(--g2);color:#fff;padding:14px 30px 13px;display:flex;align-items:baseline;gap:14px}
+.slip-head h1{font-family:var(--serif);font-weight:900;font-size:25px;letter-spacing:-.01em}
+.slip-head .kind{font-family:var(--serif);font-size:15px;color:#bfdcd5;font-weight:600}
+.slip-head .meta{margin-left:auto;font-size:13.5px;color:#cfe5df}
+.perf{height:12px;background:radial-gradient(circle at 6px 0,var(--cream) 4px,transparent 4.5px) 0 0/14px 12px repeat-x,var(--g2);}
+.slip-body{position:relative;padding:14px 32px 0 32px}
+.row{display:grid;grid-template-columns:96px 1fr;gap:18px;padding:11px 0;border-bottom:1px solid #e1dbc9;background:var(--paper);position:relative}
+.row:last-child{border-bottom:0}
+.lab{font-family:var(--serif);font-weight:700;font-size:15px;color:var(--g2);padding-top:2px;letter-spacing:.02em}
+.title{font-family:var(--serif);font-weight:900;font-size:30px;line-height:1.2;letter-spacing:-.01em;color:var(--ink)}
+.scene{font-size:14px;color:var(--ink3);margin-top:3px}
+.rx{font-size:15.5px;line-height:1.6;color:var(--ink)}
+.rx .src{font-size:12.5px;color:var(--ink3)}
+.why{font-family:var(--serif);font-size:19px;line-height:1.65;font-weight:500;color:var(--ink);max-width:36em;text-wrap:pretty}
+.why sup,.drug sup{font-family:var(--sans);font-size:11.5px;font-weight:800;color:var(--g);margin-left:1px}
+.drug{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;font-size:14.5px}
+.drug dt{color:var(--ink3)}
+.drug dd b{font-weight:700}
+.match{display:inline-flex;align-items:center;gap:4px;color:var(--g);font-weight:700;margin-left:6px;font-size:13.5px}
+.match svg{width:14px;height:14px}
+.checks{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:7px 22px}
+.checks li{display:flex;align-items:center;gap:10px;font-size:15px}
+.box{width:20px;height:20px;border:1.6px solid var(--g);border-radius:4px;display:grid;place-items:center;flex:none;background:#fff}
+.box svg{width:13px;height:13px;stroke:var(--g);stroke-width:3}
+.checks .n{font-weight:800;color:var(--g);font-size:13px;width:12px}
+.prop{font-size:14.5px;color:var(--ink2)}
+.prop b{color:var(--ink)}
+.notes{list-style:none;display:flex;flex-direction:column;gap:12px;font-size:15px}
+.notes li{display:grid;grid-template-columns:22px 1fr;gap:6px}
+.notes .fn{font-weight:800;color:var(--g);font-size:13px;padding-top:1px}
+.notes .h{font-weight:700}
+.notes q{quotes:none;display:block;color:var(--ink2);margin-top:2px}
+.notes .cite{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12.5px;color:var(--ink3)}
+.notes code{font-family:var(--mono);font-size:12px;background:#eeeadc;color:#3c4a46;border-radius:4px;padding:1px 6px}
+.more{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--g);font-weight:700;margin-top:2px}
+.more svg{width:14px;height:14px}
+.slip-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:12px 32px;border-top:1px dashed #d8d1bd;background:#f7f4ea;font-size:13.5px;color:var(--ink3)}
+.slip-foot svg{width:14px;height:14px}
+.slip-foot .by{margin-left:auto;font-size:12.5px}
+
+/* verdict stamp */
+.stamp{position:absolute;z-index:3;right:40px;top:82px;transform:rotate(-6deg);color:var(--amb);mix-blend-mode:multiply;
+  border:3px solid currentColor;border-radius:10px;padding:5px;opacity:.93;background:rgba(253,242,220,.55)}
+.stamp .in{border:1.5px solid currentColor;border-radius:6px;padding:8px 20px 7px;text-align:center}
+.stamp .v{font-family:var(--serif);font-weight:900;font-size:34px;line-height:1.05;letter-spacing:.06em}
+.stamp .w{font-size:12.5px;font-weight:700;letter-spacing:.08em;margin-top:3px}
+.stamp{-webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 2.05'/></filter><rect width='220' height='120' filter='url(%23n)'/></svg>");
+  mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 2.05'/></filter><rect width='220' height='120' filter='url(%23n)'/></svg>")}
+
+/* ---------- dosing table (medicine bag grid) ---------- */
+.bag{background:#fff;border:1px solid #e3ded0;border-radius:6px;overflow:hidden;box-shadow:0 1px 0 #ece8dc}
+.bag-h{display:flex;align-items:baseline;gap:10px;padding:13px 18px 11px;border-bottom:2px solid var(--g2)}
+.bag-h h3{font-family:var(--serif);font-weight:900;font-size:21px;color:var(--g2)}
+.bag-h span{font-size:13px;color:var(--ink3);margin-left:auto}
+.slot{display:grid;grid-template-columns:72px 1fr;border-bottom:1px solid #e6e1d2}
+.slot:last-child{border-bottom:0}
+.slot-l{background:#f3f1e8;border-right:1px solid #e6e1d2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0}
+.slot-l b{font-family:var(--serif);font-weight:900;font-size:19px;color:var(--g2)}
+.slot-l span{font-size:12.5px;color:var(--ink3)}
+.dose{display:grid;grid-template-columns:56px 1fr 22px;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px dashed #e8e3d5;min-height:58px}
+.dose:last-child{border-bottom:0}
+.dose .t{font-weight:800;font-size:16.5px;color:var(--ink)}
+.dose .t s{display:block;font-size:12.5px;color:#7d8481;font-weight:600;text-decoration-thickness:1.5px;line-height:1.1}
+.dose .nm{font-size:14.5px;line-height:1.35}
+.dose .nm small{display:block;font-size:12.5px;color:var(--ink3)}
+.dose .ck{width:20px;height:20px;border:1.6px solid #b9b3a3;border-radius:4px;background:#fff}
+.dose.rx{background:var(--mint)}
+.dose.rx .nm b{color:var(--g2)}
+.tagn{display:inline-block;font-size:12.5px;font-weight:800;border-radius:4px;padding:0 6px;margin-left:4px;vertical-align:1px}
+.tagn.new{background:var(--g2);color:#fff}
+.tagn.pend{background:var(--ambbg);color:var(--amb);border:1px solid #ecd39f}
+.bag-n{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);padding:10px 16px;background:#faf8f1;border-top:1px solid #e6e1d2}
+.rxinfo{margin-top:14px;background:var(--paper);border:1px solid #e3ded0;border-radius:6px;padding:12px 16px}
+.rxinfo h4{font-family:var(--serif);font-weight:700;font-size:15px;color:var(--g2);margin-bottom:6px}
+.rxinfo dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13.5px}
+.rxinfo dt{color:var(--ink3)}
+.mine{margin-top:14px;background:#fff;border:1px solid #e3ded0;border-radius:6px;padding:12px 16px 6px}
+.mine h4{font-family:var(--serif);font-weight:700;font-size:15px;color:var(--g2);margin-bottom:4px;display:flex;align-items:baseline;gap:8px}
+.mine h4 span{font-family:var(--sans);font-weight:500;font-size:12.5px;color:var(--ink3)}
+.mine ul{list-style:none}
+.mine li{display:flex;flex-direction:column;padding:6px 0;border-top:1px dashed #e8e3d5;font-size:14px;line-height:1.35}
+.mine li:first-child{border-top:0}
+.mine li span{font-size:12.5px;color:var(--ink3)}
+.day .dt i{width:7px;height:7px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="logo" viewBox="0 0 120 64"><mask id="lgm"><rect width="120" height="64" fill="#fff"/><circle cx="45" cy="18" r="7" fill="#000"/><circle cx="75" cy="18" r="7" fill="#000"/><circle cx="60" cy="34" r="17" fill="#000"/><path d="M49 47l-5 7M71 47l5 7" stroke="#000" stroke-width="4.5" stroke-linecap="round"/><path d="M60 34V24M60 34l7 4" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="60" cy="34" r="2.4" fill="#fff"/></mask><rect x="2" y="2" width="116" height="60" rx="30" fill="currentColor" mask="url(#lgm)"/></symbol>
+    <symbol id="chev-l" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="chev-r" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="chev-d" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="msg" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></symbol>
+  </defs>
+</svg>
+
+<!-- ============ brand bar ============ -->
+<header class="brand">
+  <svg class="logo" style="color:#fff"><use href="#logo"/></svg>
+  <span class="word">Pill so good</span>
+  <span class="tag">새 처방이 생기면 알아서 점검하는 영양제 비서</span>
+  <div class="persona">
+    <span class="av"><svg class="i" style="width:15px;height:15px"><use href="#person"/></svg></span>
+    <b>55세 여성</b><span class="sep">·</span>영양제 4개<span class="sep">·</span>아침 07:00 / 점심 12:00 / 저녁 19:00
+  </div>
+  <div class="seg" role="tablist">
+    <button class="on"><i class="rec"></i>기록 보기</button>
+    <button><i class="live"></i>실시간</button>
+  </div>
+  <button class="devbtn"><svg class="i"><use href="#code"/></svg>개발 정보<svg class="i"><use href="#chev-d"/></svg></button>
+</header>
+
+<!-- ============ control bar ============ -->
+<nav class="ctrl">
+  <div class="nav">
+    <button><svg class="i"><use href="#chev-l"/></svg>이전</button>
+    <button>다음<svg class="i"><use href="#chev-r"/></svg></button>
+  </div>
+  <div class="now"><div class="d">12월 1일 (화) 09:10</div><div class="s">장면 3 / 73</div></div>
+  <div class="strip" id="strip"></div>
+  <div class="legend">
+    <span><i style="background:var(--amb)"></i>승인 요청</span>
+    <span><i style="background:var(--red)"></i>거절 있음</span>
+  </div>
+</nav>
+
+<main class="main">
+  <!-- ============ left: phone feed ============ -->
+  <section>
+    <div class="panel-h"><h2>사용자가 받는 화면</h2><span>알림 · 승인 요청 · 내가 한 일</span></div>
+    <div class="phone">
+      <div class="ph-top"><svg class="mini" style="color:var(--g)"><use href="#logo"/></svg><b>Pill so good</b><span>12월 1일 (화)</span></div>
+      <div class="feed">
+        <div class="quiet"><span class="t">08:00</span><span class="ic"><svg class="i"><use href="#check"/></svg></span><span><em>시작 점검</em> · 철분 07:30 → 19:30</span><span class="done">승인됨</span></div>
+        <div class="quiet" style="padding-top:0"><span class="t">08:05</span><span class="ic"><svg class="i"><use href="#check"/></svg></span><span>시간표 변경 승인 · 알림 승인</span></div>
+
+        <div class="tm" style="margin-top:6px">09:10</div>
+        <div class="sms">
+          <div class="from"><svg class="i"><use href="#msg"/></svg>약국 문자</div>
+          [행복온누리약국] 조제가 완료되었습니다.<br>
+          씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분<br>
+          조제일자 2026-12-01
+        </div>
+        <div class="verify"><svg class="i"><use href="#shield"/></svg>
+          <div>확인한 약 · <b>씬지로이드정0.1밀리그램(레보티록신나트륨수화물)</b> · 부광약품(주) · 품목기준코드 197400278 <span class="ok"><svg class="i" style="width:13px;height:13px;margin:0"><use href="#check"/></svg>목록과 일치</span></div>
+        </div>
+
+        <div class="ask">
+          <div class="ask-h"><span class="q">비서 · 이렇게 해도 될까요?</span><span class="wait"><i></i>답을 기다리는 중</span></div>
+          <div class="item">
+            <div class="item-h"><b>영양제 시간표 바꾸기</b><div class="yn"><button class="y">승인</button><button>거절</button></div></div>
+            <div class="chg">
+              <span>종합비타민 <s>07:30</s> → <b>07:00</b></span>
+              <span>칼슘+비타민 D <s>07:30</s> → <b>19:00</b></span>
+              <span>철분 <s>19:30</s> → <b>12:30</b></span>
+            </div>
+          </div>
+          <div class="item">
+            <div class="item-h"><b>안내 알림 보내기</b><div class="yn"><button class="y">승인</button><button>거절</button></div></div>
+            <div class="msg">씬지로이드정0.1mg(레보티록신)을 12/1~12/30 아침 식전 06:30에 드시도록 등록했어요.</div>
+          </div>
+          <div class="reason"><input placeholder="거절한다면 이유를 적어 주세요 (선택)"></div>
+          <div class="all">
+            <button class="ok"><svg class="i"><use href="#check"/></svg>모두 승인</button>
+            <button class="no"><svg class="i"><use href="#x"/></svg>모두 거절</button>
+          </div>
+        </div>
+
+        <div class="dsep" style="margin-top:10px">12월 2일 (수)</div>
+        <div class="quiet"><span class="t">06:30</span><span class="ic"><svg class="i"><use href="#moon"/></svg></span><span><em>먹었어 · 씬지로이드</em> — 알릴 것 없이 기록</span><span class="done" style="color:var(--ink3);font-weight:500">규칙으로 판단 · LLM 안 씀</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ center: 복약지도 slip ============ -->
+  <section>
+    <div class="panel-h"><h2>비서의 판단</h2><span>조용히 넘긴 판단도 이유를 남깁니다</span></div>
+    <div class="slip-wrap" style="height:876px">
+      <article class="slip">
+        <div class="slip-head">
+          <h1>복약지도</h1><span class="kind">새 처방 점검</span>
+          <span class="meta">12월 1일 (화) 09:10 · AI 비서(Deep Agents)</span>
+        </div>
+        <div class="perf"></div>
+
+        <div class="stamp"><div class="in"><div class="v">승인 요청</div><div class="w">답을 기다리는 중</div></div></div>
+
+        <div class="slip-body">
+          <div class="row" style="padding-top:4px">
+            <div class="lab">사건</div>
+            <div><div class="title">새 처방</div><div class="scene">장면 · 내과에서 갑상선 약 처음 처방</div></div>
+          </div>
+          <div class="row">
+            <div class="lab">처방</div>
+            <div class="rx">씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분<br><span class="src">[행복온누리약국] 조제가 완료되었습니다. · 조제일자 2026-12-01</span></div>
+          </div>
+          <div class="row">
+            <div class="lab">확인한 약</div>
+            <dl class="drug">
+              <dt>제품</dt><dd><b>씬지로이드정0.1밀리그램</b>(레보티록신나트륨수화물)<sup>1</sup><span class="match"><svg class="i"><use href="#check"/></svg>목록과 일치</span></dd>
+              <dt>업체</dt><dd>부광약품(주) · 품목기준코드 197400278</dd>
+            </dl>
+          </div>
+          <div class="row">
+            <div class="lab">왜</div>
+            <p class="why">씬지로이드(레보티록신)와 철분·칼슘의 흡수 간격 충돌<sup>2</sup>이 시간 조정으로 해결 가능해 시간표 수정안을 제안했다. 칼슘 간격은 공식 수치가 없어 약사 확인을 함께 안내했다.</p>
+          </div>
+          <div class="row">
+            <div class="lab">비서가 한 일</div>
+            <ul class="checks">
+              <li><span class="box"><svg class="i"><use href="#check"/></svg></span><span class="n">1</span>처방 읽고 약 찾기 · 영양제와 부딪히는지 점검</li>
+              <li><span class="box"><svg class="i"><use href="#check"/></svg></span><span class="n">3</span>알림 문구 작성</li>
+              <li><span class="box"><svg class="i"><use href="#check"/></svg></span><span class="n">2</span>시간표 변경 제안 작성</li>
+              <li><span class="box"><svg class="i"><use href="#check"/></svg></span><span class="n">4</span>판단 정리</li>
+            </ul>
+          </div>
+          <div class="row">
+            <div class="lab">제안한 일</div>
+            <div class="prop"><b>시간표 3곳 변경 · 안내 알림 1건.</b> 왼쪽 화면의 승인 요청 카드 · 사용자가 승인한 것만 실행됩니다.</div>
+          </div>
+          <div class="row">
+            <div class="lab">바뀐 것</div>
+            <div class="prop" style="display:flex;gap:22px"><span><b>씬지로이드</b> 시간표에 추가 · 06:30</span><span><b>씬지로이드</b> 새 처방 기록 · 30개</span></div>
+          </div>
+          <div class="row">
+            <div class="lab">근거와 출처</div>
+            <ol class="notes">
+              <li><span class="fn">1</span><div><span class="h">확인한 약</span> · 씬지로이드정0.1밀리그램(레보티록신나트륨수화물) · 부광약품(주)
+                <div class="cite"><code>MFDS_DRUG</code>의약품 제품 허가정보 · 식품의약품안전처</div></div></li>
+              <li><span class="fn">2</span><div><span class="h">철 · 갑상선호르몬제(레보티록신 등)</span>
+                <q>철분이 레보티록신 흡수를 줄일 수 있음 — 레보티록신 전후 4시간 안에 철분을 먹지 않도록 권고</q>
+                <div class="cite"><code>ODS_FE</code>Iron — Health Professional Fact Sheet</div></div></li>
+              <li><span class="fn"></span><div><span class="more"><svg class="i"><use href="#chev-d"/></svg>근거 5개 더 보기</span></div></li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="slip-foot"><svg class="i"><use href="#chev-r"/></svg>개발 정보 · 판단 주체, 관문 경로, 도구 호출 4개<span class="by">외부에 영향을 주는 행동은 승인 뒤에만</span></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ right: dosing table ============ -->
+  <section>
+    <div class="panel-h"><h2>이 시점의 시간표</h2><span>12/1 09:10 · 복용 시간</span></div>
+    <div class="bag">
+      <div class="bag-h"><h3>복용 시간표</h3><span>하루 기준 · 처방약 1 · 영양제 4</span></div>
+      <div class="slot">
+        <div class="slot-l"><b>아침</b><span>07:00</span></div>
+        <div>
+          <div class="dose rx"><span class="t">06:30</span><span class="nm"><b>씬지로이드</b><span class="tagn new">새로</span><small>처방약 · 아침 식전(공복)</small></span><span class="ck"></span></div>
+          <div class="dose"><span class="t"><s>07:30</s>07:00</span><span class="nm">뉴라이프 뉴트리션 종합비타민16<span class="tagn pend">승인 대기</span><small>종합비타민</small></span><span class="ck"></span></div>
+          <div class="dose"><span class="t">07:30</span><span class="nm">GC녹십자웰빙 초임계 알티지 오메가3<small>오메가3</small></span><span class="ck"></span></div>
+        </div>
+      </div>
+      <div class="slot">
+        <div class="slot-l"><b>점심</b><span>12:00</span></div>
+        <div>
+          <div class="dose"><span class="t"><s>19:30</s>12:30</span><span class="nm">대원헬스 철분35<span class="tagn pend">승인 대기</span><small>철분</small></span><span class="ck"></span></div>
+        </div>
+      </div>
+      <div class="slot">
+        <div class="slot-l"><b>저녁</b><span>19:00</span></div>
+        <div>
+          <div class="dose"><span class="t"><s>07:30</s>19:00</span><span class="nm">Calcium 600mg<span class="tagn pend">승인 대기</span><small>칼슘+비타민 D</small></span><span class="ck"></span></div>
+        </div>
+      </div>
+      <div class="bag-n"><span class="tagn pend" style="margin:0">승인 대기</span>승인하면 바뀌는 시간 · 지운 숫자가 지금 시간</div>
+    </div>
+
+    <div class="rxinfo">
+      <h4>처방 정보</h4>
+      <dl>
+        <dt>약</dt><dd>씬지로이드정0.1mg 1정</dd>
+        <dt>복용</dt><dd>1일 1회 · 아침 식전(공복)</dd>
+        <dt>기간</dt><dd>30일분 · 12/1~12/30</dd>
+        <dt>약국</dt><dd>행복온누리약국 · 조제일자 2026-12-01</dd>
+      </dl>
+    </div>
+    <div class="mine">
+      <h4>내 영양제 <span>식약처 신고 제품</span></h4>
+      <ul>
+        <li><b>뉴라이프 뉴트리션 종합비타민16</b><span>코스맥스엔비티(주) · 200700170351428</span></li>
+        <li><b>GC녹십자웰빙 초임계 알티지 오메가3</b><span>주식회사 노바렉스2공장 · 200600200081475</span></li>
+        <li><b>Calcium 600mg</b><span>(주)서흥 · 200400200061000</span></li>
+        <li><b>대원헬스 철분35</b><span>대원헬스케어 주식회사 2공장 · 20172880193513</span></li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script>
+/* 4-week strip: 30 days, 12/1 is Tuesday. Marks as in the current recorded run (amber = 승인 요청, red = 거절 있음). */
+const marks={1:'a',4:'a',9:'r',12:'a',17:'a',21:'a',23:'a',26:'a'};
+const dow=d=>(d+1)%7; // 0=Sun ... 12/1 -> 2 (Tue)
+const weeks=[[1,6,'1주','12/1–12/6'],[7,13,'2주','12/7–13'],[14,20,'3주','12/14–20'],[21,27,'4주','12/21–27'],[28,30,'','12/28–30']];
+const strip=document.getElementById('strip');
+for(const [a,b,lab,range] of weeks){
+  const w=document.createElement('div');w.className='wk';
+  w.innerHTML=`<div class="wl">${lab?`<b>${lab}</b> · `:''}${range}</div>`;
+  const ds=document.createElement('div');ds.className='days';
+  for(let d=a;d<=b;d++){
+    const m=marks[d];const wd=dow(d);
+    ds.insertAdjacentHTML('beforeend',`<div class="day${d===1?' cur':''}${wd===0||wd===6?' we':''}">${d}<span class="dt">${m?`<i class="${m}"></i>`:''}</span></div>`);
+  }
+  w.appendChild(ds);strip.appendChild(w);
+}
+</script>
+</body>
+</html>
