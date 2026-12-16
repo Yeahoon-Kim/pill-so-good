@@ -96,6 +96,8 @@
   .day .b.ask { background: var(--ask-dot); }
   .day .b.rej { background: var(--warn); }
   .day .b.none { background: var(--line); }
+  .day.fut .b { background: #d9dfdc; height: 4px !important; }
+  .day.fut .n { color: var(--faint); }
   .day .n { font-size: 12px; color: var(--sub); line-height: 1; font-variant-numeric: tabular-nums; }
   .day.cur .b { box-shadow: 0 0 0 2px #f9f8f3, 0 0 0 4px var(--gd); }
   .day.cur .n { color: var(--gd); font-weight: 800; }
@@ -149,7 +151,10 @@
                padding: 0 0 0 40px; overflow: hidden; overflow: clip; position: relative; }   /* clip: never a scroll target for scrollIntoView */
 
   /* time rail */
-  #rail { min-height: 0; overflow-y: auto; padding: 28px 6px 28px 0; }
+  #rail { min-height: 0; overflow: hidden; padding: 28px 6px 20px 0; display: flex; flex-direction: column; }
+  .rsched { flex: 0 1 auto; min-height: 180px; overflow-y: auto; padding-right: 6px; }   /* the long schedule scrolls inside; the sections below stay on screen */
+  .rfoot { flex: 0 0 auto; max-height: 52%; overflow-y: auto; padding-right: 6px; }
+  .rfoot > .rsec:first-child { margin-top: 18px; }
   .h2 { font-size: 18px; font-weight: 800; letter-spacing: -.01em; margin: 0; }
   .cap { font-size: 13px; color: var(--sub); }
   .rl { position: relative; margin-top: 16px; padding-left: 22px; }
@@ -477,12 +482,14 @@
     #setbtn .sum { max-width: 260px; }
   }
   @media (max-width: 1300px) {
-    :root { --rail: 220px; --phone: 410px; --overlap: 40px; }
+    :root { --rail: 216px; --phone: 400px; --overlap: 36px; }
+    main.stage { column-gap: 20px; padding-left: 24px; }
+    #right { margin-right: 20px; padding-right: 26px; }
     .legend { display: none; }
     .nav button { padding: 0 10px; }
     #persona .txt { display: none; }
   }
-  @media (max-width: 1100px) {
+  @media (max-width: 1180px) {
     body { overflow: auto; height: auto; }
     html { height: auto; }
     .ctrl { height: auto; flex-wrap: wrap; padding: 10px 16px; }
@@ -491,7 +498,8 @@
     #phone { height: 760px; width: min(506px, 100%); margin: 16px auto 0; }
     .scr { padding-bottom: 0; }
     #right { margin: 0; padding: 24px; border-left: 1px solid #e8e5da; border-radius: 24px; overflow: visible; background-image: none; }
-    #rail { order: 3; overflow: visible; }
+    #rail { order: 3; overflow: visible; display: block; }
+    .rsched, .rfoot { overflow: visible; max-height: none; }
     #livebar { flex-wrap: wrap; padding: 8px 16px; }
   }
 </style>
@@ -691,6 +699,29 @@ function quietWhy(st) {
   if (st.type === "supplement_added") return g.route === "skip" ? "이미 목록에 있는 영양제 · 새로 넣지 않음" : first(r, 40);
   if (st.type === "routine_check") return /경고만/.test(r) ? "참고 정보 · '경고만' 설정이라 따로 알리지 않음" : "새로 생긴 간격·상한 문제 없음";
   return first(r, 40);
+}
+
+// "왜" text: model/gate strings can carry internal tool names or gate wording; show plain Korean instead (display only)
+const TOOL_KO = { update_schedule: "시간표 변경안", notify: "알림", pause_supplement: "영양제 쉬기 제안", add_supplement: "영양제 추가안", confirm_item: "제품 확인 질문",
+                  ask_pharmacist: "약사 질문", draft_schedule: "시간표 초안", schedule_refill: "재처방 준비" };
+function whyText(st) {
+  let r = String(st.reason || "").trim();
+  if (!r) return r;
+  const m = r.match(/^(.+?):\s*((?:[a-z]+_[a-z_]+|notify)(?:,\s*(?:[a-z]+_[a-z_]+|notify))*)$/);
+  if (m) {
+    const what = [...new Set(m[2].split(/,\s*/).map((t) => TOOL_KO[t] || "확인 사항"))].join(" · ");
+    return `${m[1]} 점검 결과, 확인할 일이 있어 ${what}을(를) 만들었습니다. 승인한 것만 실제로 반영돼요.`;
+  }
+  if (S.mode === "live" && String(st.decider || "").startsWith("규칙") && r === ((st.gate || {}).reason || "")) {   // rule gate just echoes the event: say what it did
+    if (st.type === "dose_due") return "정해진 복용 시간이 되어 알림을 보냈습니다. 답이 정해진 일이라 규칙으로 처리했고 AI는 쓰지 않았습니다.";
+    if (st.type === "dose_taken") return "먹었다는 기록을 남기고 남은 약 개수를 줄였습니다. 규칙으로 처리했고 AI는 쓰지 않았습니다.";
+  }
+  if (/에이전트가 해석·점검/.test(r)) return `${r.replace(/:.*$/, "")}이라 비서가 직접 살펴보고 점검했습니다.`;
+  if (r.includes(" → ")) {
+    const [a, b] = r.split(" → ");
+    return `${a}. 그래서 ${b.replace(/을\s*에이전트가 제안/, "을 비서가 제안했습니다").replace(/에이전트가/g, "비서가")}`.replace(/\.\.$/, ".");
+  }
+  return r === ((st.gate || {}).reason || "") ? r.replace(/에이전트/g, "비서").replace(/규칙 관문/g, "규칙 점검") : r;
 }
 
 function stockLine(s) {
@@ -1122,7 +1153,7 @@ function judgeCard(st) {
   else if (st.type === "dose_untaken") h += `<div class="scene">${esc(undoText(st))}</div>`;
   else if (st.type === "dose_taken") h += `<div class="scene">먹었어${takenNames(st) ? " · " + esc(takenNames(st)) : ""}${(st.event || {}).slot ? ` · ${esc(md(day(st.event.slot)))} ${esc(hm(st.event.slot))} 회차` : ""}</div>`;
   else if (!["dose_due", "prescription_added", "supplement_added", "setup"].includes(st.type) && st.text) h += `<div class="scene">${esc(st.text)}</div>`;
-  if (st.reason && st.type !== "profile") h += `<div class="lbl">왜</div><p class="why">${esc(st.reason)}</p>`;
+  if (st.reason && st.type !== "profile") h += `<div class="lbl">왜</div><p class="why">${esc(whyText(st))}</p>`;
 
   let L = "", R = "";
   if ((st.plain_steps || []).length) L += `<div class="lbl">비서가 한 일 <span class="cap">순서대로${st.tools.length ? ` · 도구 호출 ${st.tools.length}개` : ""}</span></div>
@@ -1262,9 +1293,9 @@ function renderRail() {
   if (!state) { el.innerHTML = `<div class="empty">이 기록에는 상태 정보가 없습니다.</div>`; return; }
   // correction controls act on the current state: live, nothing waiting, the latest item selected
   const canEdit = S.mode === "live" && !v.pending && (!st || st === v.steps[v.steps.length - 1]);
-  const keepTop = S.lastSel === S.sel ? el.scrollTop : 0;
-  el.innerHTML = railSchedule(st, state, canEdit) + quietKey(st) + railPanels(st, state, canEdit);
-  el.scrollTop = keepTop;
+  const old = el.querySelector(".rsched"), keepTop = S.lastSel === S.sel && old ? old.scrollTop : 0;
+  el.innerHTML = `<div class="rsched">${railSchedule(st, state, canEdit)}</div><div class="rfoot">${quietKey(st)}${railPanels(st, state, canEdit)}</div>`;
+  el.querySelector(".rsched").scrollTop = keepTop;
   el.querySelectorAll("[data-jump]").forEach((b) => b.onclick = () => { S.sel = b.dataset.jump; renderAll(); });
   el.querySelectorAll("details[data-rp]").forEach((d) => d.ontoggle = () => { S.open["rp:" + d.dataset.rp] = d.open; });
   bindFixers(el);
@@ -1310,6 +1341,8 @@ function renderStrip(steps, st) {      // 4-week strip: one bar per day, height 
   if (!days.length) { $("strip").innerHTML = ""; return; }
   const all = [];
   for (let t = new Date(days[0] + "T12:00"), d1 = new Date(days[days.length - 1] + "T12:00"); t <= d1; t = new Date(t.getTime() + 864e5)) all.push(isoDay(t));
+  for (let t = new Date(all[all.length - 1] + "T12:00"); all.length < 28;) { t = new Date(t.getTime() + 864e5); all.push(isoDay(t)); }   // short run: pad to 4 weeks with faint "not yet" ticks
+  const last = days[days.length - 1];
   const cur = st ? day(st.at) : null, per = {};
   for (const s of steps) (per[day(s.at)] = per[day(s.at)] || []).push(s);
   const max = Math.max(1, ...Object.values(per).map((x) => x.length));
@@ -1326,7 +1359,7 @@ function renderStrip(steps, st) {      // 4-week strip: one bar per day, height 
       const tip = its.filter((s) => s.cards.length || ["prescription_added", "supplement_added", "prescription_ended", "stock_low", "profile", "routine_check", "life_changed"].includes(s.type))
         .map((s) => `${hm(s.at)} ${s.type_label} · ${kindOf(s).badge}`).join("\n");
       const hgt = its.length ? 6 + Math.round(30 * its.length / max) : 3;
-      return `<button class="day ${d === cur ? "cur" : ""}" data-day="${d}" ${its.length ? "" : "disabled"} title="${esc(fmtDay(d) + ` · ${its.length}개` + (tip ? "\n" + tip : ""))}" aria-label="${esc(fmtDay(d))}">
+      return `<button class="day ${d === cur ? "cur" : ""}${d > last ? " fut" : ""}" data-day="${d}" ${its.length ? "" : "disabled"} title="${esc(fmtDay(d) + (d > last ? " · 아직 일이 없어요" : ` · ${its.length}개`) + (tip ? "\n" + tip : ""))}" aria-label="${esc(fmtDay(d))}">
         <span class="b ${rej ? "rej" : ask ? "ask" : its.length ? "" : "none"}" style="height:${hgt}px"></span><span class="n">${+d.slice(8, 10)}</span></button>`;
     }).join("") + `</div></div>`;
   }
