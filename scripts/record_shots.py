@@ -37,9 +37,9 @@ FIXTURE = ROOT / "fixtures" / "scenario_demo.json"
 HONGSAM = ROOT / "fixtures" / "images" / "mock_label_hongsam_mild.png"
 SYNTHROID = ROOT / "fixtures" / "images" / "mock_rx_bag_synthroid.png"
 MODEL = "anthropic:claude-haiku-5-5"
-# Playwright records CSS pixels (deviceScaleFactor is not in the video), so the page is laid out as 1280x720 and drawn
-# with CSS zoom 1.5 into a 1920x1080 viewport.
-ZOOM = 1.5
+# Playwright records CSS pixels (deviceScaleFactor is not in the video). The phone-first layout (12/16) is designed for
+# 1920x1080 itself, so no zoom (the old layout was laid out at 1280x720 and drawn with CSS zoom 1.5).
+ZOOM = 1.0
 VIEW = {"width": 1920, "height": 1080}
 
 CURSOR_JS = """const ZOOM = __ZOOM__;
