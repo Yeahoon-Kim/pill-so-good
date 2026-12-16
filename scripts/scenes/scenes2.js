@@ -4,7 +4,7 @@
    Palette and logo follow the explainer cover (submission/explainer/index.html). */
 const P={g:'#1f6b62',g2:'#164f48',g3:'#2f8a7d',mint:'#e4f1ee',ink:'#14201d',sub:'#56605c',line:'#dcdfdb',
   amb:'#94600a',ambbg:'#fdf2dc',red:'#b0281f',redbg:'#fbe8e5',blue:'#2457a6',bluebg:'#e8eefa',cream:'#f6f5f0'};
-const GITHUB=new URLSearchParams(location.search).get('gh')||'github.com/<공개 저장소 주소>';
+const GITHUB=new URLSearchParams(location.search).get('gh')||'github.com/Yeahoon-Kim/pill-so-good';
 let _lid=0;
 function logoSVG(fill='#fff'){const id='lg'+(_lid++);return `<svg viewBox="0 0 120 64" style="position:static;width:100%;height:auto;display:block"><defs><mask id="${id}"><rect width="120" height="64" fill="#fff"/><circle cx="45" cy="18" r="7" fill="#000"/><circle cx="75" cy="18" r="7" fill="#000"/><circle cx="60" cy="34" r="17" fill="#000"/><path d="M49 47l-5 7M71 47l5 7" stroke="#000" stroke-width="4.5" stroke-linecap="round"/><path d="M60 34V24M60 34l7 4" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="60" cy="34" r="2.4" fill="#fff"/></mask></defs><rect x="2" y="2" width="116" height="60" rx="30" fill="${fill}" mask="url(#${id})"/></svg>`}
 const cue=(C,i,d)=>C[i]!==undefined?C[i]:d;
@@ -198,7 +198,7 @@ SCENES.end=function(root,D,C){
   const l1=L(430,'약이 바뀔 때마다 따져야 했던 계산은,',52,'#cfe8e2');
   const l2=L(505,'이제 <span style="color:#fff">Pill so good</span>에게 맡겨주세요.',52,'#cfe8e2');
   const l3=L(610,'여러분의 건강을 책임지겠습니다.',60,'#fff');
-  const gh=div(root,`left:660px;top:760px;width:600px;padding:18px 0;border-radius:999px;background:#fff;color:${P.g};text-align:center;font-size:34px;font-weight:900`,GITHUB);
+  const gh=div(root,`left:510px;top:760px;width:900px;padding:18px 0;border-radius:999px;white-space:nowrap;background:#fff;color:${P.g};text-align:center;font-size:34px;font-weight:900`,GITHUB);
   const tm=div(root,'left:0;top:870px;width:1920px;text-align:center;color:#cfe8e2;font-size:32px','LangChain Personal Agent Hackathon · 팀 MLML');
   const fine=div(root,'left:0;top:990px;width:1920px;text-align:center;color:rgba(255,255,255,.7);font-size:26px','모의 데이터 · 의료 판단이 아니며 복용 결정은 약사·의사와 상담하세요');
   const a=cue(C,0,.3), b=cue(C,1,5), mid=a+(b-a)*0.48;

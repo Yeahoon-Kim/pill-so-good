@@ -20,3 +20,4 @@ submission/video/
 
 # 설명서 쪽 확인용 PNG(build_explainer.py가 다시 만듦)
 submission/explainer/pages/
+dist/
