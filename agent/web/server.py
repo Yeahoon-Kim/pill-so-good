@@ -35,6 +35,7 @@ FIXTURES = [ROOT / "fixtures" / "scenario_demo.json", ROOT / "fixtures" / "scena
             ROOT / "fixtures" / "scenario_digest.json"]
 DEFAULT_TRACK = "demo"
 INDEX = Path(__file__).with_name("index.html")
+FONTS = Path(__file__).with_name("fonts")      # Pretendard subset (OFL, fonts/LICENSE.txt): served locally, no CDN
 RUNS = ROOT / "runs"
 
 
@@ -664,6 +665,13 @@ def make_handler(app: App):
             url = urlparse(self.path)
             if url.path in ("/", "/index.html"):
                 self._send(HTTPStatus.OK, INDEX.read_bytes(), "text/html; charset=utf-8")
+            elif url.path.startswith("/fonts/"):          # whitelist of the files in fonts/, never a path join
+                name = url.path[len("/fonts/"):]
+                files = {f.name: f for f in FONTS.glob("*.woff2")} if FONTS.is_dir() else {}
+                if name in files:
+                    self._send(HTTPStatus.OK, files[name].read_bytes(), "font/woff2")
+                else:
+                    self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             elif url.path == "/api/live/progress":       # answered while a POST holds the lock
                 self._json(HTTPStatus.OK, app.progress.snapshot())
             elif url.path == "/api/products":             # '영양제 추가' suggestions over the whole catalog (no lock)

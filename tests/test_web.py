@@ -1,6 +1,7 @@
 """Web screen API, offline (stub model): live session with a person's approve/reject, off-script input, notify-level
 switch, recorded-run view, and the HTTP layer."""
 import json
+import re
 import threading
 import time
 import urllib.error
@@ -118,6 +119,13 @@ def test_http_layer(tmp_path):
         status, html = call("/")
         assert status == 200 and "영양제 비서".encode() in html
         assert b'src="http' not in html and b'href="http' not in html and b"@import" not in html   # works offline
+        for font in re.findall(rb'url\("?/fonts/([^")]+)', html):       # bundled Pretendard, served locally
+            status, body = call("/fonts/" + font.decode())
+            assert status == 200 and body[:4] == b"wOF2"
+        for bad in ("/fonts/..%2Fserver.py", "/fonts/../server.py", "/fonts/LICENSE.txt"):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                call(bad)
+            assert e.value.code == 404
         meta = json.loads(call("/api/meta")[1])
         assert {t["id"] for t in meta["tracks"]} >= {"main", "P1", "refill", "antibiotic", "rejected"}
         assert any(r["path"] == "runs/step2_haiku_x3/run1" for r in meta["runs"])
