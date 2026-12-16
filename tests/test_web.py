@@ -302,3 +302,18 @@ def test_live_mine_starts_blank_with_own_age_and_takes_own_inputs(app, tmp_path)
         v = app.post("/api/live/decide", {"decisions": {"*": "approve"}})
     v = app.post("/api/live/prescription", {"text": "[약국] 씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분"})
     assert v["pending"] and "update_schedule" in {a["tool"] for a in v["pending"]["actions"]}
+
+
+def test_live_late_track_is_in_menu_and_replays_clean(app, tmp_path):
+    """모의 사용자 2 ('late', fixtures/live_late.json): in the live menu, 10 scripted events, zero failures under the stub."""
+    from pathlib import Path
+    from agent.run import run_once
+    from agent.stub_model import RuleBasedChatModel
+    meta = app.meta()
+    late = next(m for m in meta["menu"] if m["id"] == "late")
+    assert late["events"] == 10 and "P2" not in [m["id"] for m in meta["menu"]]
+    fx = json.loads((Path(__file__).resolve().parents[1] / "fixtures" / "live_late.json").read_text(encoding="utf-8"))
+    rows = run_once(fx, RuleBasedChatModel(), tmp_path / "late")
+    assert len(rows) == 16
+    bad = [r for r in rows if not r.get("pass")]
+    assert not bad, [(r["event"], r.get("why")) for r in bad]

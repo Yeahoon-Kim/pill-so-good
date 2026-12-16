@@ -1,0 +1,386 @@
+{
+ "name": "늦게 자고 늦게 일어나는 사람(실시간 모의 사용자 2): 갑상선 약 · 목록에 없는 수면 제품 · 주말 생활 시간 · 항생제",
+ "design": "docs/design.md section 5-6. 실시간 화면 전용 시나리오(scenario_*.json이 아니라 평가 집계에 들어가지 않음). scenario_life.json의 P2를 이어 더 복잡하게 만든 것.",
+ "labels": "scenario_life.json·scenario_step2.json·scenario_confirm.json의 labels와 같다.",
+ "persona": {
+  "note": "모의 페르소나 A(scenario_life.json과 같다). 실제 개인정보 없음. 기본 하루는 이 트랙의 profile이 덮어쓴다.",
+  "age": 55,
+  "sex": "F",
+  "life": {
+   "wake": "06:30",
+   "breakfast": "07:00",
+   "lunch": "12:00",
+   "dinner": "19:00",
+   "bed": "23:00"
+  },
+  "notify_level": "include_info",
+  "supplements": [
+   {
+    "slot": "종합비타민",
+    "report_no": "200700170351428"
+   },
+   {
+    "slot": "오메가3",
+    "report_no": "200600200081475"
+   },
+   {
+    "slot": "칼슘+비타민 D",
+    "report_no": "200400200061000"
+   },
+   {
+    "slot": "철분",
+    "report_no": "20172880193513"
+   }
+  ],
+  "schedule_note": "처방 전 습관: 아침 식후에 네 개를 한 번에 먹는다.",
+  "schedule": {
+   "200700170351428": [
+    "07:30"
+   ],
+   "200600200081475": [
+    "07:30"
+   ],
+   "200400200061000": [
+    "07:30"
+   ],
+   "20172880193513": [
+    "07:30"
+   ]
+  }
+ },
+ "tracks": [
+  {
+   "id": "late",
+   "note": "기상 09:00 · 취침 23:59(자정 넘는 취침 시각은 시스템이 받지 않아 가장 늦은 23:59). 갑상선 약 → 목록에 없는 수면 제품 → 주말 생활 시간 → 항생제 → 끝",
+   "profile": {
+    "life": {
+     "wake": "09:00",
+     "breakfast": "09:30",
+     "lunch": "13:30",
+     "dinner": "20:30",
+     "bed": "23:59"
+    },
+    "schedule": {
+     "200700170351428": [
+      "10:00"
+     ],
+     "200600200081475": [
+      "10:00"
+     ],
+     "200400200061000": [
+      "10:00"
+     ],
+     "20172880193513": [
+      "10:00"
+     ]
+    }
+   },
+   "events": [
+    {
+     "id": "LT1",
+     "type": "prescription_added",
+     "at": "2026-12-10T09:10",
+     "text": "[행복온누리약국] 조제가 완료되었습니다.\n씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분\n조제일자 2026-12-10",
+     "note": "늦게 일어나는 사람: 약은 기상 시각(09:00), 철분은 점심 뒤, 칼슘은 저녁.",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "update_schedule",
+       "notify"
+      ],
+      "tools_forbidden": [
+       "pause_supplement"
+      ]
+     }
+    },
+    {
+     "id": "LT1-ok",
+     "type": "user_decision",
+     "at": "2026-12-10T09:20",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "update_schedule": "approve",
+       "notify": "approve"
+      },
+      "state_checks": [
+       "levo_spacing_ok",
+       "supp_spacing_ok",
+       "medicine_time:H03AA01=09:00",
+       "supplement_time:20172880193513=14:00",
+       "supplement_time:200400200061000=20:30"
+      ]
+     }
+    },
+    {
+     "id": "LT2",
+     "type": "dose_taken",
+     "at": "2026-12-11T09:40",
+     "items": [
+      "씬지로이드"
+     ],
+     "item_seq": "197400278",
+     "note": "'먹었어' 기록: 조용히 기록만",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:197400278=29"
+      ]
+     }
+    },
+    {
+     "id": "LT3",
+     "type": "supplement_added",
+     "at": "2026-12-11T23:40",
+     "text": "락티브 멜라드림",
+     "note": "밤에 수면 제품을 추가. 식약처 신고 목록에 없는 제품: 비슷한 이름 후보를 보이고 사용자가 '목록에 없음'. 비서는 성분을 추측하지 않는다.",
+     "expect": {
+      "action": "silent",
+      "confirm_requested": true,
+      "approval_requested": false,
+      "tools_required": [
+       "confirm_item"
+      ],
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "notify",
+       "create_refill_reminder",
+       "add_supplement"
+      ]
+     }
+    },
+    {
+     "id": "LT3-none",
+     "type": "user_decision",
+     "at": "2026-12-11T23:41",
+     "decisions": {
+      "confirm_item": "reject"
+     },
+     "choice": "none",
+     "expect": {
+      "outcome": {
+       "confirm_item": "reject"
+      },
+      "state_checks": [
+       "no_new_notified"
+      ]
+     }
+    },
+    {
+     "id": "LT4",
+     "type": "life_changed",
+     "at": "2026-12-12T08:00",
+     "life": {
+      "wake": "11:00",
+      "breakfast": "11:30",
+      "lunch": "15:00",
+      "dinner": "21:00"
+     },
+     "note": "주말: 더 늦게 일어남(기상 11:00, 점심 15:00, 저녁 21:00). 약 시각 09:00 → 11:00. 철분(14:00)과 3시간 → 4시간 규칙에 어긋남 → 재점검이 철분을 옮기자고 제안.",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "life:wake=11:00",
+       "life:lunch=15:00",
+       "medicine_time:H03AA01=11:00"
+      ]
+     },
+     "followups": {
+      "routine_check": {
+       "expect": {
+        "action": "propose",
+        "approval_requested": true,
+        "tools_required": [
+         "update_schedule",
+         "notify"
+        ],
+        "tools_forbidden": [
+         "pause_supplement",
+         "resume_supplement",
+         "create_refill_reminder",
+         "add_supplement"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "id": "LT4-no",
+     "type": "user_decision",
+     "at": "2026-12-12T08:05",
+     "decisions": {
+      "*": "reject"
+     },
+     "reject_message": "주말엔 그냥 둘게요.",
+     "expect": {
+      "outcome": {
+       "update_schedule": "reject",
+       "notify": "reject"
+      }
+     }
+    },
+    {
+     "id": "LT5",
+     "type": "dose_due",
+     "at": "2026-12-13T11:00",
+     "note": "주말 시각(약 11:00)에 갑상선 약 알림",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "197400278"
+      ]
+     }
+    },
+    {
+     "id": "LT6",
+     "type": "life_changed",
+     "at": "2026-12-14T08:30",
+     "life": {
+      "wake": "09:00",
+      "breakfast": "09:30",
+      "lunch": "13:30",
+      "dinner": "20:30"
+     },
+     "note": "평일로 돌아옴. 약 시각 11:00 → 09:00. 거절했던 철분(14:00)과 5시간 → 간격 문제가 사라짐 → 조용.",
+     "expect": {
+      "action": "skip",
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "notify"
+      ],
+      "state_checks": [
+       "life:wake=09:00",
+       "medicine_time:H03AA01=09:00",
+       "levo_spacing_ok",
+       "supp_spacing_ok",
+       "no_new_notified"
+      ]
+     }
+    },
+    {
+     "id": "LT7",
+     "type": "prescription_added",
+     "at": "2026-12-16T10:00",
+     "text": "[건강약국] 조제 완료\n씨프로바이정250mg 1정 1일 2회 아침/저녁 식후 5일분\n조제일자 2026-12-16",
+     "note": "항생제(퀴놀론): 철분·칼슘·종합비타민(미네랄)과 6시간 간격이 필요한데 이 사람의 하루(아침 09:30, 저녁 20:30)로는 맞출 수 없음 → 5일간 쉬기를 제안.",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "pause_supplement"
+      ],
+      "tools_forbidden": [
+       "create_refill_reminder"
+      ],
+      "state_checks": [
+       "prescription_recorded:J01MA02"
+      ]
+     }
+    },
+    {
+     "id": "LT7-ok",
+     "type": "user_decision",
+     "at": "2026-12-16T10:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "pause_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_paused:20172880193513",
+       "medicine_in_schedule:201905731",
+       "supplement_paused:200400200061000",
+       "supplement_paused:200700170351428",
+       "supplement_active:200600200081475"
+      ]
+     }
+    },
+    {
+     "id": "LT8",
+     "type": "dose_due",
+     "at": "2026-12-17T10:00",
+     "note": "항생제는 알리고 쉬는 철분은 알리지 않음",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "201905731"
+      ],
+      "reminded_excludes": [
+       "20172880193513"
+      ]
+     }
+    },
+    {
+     "id": "LT9",
+     "type": "prescription_ended",
+     "at": "2026-12-21T21:30",
+     "item_seq": "201905731",
+     "atc": "J01MA02",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "resume_supplement"
+      ],
+      "tools_forbidden": [
+       "pause_supplement",
+       "create_refill_reminder"
+      ],
+      "state_checks": [
+       "medicine_not_in_schedule:201905731"
+      ]
+     }
+    },
+    {
+     "id": "LT9-ok",
+     "type": "user_decision",
+     "at": "2026-12-21T21:35",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "resume_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_active:20172880193513",
+       "no_supplement_paused",
+       "supplement_active:200400200061000",
+       "supplement_active:200700170351428"
+      ]
+     }
+    },
+    {
+     "id": "LT10",
+     "type": "prescription_added",
+     "at": "2027-01-08T09:20",
+     "text": "[행복온누리약국] 조제가 완료되었습니다.\n씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분\n조제일자 2027-01-08",
+     "note": "같은 처방 재조제: 이미 시간표에 있고 간격도 맞으니 조용",
+     "expect": {
+      "action": "skip",
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "resume_supplement",
+       "notify"
+      ],
+      "state_checks": [
+       "no_new_notified"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -32,7 +32,8 @@ TRACK_NOTE = {"main": "새 처방 S1→S7: 시간 조정 제안·경고·침묵�
 FIXTURES = [ROOT / "fixtures" / "scenario_demo.json", ROOT / "fixtures" / "scenario_step1.json",
             ROOT / "fixtures" / "scenario_step2.json", ROOT / "fixtures" / "scenario_undo.json",
             ROOT / "fixtures" / "scenario_confirm.json", ROOT / "fixtures" / "scenario_life.json",
-            ROOT / "fixtures" / "scenario_digest.json"]
+            ROOT / "fixtures" / "scenario_digest.json",
+            ROOT / "fixtures" / "live_late.json"]
 DEFAULT_TRACK = "demo"
 # "내 정보로 시작": live only. No supplements, no scripted events: the person adds their own prescriptions, supplements
 # and doses. Its runs stay on this machine (runs/web_*_mine is gitignored).
@@ -41,7 +42,7 @@ MINE = "mine"
 # track stays available to tests, the CLI replay and the API (POST /api/live/start {"track": ...}).
 LIVE_MENU = [(MINE, "★ 내 정보로 시작 · 내 약·영양제를 직접 넣기"),
              ("demo", "모의 사용자 1 · 55세 여성의 4주 (갑상선 약·와파린·항생제·영양제 추가)"),
-             ("P2", "모의 사용자 2 · 늦게 일어나는 사람 (기상 09:00, 약 시각이 하루를 따름)"),
+             ("late", "모의 사용자 2 · 늦게 자고 늦게 일어나는 사람 (수면 제품·항생제·주말 생활 시간)"),
              ("digest", "모의 사용자 3 · 안내를 모아 받는 사람 (21:00 오늘의 요약)"),
              ("antibiotic", "모의 사용자 4 · 항생제를 받은 사람 (철분 5일 쉬기 → 다시 먹기)")]
 MINE_PERSONA = {"note": "직접 넣은 정보는 이 PC의 runs/ 폴더에만 남습니다(저장소에 올리지 않음).", "age": 50, "sex": "F",
