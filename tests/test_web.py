@@ -283,3 +283,21 @@ def test_live_add_supplement_card_evidence_and_revert(app):
     assert not any(s["report_no"] == "200400150831812" for s in v["current_state"]["supplements"])
     v = app.post("/api/live/add_supplement", {"text": "대원헬스 철분35"})          # already in her list: gate, quiet
     assert v["steps"][-1]["mark"] == "건너뜀" and v["pending"] is None
+
+
+def test_live_mine_starts_blank_with_own_age_and_takes_own_inputs(app, tmp_path):
+    """'내 정보로 시작': no supplements, no scripted events, the person's age/sex; their own inputs drive the agent."""
+    assert "mine" in {t["id"] for t in app.meta()["tracks"]}
+    with pytest.raises(ApiError):
+        app.post("/api/live/start", {"track": "mine", "me": {"age": "abc", "sex": "F"}})
+    v = app.post("/api/live/start", {"track": "mine", "me": {"age": 62, "sex": "M"}})
+    assert v["track"] == "mine" and v["next_event"] is None and v["clock"]
+    assert v["persona"]["text"].startswith("62세 남성 · 내 정보로 시작")
+    assert (tmp_path / v["run_dir"].split("/")[-1]).name.endswith("_mine")
+    with pytest.raises(ApiError):
+        app.post("/api/live/next", {})                            # nothing scripted
+    v = app.post("/api/live/add_supplement", {"text": "뼈 건강엔 칼슘마그네슘", "report_no": "200400150831812"})
+    if v["pending"]:
+        v = app.post("/api/live/decide", {"decisions": {"*": "approve"}})
+    v = app.post("/api/live/prescription", {"text": "[약국] 씬지로이드정0.1mg 1정 / 1일 1회 아침 식전(공복) / 30일분"})
+    assert v["pending"] and "update_schedule" in {a["tool"] for a in v["pending"]["actions"]}

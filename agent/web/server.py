@@ -34,6 +34,12 @@ FIXTURES = [ROOT / "fixtures" / "scenario_demo.json", ROOT / "fixtures" / "scena
             ROOT / "fixtures" / "scenario_confirm.json", ROOT / "fixtures" / "scenario_life.json",
             ROOT / "fixtures" / "scenario_digest.json"]
 DEFAULT_TRACK = "demo"
+# "내 정보로 시작": live only. No supplements, no scripted events: the person adds their own prescriptions, supplements
+# and doses. Its runs stay on this machine (runs/web_*_mine is gitignored).
+MINE = "mine"
+MINE_PERSONA = {"note": "직접 넣은 정보는 이 PC의 runs/ 폴더에만 남습니다(저장소에 올리지 않음).", "age": 50, "sex": "F",
+                "life": {"wake": "06:30", "breakfast": "07:00", "lunch": "12:00", "dinner": "19:00", "bed": "23:00"},
+                "notify_level": "include_info", "supplements": [], "schedule": {}}
 INDEX = Path(__file__).with_name("index.html")
 FONTS = Path(__file__).with_name("fonts")      # Pretendard subset (OFL, fonts/LICENSE.txt): served locally, no CDN
 RUNS = ROOT / "runs"
@@ -203,6 +209,19 @@ def read_photo(body: dict) -> dict:
         raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
 
 
+def mine_profile(me: dict) -> dict:
+    try:
+        age = int(me.get("age", MINE_PERSONA["age"]))
+    except (TypeError, ValueError):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "나이는 숫자로 적어 주세요.") from None
+    if not 1 <= age <= 120:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "나이는 1~120 사이로 적어 주세요.")
+    sex = me.get("sex", MINE_PERSONA["sex"])
+    if sex not in ("F", "M"):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "성별을 골라 주세요.")
+    return {"age": age, "sex": sex}
+
+
 class ApiError(Exception):
     def __init__(self, status: int, message: str):
         super().__init__(message)
@@ -217,11 +236,17 @@ def tracks() -> dict[str, dict]:
             out[t["id"]] = {"id": t["id"], "fixture": path.relative_to(ROOT).as_posix(), "note": t.get("note") or TRACK_NOTE.get(t["id"], ""),
                             "events": len([e for e in t["events"] if e["type"] != "user_decision"]),
                             "persona": fx["persona"], "track": t}
+    out[MINE] = {"id": MINE, "fixture": "", "note": "내 정보로 시작 · 영양제 0개에서 내 약·영양제를 직접 넣기", "events": 0,
+                 "persona": MINE_PERSONA, "track": {"id": MINE, "events": []}}
     return out
 
 
 def persona_summary(persona: dict) -> dict:
     life = persona.get("life", {})
+    if not persona.get("supplements"):
+        return {"text": f"{persona.get('age')}세 {'여성' if persona.get('sex') == 'F' else '남성'} · 내 정보로 시작 · "
+                        f"아침 {life.get('breakfast')} / 점심 {life.get('lunch')} / 저녁 {life.get('dinner')}",
+                "note": persona.get("note", "")}
     return {"text": f"{persona.get('age')}세 {'여성' if persona.get('sex') == 'F' else '남성'} · 영양제 "
                     f"{len(persona.get('supplements', []))}개("
                     + ", ".join(s["slot"] for s in persona.get("supplements", [])) + ") · "
@@ -275,10 +300,13 @@ def render(records: list[dict], stores: dict[str, StateStore | None], snapshots:
 # --- live mode --------------------------------------------------------------------------------------------------
 
 class Live:
-    def __init__(self, track_id: str, model, label: str, out_dir: Path, progress: Progress | None = None):
+    def __init__(self, track_id: str, model, label: str, out_dir: Path, progress: Progress | None = None,
+                 me: dict | None = None):
         info = tracks().get(track_id)
         if not info:
             raise ApiError(HTTPStatus.NOT_FOUND, f"트랙 {track_id} 없음")
+        if track_id == MINE:          # the person's own age and sex (they set the upper limits); life times via 생활 시간
+            info = {**info, "persona": {**info["persona"], **mine_profile(me or {})}}
         self.track_id, self.label, self.persona = track_id, label, info["persona"]
         self.out = out_dir
         self.out.mkdir(parents=True, exist_ok=True)
@@ -291,7 +319,7 @@ class Live:
         # The fixture's user_decision events are the simulated user's answers: here a person answers instead.
         self.events = [e for e in info["track"]["events"] if e["type"] != "user_decision"]
         self.i, self.n_user, self.n_dec = 0, 0, 0
-        self.clock = (self.events[0].get("at") or "")[:16] if self.events else ""
+        self.clock = (self.events[0].get("at") or "")[:16] if self.events else datetime.now().strftime("%Y-%m-%dT%H:%M")
         self.snapshots: list[dict] = []
         (self.out / "meta.json").write_text(json.dumps(
             {"mode": "live", "model": label, "fixture": info["fixture"], "track": track_id, "persona": self.persona,
@@ -582,7 +610,7 @@ class App:
             model = self.model(body.get("model") or None)
             track = body.get("track") or DEFAULT_TRACK
             out = self.out_root / f"web_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{track}"
-            self.live = Live(track, model, model_label(model), out, self.progress)
+            self.live = Live(track, model, model_label(model), out, self.progress, me=body.get("me"))
             return self.live.view()
         if self.live is None:
             raise ApiError(HTTPStatus.CONFLICT, "실시간 세션이 없습니다. 트랙을 골라 시작해 주세요.")
