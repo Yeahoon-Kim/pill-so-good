@@ -287,7 +287,8 @@ def test_live_add_supplement_card_evidence_and_revert(app):
 
 def test_live_mine_starts_blank_with_own_age_and_takes_own_inputs(app, tmp_path):
     """'내 정보로 시작': no supplements, no scripted events, the person's age/sex; their own inputs drive the agent."""
-    assert "mine" in {t["id"] for t in app.meta()["tracks"]}
+    menu = [t["id"] for t in app.meta()["menu"]]
+    assert menu[0] == "mine" and len(menu) == 5 and set(menu) <= {t["id"] for t in app.meta()["tracks"]}
     with pytest.raises(ApiError):
         app.post("/api/live/start", {"track": "mine", "me": {"age": "abc", "sex": "F"}})
     v = app.post("/api/live/start", {"track": "mine", "me": {"age": 62, "sex": "M"}})

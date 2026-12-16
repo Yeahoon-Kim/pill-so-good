@@ -116,7 +116,7 @@
   #livebar .lvl { font-size: 13px; color: var(--sub); white-space: nowrap; }
   #livebar select { font-size: 14px; padding: 6px 8px; }
   #livebar button { white-space: nowrap; }
-  #track { max-width: 230px; } #model { max-width: 170px; }
+  #track { max-width: 400px; } #model { max-width: 170px; }
   #livebar .vr { width: 1px; height: 28px; background: var(--line); margin: 0 6px; }
   #step { height: 40px; padding: 0 18px; border-radius: 12px; font-size: 15px; white-space: nowrap; box-shadow: 0 6px 14px -8px rgba(31,107,98,.7); }
   #step.waiting:disabled { opacity: 1; background: var(--ask-bg); color: var(--ask); border-color: var(--ask-line); box-shadow: none; }
@@ -1395,9 +1395,10 @@ function renderHeader() {
   $("livebar").hidden = S.mode !== "live";
   if (S.mode === "live" && m) {
     const keep = $("track").value;
-    const opt = (t) => `<option value="${esc(t.id)}" ${v && v.track === t.id ? "selected" : ""}>${t.id === "mine" ? "★ 내 정보로 시작 (영양제 0개에서 직접 넣기)" : `${esc(t.id)} — ${esc(t.note || t.fixture)} (${t.events})`}</option>`;
-    $("track").innerHTML = m.tracks.filter((t) => t.id === "mine").map(opt).join("")
-      + `<optgroup label="모의 사용자 시나리오">${m.tracks.filter((t) => t.id !== "mine").map(opt).join("")}</optgroup>`;
+    // a short menu (the person's own start + four simulated people); a run of another track still shows by name
+    const menu = [...(m.menu || [])];
+    if (v && !menu.some((t) => t.id === v.track)) menu.push({ id: v.track, label: v.track });
+    $("track").innerHTML = menu.map((t) => `<option value="${esc(t.id)}" ${v && v.track === t.id ? "selected" : ""}>${esc(t.label)}${t.events ? ` · 이벤트 ${t.events}개` : ""}</option>`).join("");
     if (!v) $("track").value = keep || "demo";
     $("me").hidden = $("track").value !== "mine";
     $("model").innerHTML = `<option value="">${esc(m.default_model)}</option><option value="stub" ${S.model === "stub" ? "selected" : ""}>stub (키 없이)</option>`;
