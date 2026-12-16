@@ -153,7 +153,7 @@
   /* time rail */
   #rail { min-height: 0; overflow: hidden; padding: 28px 6px 20px 0; display: flex; flex-direction: column; }
   .rsched { flex: 0 1 auto; min-height: 180px; overflow-y: auto; padding-right: 6px; }   /* the long schedule scrolls inside; the sections below stay on screen */
-  .rfoot { flex: 0 0 auto; max-height: 52%; overflow-y: auto; padding-right: 6px; }
+  .rfoot { flex: 0 0 auto; max-height: 34%; overflow-y: auto; padding-right: 6px; }
   .rfoot > .rsec:first-child { margin-top: 18px; }
   .h2 { font-size: 18px; font-weight: 800; letter-spacing: -.01em; margin: 0; }
   .cap { font-size: 13px; color: var(--sub); }
@@ -1295,7 +1295,8 @@ function renderRail() {
   const canEdit = S.mode === "live" && !v.pending && (!st || st === v.steps[v.steps.length - 1]);
   const old = el.querySelector(".rsched"), keepTop = S.lastSel === S.sel && old ? old.scrollTop : 0;
   el.innerHTML = `<div class="rsched">${railSchedule(st, state, canEdit)}</div><div class="rfoot">${quietKey(st)}${railPanels(st, state, canEdit)}</div>`;
-  el.querySelector(".rsched").scrollTop = keepTop;
+  const sch = el.querySelector(".rsched"); sch.scrollTop = keepTop;
+  if (S.lastSel !== S.sel) { const hit = sch.querySelector(".slot.new, .slot.moved"); if (hit) { const bot = hit.getBoundingClientRect().bottom - sch.getBoundingClientRect().top; if (bot > sch.clientHeight) sch.scrollTop = bot - sch.clientHeight + 12; } }
   el.querySelectorAll("[data-jump]").forEach((b) => b.onclick = () => { S.sel = b.dataset.jump; renderAll(); });
   el.querySelectorAll("details[data-rp]").forEach((d) => d.ontoggle = () => { S.open["rp:" + d.dataset.rp] = d.open; });
   bindFixers(el);
