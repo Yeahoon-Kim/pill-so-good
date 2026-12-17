@@ -549,7 +549,7 @@ class Session:
             self.ctx.clock = ((event or {}).get("at") or "")[:16] or None     # the answer's time: when notify is queued from
             decisions = []
             confirming = False
-            for action, policy in zip(p["actions"], p["policy"]):
+            for i, (action, policy) in enumerate(zip(p["actions"], p["policy"])):
                 picked = None
                 if policy:
                     choice, msg, by = "reject", policy, "policy"
@@ -561,7 +561,9 @@ class Session:
                     choice, msg, by, picked = self._pick(action, event)
                 else:
                     mapping = event["decisions"]
-                    choice = mapping.get(action["name"], mapping.get("*", "reject"))
+                    # "<tool>#<i>" answers one action (e.g. one of three pause_supplement cards); a bare tool name
+                    # answers every action of that tool; "*" the rest
+                    choice = mapping.get(f'{action["name"]}#{i}', mapping.get(action["name"], mapping.get("*", "reject")))
                     msg, by = (event.get("reject_message") if choice == "reject" else None), "user"
                 decisions.append({"type": choice, **({"message": msg} if choice == "reject" and msg else {})})
                 args = {**action["args"], **({"choice": picked} if picked else {})}

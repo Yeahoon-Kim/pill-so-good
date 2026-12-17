@@ -317,3 +317,19 @@ def test_live_late_track_is_in_menu_and_replays_clean(app, tmp_path):
     assert len(rows) == 16
     bad = [r for r in rows if not r.get("pass")]
     assert not bad, [(r["event"], r.get("why")) for r in bad]
+
+
+def test_live_same_tool_cards_are_answered_one_by_one(app):
+    """Three pause_supplement cards in one approval (antibiotic): each card's 승인/거절 is its own ("<tool>#<i>")."""
+    app.post("/api/live/start", {"track": "antibiotic"})
+    v = app.post("/api/live/next", {})
+    acts = v["pending"]["actions"]
+    pauses = [i for i, a in enumerate(acts) if a["tool"] == "pause_supplement" and not a["blocked"]]
+    if len(pauses) < 2:
+        pytest.skip("stub proposed fewer than two pauses")
+    keys = {f'{a["tool"]}#{i}': "approve" for i, a in enumerate(acts) if not a["blocked"]}
+    for i in pauses[1:]:
+        keys[f"pause_supplement#{i}"] = "reject"
+    app.post("/api/live/decide", {"decisions": keys})
+    got = [d["decision"] for d in app.live.store.decisions() if d["tool"] == "pause_supplement"]
+    assert got.count("approve") == 1 and got.count("reject") == len(pauses) - 1

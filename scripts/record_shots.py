@@ -265,12 +265,13 @@ def take_a(browser, api: Api, base: str) -> dict:
     sh.click("#rej-msg")
     sh.page.locator("#rej-msg").press_sequentially(msg, delay=45)
     sh.pause(0.6)
-    tools = [b.get_attribute("data-tool") for b in sh.page.locator(".ask .choice button[data-c=approve]").all()]
-    order = sorted(tools, key=lambda t: t != "pause_supplement")      # the decline first, the last click sends
-    for t in order:
+    keys = [b.get_attribute("data-key") for b in sh.page.locator(".ask .choice button[data-c=approve]").all()]
+    order = sorted(keys, key=lambda k: not k.startswith("pause_supplement#"))   # the decline first, the last click sends
+    for k in order:
+        t = k.split("#")[0]
         c = ANSWERS["W1"]["decisions"].get(t, ANSWERS["W1"]["decisions"].get("*", "approve"))
-        btn = sh.page.locator(f'.ask .choice button[data-tool="{t}"][data-c="{c}"]')
-        if t == order[-1]:
+        btn = sh.page.locator(f'.ask .choice button[data-key="{k}"][data-c="{c}"]')
+        if k == order[-1]:
             sh.act(lambda b=btn: sh.click(b), "/api/live/decide")
         else:
             sh.click(btn)

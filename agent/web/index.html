@@ -812,12 +812,12 @@ function askCard(st, live) {
   const onlyConfirm = actions.every((a) => a.tool === "confirm_item");
   const k = kindOf(st), stTxt = live ? `<i></i>답을 기다리는 중` : onlyConfirm ? "" : `<span class="chip c-${k.tc === "rej" ? "rej" : k.tc === "ok" ? "ok" : "wait"}">${esc(k.then)}</span>`;
   let h = `<div class="ask${live ? " live" : ""}"><div class="ask-h">${ic("alert")}<span>${onlyConfirm ? "비서 · 먼저 제품을 확인할게요" : "비서 · 이렇게 해도 될까요?"}</span><span class="st">${stTxt}</span></div>`;
-  for (const a of actions) {
+  for (const [ai, a] of actions.entries()) {
     if (a.tool === "confirm_item" && !a.blocked) { h += confirmBlock(a, live ? null : dec(a), live); continue; }
     let right, dcs = null;
     if (a.blocked) right = `<span class="chip c-quiet" title="${esc(a.blocked)}">정책이 막음</span>`;
-    else if (live) { const c = S.choices[a.tool];
-      right = `<div class="choice"><button data-tool="${esc(a.tool)}" data-c="approve" class="${c === "approve" ? "approve" : ""}">승인</button><button data-tool="${esc(a.tool)}" data-c="reject" class="${c === "reject" ? "reject" : ""}">거절</button></div>`; }
+    else if (live) { const key = `${a.tool}#${ai}`, c = S.choices[key];     // one choice per card, even for the same tool
+      right = `<div class="choice"><button data-key="${esc(key)}" data-c="approve" class="${c === "approve" ? "approve" : ""}">승인</button><button data-key="${esc(key)}" data-c="reject" class="${c === "reject" ? "reject" : ""}">거절</button></div>`; }
     else { dcs = dec(a); right = chip(dcs); }
     const line = actLine(a);
     const dd = a.tool === "notify" && !live && !a.blocked && deferred.length && dcs && dcs.decision === "approve" ? deferred.shift() : null;
@@ -1046,8 +1046,8 @@ function bindApproval() {
   if (!p || S.mode !== "live") return;
   if (!$("all-ok")) { $("feed").querySelectorAll(".ask [data-pick]").forEach((b) => b.onclick = () => {
     const id = b.dataset.pick; decide({ confirm_item: id === "none" ? "reject" : "approve" }, id); }); return; }
-  const asked = p.actions.filter((a) => !a.blocked && a.tool !== "confirm_item");
-  const all = (c) => Object.fromEntries(asked.map((a) => [a.tool, c]));
+  const asked = [...p.actions.entries()].filter(([, a]) => !a.blocked && a.tool !== "confirm_item").map(([i, a]) => `${a.tool}#${i}`);
+  const all = (c) => Object.fromEntries(asked.map((k) => [k, c]));
   $("all-ok").onclick = () => decide(all("approve"));
   $("all-no").onclick = () => decide(all("reject"));
   $("rej-msg").oninput = (e) => S.rejMsg = e.target.value;
@@ -1057,8 +1057,8 @@ function bindApproval() {
     decide({ confirm_item: id === "none" ? "reject" : "approve" }, id);
   });
   $("feed").querySelectorAll(".ask .choice button").forEach((b) => b.onclick = () => {
-    S.choices[b.dataset.tool] = b.dataset.c;
-    if (asked.every((a) => S.choices[a.tool])) decide(Object.fromEntries(asked.map((a) => [a.tool, S.choices[a.tool]])));
+    S.choices[b.dataset.key] = b.dataset.c;
+    if (asked.every((k) => S.choices[k])) decide(Object.fromEntries(asked.map((k) => [k, S.choices[k]])));
     else renderFeed();
   });
 }
