@@ -9,9 +9,11 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
+from collections import OrderedDict
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -583,16 +585,40 @@ def run_view(rel: str, roots: tuple[Path, ...] = (RUNS,)) -> dict:
 
 # --- HTTP -------------------------------------------------------------------------------------------------------
 
+LOCAL = "local"            # the session of a request without X-Session (one person on their own PC, tests)
+MAX_SESSIONS = 40          # public demo: each browser tab is its own session; the oldest idle one goes first
+
+
 class App:
-    def __init__(self, default_model: str | None = None, out_root: Path | None = None):
-        self.default_model = default_model
+    def __init__(self, default_model: str | None = None, out_root: Path | None = None, public: bool = False):
+        self.public = public                      # public demo: keyless stub only, runs kept out of the run list
+        self.default_model = "stub" if public else default_model
         self.out_root = out_root or RUNS          # where live runs are written (tests use a temp dir)
         self.models: dict[str, object] = {}
-        self.live: Live | None = None
+        self.sessions: OrderedDict[str, dict] = OrderedDict()   # sid -> {"live": Live | None, "progress": Progress}
         self.lock = threading.Lock()
-        self.progress = Progress(float(os.getenv("AGENT_WEB_DELAY_MS") or 0) / 1000)
+        self._delay = float(os.getenv("AGENT_WEB_DELAY_MS") or 0) / 1000
+
+    def session(self, sid: str = LOCAL) -> dict:
+        s = self.sessions.get(sid)
+        if s is None:
+            s = self.sessions[sid] = {"live": None, "progress": Progress(self._delay)}
+            while len(self.sessions) > MAX_SESSIONS:
+                self.sessions.popitem(last=False)
+        self.sessions.move_to_end(sid)
+        return s
+
+    @property
+    def live(self) -> Live | None:            # the local session's run (one-person use and tests)
+        return self.session(LOCAL)["live"]
+
+    @property
+    def progress(self) -> Progress:
+        return self.session(LOCAL)["progress"]
 
     def model(self, name: str | None):
+        if self.public:
+            name = "stub"                         # never a paid model on the public demo, whatever the page asks
         name = name or self.default_model
         key = name or "default"
         if key not in self.models:
@@ -603,32 +629,38 @@ class App:
             self.models[key] = model
         return self.models[key]
 
-    def meta(self) -> dict:
+    def meta(self, sid: str = LOCAL) -> dict:
         trs = tracks()
         return {"default_model": self.default_model or os.getenv("AGENT_MODEL") or "기본(Haiku)",
                 "tracks": [{k: v for k, v in t.items() if k in ("id", "fixture", "note", "events")} for t in trs.values()],
                 "menu": [{"id": i, "label": label, "events": trs[i]["events"]} for i, label in LIVE_MENU if i in trs],
-                "runs": list_runs(), "live": self.live is not None, "products": demo_products(),
+                "runs": list_runs(), "live": self.session(sid)["live"] is not None, "products": demo_products(),
+                "public": self.public,
                 "photo": dict(zip(("available", "hint"), photo.available())),
                 "persona": persona_summary(next(iter(trs.values()))["persona"])}
 
-    def post(self, path: str, body: dict) -> dict:
+    def post(self, path: str, body: dict, sid: str = LOCAL) -> dict:
+        ses = self.session(sid)
         if path == "/api/live/photo":
+            if self.public:
+                raise ApiError(HTTPStatus.BAD_REQUEST, "공개 체험판에서는 사진 읽기를 쓰지 않습니다. 글로 넣어 주세요.")
             return read_photo(body)
         if path == "/api/live/start":
             model = self.model(body.get("model") or None)
             track = body.get("track") or DEFAULT_TRACK
-            out = self.out_root / f"web_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{track}"
-            self.live = Live(track, model, model_label(model), out, self.progress, me=body.get("me"))
-            return self.live.view()
-        if self.live is None:
+            out = self.out_root / f"web_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{track}"
+            ses["live"] = Live(track, model, model_label(model), out, ses["progress"], me=body.get("me"))
+            if self.public and track == MINE:
+                ses["live"].persona = {**ses["live"].persona, "note": "공개 체험판: 넣은 정보는 이 서버에 잠깐 남고, 서버가 다시 켜지면 지워집니다. 실제 개인정보는 넣지 마세요."}
+            return ses["live"].view()
+        live = ses["live"]
+        if live is None:
             raise ApiError(HTTPStatus.CONFLICT, "실시간 세션이 없습니다. 트랙을 골라 시작해 주세요.")
-        live = self.live
-        self.progress.begin(PROGRESS_WHAT.get(path, path.rsplit("/", 1)[-1]))
+        ses["progress"].begin(PROGRESS_WHAT.get(path, path.rsplit("/", 1)[-1]))
         try:
             self._live_post(live, path, body)
         finally:
-            self.progress.end()
+            ses["progress"].end()
         return live.view()
 
     def _live_post(self, live: Live, path: str, body: dict) -> None:
@@ -657,17 +689,18 @@ class App:
         else:
             raise ApiError(HTTPStatus.NOT_FOUND, path)
 
-    def get(self, path: str, query: dict) -> dict:
+    def get(self, path: str, query: dict, sid: str = LOCAL) -> dict:
         if path == "/api/meta":
-            return self.meta()
+            return self.meta(sid)
         if path == "/api/live/progress":
-            return self.progress.snapshot()
+            return self.session(sid)["progress"].snapshot()
         if path == "/api/live/view":
-            if self.live is None:
+            live = self.session(sid)["live"]
+            if live is None:
                 raise ApiError(HTTPStatus.CONFLICT, "실시간 세션이 없습니다.")
-            return self.live.view()
-        if path == "/api/run":
-            return run_view((query.get("path") or [""])[0], (RUNS, self.out_root))
+            return live.view()
+        if path == "/api/run":     # public: only the committed runs, never another visitor's live run
+            return run_view((query.get("path") or [""])[0], (RUNS,) if self.public else (RUNS, self.out_root))
         raise ApiError(HTTPStatus.NOT_FOUND, path)
 
 
@@ -688,6 +721,10 @@ def make_handler(app: App):
         def _json(self, status: int, data) -> None:
             self._send(status, json.dumps(data, ensure_ascii=False, default=str).encode("utf-8"),
                        "application/json; charset=utf-8")
+
+        def _sid(self) -> str:
+            sid = self.headers.get("X-Session") or ""
+            return sid if re.fullmatch(r"[A-Za-z0-9_-]{8,64}", sid) else LOCAL
 
         def _run(self, fn) -> None:
             try:
@@ -710,11 +747,12 @@ def make_handler(app: App):
                 else:
                     self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
             elif url.path == "/api/live/progress":       # answered while a POST holds the lock
-                self._json(HTTPStatus.OK, app.progress.snapshot())
+                ses = app.sessions.get(self._sid())
+                self._json(HTTPStatus.OK, ses["progress"].snapshot() if ses else Progress().snapshot())
             elif url.path == "/api/products":             # '영양제 추가' suggestions over the whole catalog (no lock)
                 self._json(HTTPStatus.OK, product_suggestions((parse_qs(url.query).get("q") or [""])[0]))
             elif url.path.startswith("/api/"):
-                self._run(lambda: app.get(url.path, parse_qs(url.query)))
+                self._run(lambda: app.get(url.path, parse_qs(url.query), self._sid()))
             else:
                 self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
@@ -726,11 +764,11 @@ def make_handler(app: App):
             except ValueError:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": "JSON 본문이 아닙니다"})
                 return
-            self._run(lambda: app.post(url.path, body))
+            self._run(lambda: app.post(url.path, body, self._sid()))
 
     return Handler
 
 
 def serve(host: str = "127.0.0.1", port: int = 8765, model: str | None = None,
-          out_root: Path | None = None) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((host, port), make_handler(App(model, out_root)))
+          out_root: Path | None = None, public: bool = False) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer((host, port), make_handler(App(model, out_root, public)))

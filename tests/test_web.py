@@ -333,3 +333,36 @@ def test_live_same_tool_cards_are_answered_one_by_one(app):
     app.post("/api/live/decide", {"decisions": keys})
     got = [d["decision"] for d in app.live.store.decisions() if d["tool"] == "pause_supplement"]
     assert got.count("approve") == 1 and got.count("reject") == len(pauses) - 1
+
+
+def test_public_demo_keeps_each_visitor_apart_and_never_uses_a_paid_model(tmp_path):
+    """Public demo (HF Space): every tab sends its own X-Session; two visitors never see each other's run, the model
+    is always the keyless stub whatever the page asks, photo reading is off, and visitors' runs stay out of /api/run."""
+    httpd = serve("127.0.0.1", 0, None, out_root=tmp_path, public=True)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+
+    def call(path, body=None, sid="visitorAAAA", ok=True):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(base + path, data=data, headers={"Content-Type": "application/json", "X-Session": sid})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            assert not ok, e.read()
+            return {"status": e.code}
+    try:
+        assert call("/api/meta")["public"] is True
+        a = call("/api/live/start", {"track": "demo", "model": ""}, "visitorAAAA")
+        assert "stub" in a["model"]
+        b = call("/api/live/start", {"track": "mine", "me": {"age": 33, "sex": "M"}}, "visitorBBBB")
+        call("/api/live/next", {}, "visitorAAAA")
+        assert call("/api/live/view", sid="visitorAAAA")["track"] == "demo"
+        vb = call("/api/live/view", sid="visitorBBBB")
+        assert vb["track"] == "mine" and vb["clock"] == b["clock"]
+        assert call("/api/live/view", sid="visitorCCCC", ok=False)["status"] == 409      # a new tab starts empty
+        assert call("/api/live/photo", {"image": "x"}, ok=False)["status"] == 400
+        assert call("/api/run?path=" + urllib.parse.quote(a["run_dir"]), ok=False)["status"] in (400, 404)
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

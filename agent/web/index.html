@@ -142,6 +142,7 @@
   .life label { display: flex; flex-direction: column; font-size: 12px; color: var(--sub); gap: 2px; }
   .life input { width: 62px; padding: 5px 4px; font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; }
 
+  #pubbar { flex: none; background: var(--ask-bg); color: var(--ask); font-size: 13px; font-weight: 600; text-align: center; padding: 5px 16px; }
   /* developer bar */
   #dev { flex: none; background: #fbfaf6; border-bottom: 1px solid var(--line); padding: 8px 40px; font-size: 14px; color: var(--sub);
          display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
@@ -507,6 +508,7 @@
 </style>
 </head>
 <body>
+<div id="pubbar" hidden>공개 체험판 · API 키 없이 규칙 모델(stub)로 돌아가요 · 실제 개인정보는 넣지 마세요(서버가 다시 켜지면 지워져요) · 소스 github.com/Yeahoon-Kim/pill-so-good</div>
 <header class="brand">
   <svg class="logo" viewBox="0 0 120 64" aria-hidden="true"><defs><mask id="lg0"><rect width="120" height="64" fill="#fff"/><circle cx="45" cy="18" r="7" fill="#000"/><circle cx="75" cy="18" r="7" fill="#000"/><circle cx="60" cy="34" r="17" fill="#000"/><path d="M49 47l-5 7M71 47l5 7" stroke="#000" stroke-width="4.5" stroke-linecap="round"/><path d="M60 34V24M60 34l7 4" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="60" cy="34" r="2.4" fill="#fff"/></mask></defs><rect x="2" y="2" width="116" height="60" rx="30" fill="#fff" mask="url(#lg0)"/></svg>
   <h1>Pill so good</h1>
@@ -626,8 +628,10 @@ function candName(id) {
   return id;
 }
 
+// each tab is its own live session on a shared (public) server; a reload keeps it
+const SID = sessionStorage.getItem("pill-sid") || (() => { const v = crypto.randomUUID().replace(/-/g, ""); sessionStorage.setItem("pill-sid", v); return v; })();
 async function api(path, body) {
-  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const opt = body === undefined ? { headers: { "X-Session": SID } } : { method: "POST", headers: { "Content-Type": "application/json", "X-Session": SID }, body: JSON.stringify(body) };
   const busy = body !== undefined && path.startsWith("/api/live/");
   let stop = () => {};
   if (busy) { $("busy").classList.add("show"); if (!/start$/.test(path)) stop = watchProgress(path); }
@@ -664,7 +668,7 @@ function watchProgress(path) {
     if (el.dataset.li !== li) { el.dataset.li = li; el.querySelector(".wsteps").innerHTML = li; el.scrollIntoView({ block: "nearest" }); }
   };
   const poll = async () => {
-    try { last = await (await fetch("/api/live/progress")).json(); } catch (e) { /* keep the last picture */ }
+    try { last = await (await fetch("/api/live/progress", { headers: { "X-Session": SID } })).json(); } catch (e) { /* keep the last picture */ }
     draw();
     if (alive) timer = setTimeout(poll, 300);
   };
@@ -1401,7 +1405,8 @@ function renderHeader() {
     $("track").innerHTML = menu.map((t) => `<option value="${esc(t.id)}" ${v && v.track === t.id ? "selected" : ""}>${esc(t.label)}${t.events ? ` · 이벤트 ${t.events}개` : ""}</option>`).join("");
     if (!v) $("track").value = keep || "demo";
     $("me").hidden = $("track").value !== "mine";
-    $("model").innerHTML = `<option value="">${esc(m.default_model)}</option><option value="stub" ${S.model === "stub" ? "selected" : ""}>stub (키 없이)</option>`;
+    $("model").innerHTML = m.public ? `<option value="stub">stub (키 없이 · 공개 체험판)</option>`
+      : `<option value="">${esc(m.default_model)}</option><option value="stub" ${S.model === "stub" ? "selected" : ""}>stub (키 없이)</option>`;
     const nx = v && v.next_event, lv = v && v.notify_level, sb = $("step");
     sb.disabled = !v || !nx || !!v.pending;
     sb.className = "primary" + (v && v.pending ? " waiting" : v && !nx ? " ended" : "");
@@ -1498,6 +1503,7 @@ async function startLive() { S.choices = {}; S.rejMsg = ""; S.lifeDraft = null; 
 async function setMode(mode) {
   S.mode = mode; S.view = null; S.sel = null;
   S.meta = await api("/api/meta");
+  if (S.meta.public) $("pubbar").hidden = false;
   if (mode === "record") {
     const q = new URLSearchParams(location.search).get("run");
     S.runPath = S.runPath || (q && S.meta.runs.find((r) => r.path === q) || S.meta.runs.find((r) => r.path.endsWith("demo_haiku_x2/run2"))

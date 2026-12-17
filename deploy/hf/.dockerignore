@@ -1,0 +1,8 @@
+.git
+.venv
+.env
+.env.*
+runs/web_*
+dist
+submission/video
+**/__pycache__
