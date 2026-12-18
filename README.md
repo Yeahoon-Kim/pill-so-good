@@ -133,8 +133,8 @@ uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기
 ## 제출물 체크리스트
 
 - [x] 3분 이하 영상 (2:53, ZIP에 포함)
-- [x] 10쪽 설명서 (`submission/explainer/설명서.pdf`, 커밋 8360999 기준)
-- [x] 고정 커밋 저장소 + README + 예제 데이터 + 실행 방법 (github.com/Yeahoon-Kim/pill-so-good, 8360999)
+- [x] 10쪽 설명서 (`submission/explainer/설명서.pdf`, 커밋 3dc39e3 기준)
+- [x] 고정 커밋 저장소 + README + 예제 데이터 + 실행 방법 (github.com/Yeahoon-Kim/pill-so-good, 3dc39e3)
 - [x] 실행 기록 5건 이상 (행동, 침묵, 보류, 승인 거절)
 - [x] Deep Agents 수행 단계 / 기존 자산과 새 구현 / 알려진 한계
 - [x] 깨끗한 환경 설치 시험 통과 (12/16, 공개 주소에서 커밋 953820a: 테스트 187개 · 시나리오 8개 재생 실패 0 · 기준선 비교 · 화면·글꼴)
