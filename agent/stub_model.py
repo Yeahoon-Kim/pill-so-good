@@ -21,7 +21,13 @@ DATE_RE = re.compile(r"(20\d\d)[-./](\d{1,2})[-./](\d{1,2})")
 def parse_prescription(text: str) -> dict:
     drug = DRUG_RE.search(text)
     relation = "식전" if ("식전" in text or "공복" in text) else "식후" if "식후" in text else ""
-    slots = [f"{m} {relation}".strip() for m in ("아침", "점심", "저녁") if m in text] or ["아침 식후"]
+    slots = [f"{m} {relation}".strip() for m in ("아침", "점심", "저녁") if m in text]
+    times = re.search(r"1\s*일\s*(\d)\s*회", text)
+    if "취침" in text or "자기 전" in text:            # bedtime dose: its own slot, after any named meal
+        slots.append("취침 전")
+    elif not slots and times and int(times[1]) in (2, 3):   # '1일 3회 식후' names no meal: spread over the meals
+        slots = [f"{m} {relation}".strip() for m in (("아침", "저녁") if times[1] == "2" else ("아침", "점심", "저녁"))]
+    slots = slots or ["아침 식후"]
     days = re.search(r"(\d+)\s*일\s*분", text)
     date = DATE_RE.search(text)
     return {"drug": drug[1].replace(" ", "") if drug else text.split()[0], "slots": slots,
@@ -120,8 +126,14 @@ class RuleBasedChatModel(BaseChatModel):
                          for g in consult]
             questions += [f"{g['ingredient']}의 간격 {g['spacing_hours']}시간이 맞나요? ({', '.join(g['sources'])})"
                           for g in spacing if g["needs_consult"]]
+            dups = [f"{it['text']}. {it['advice']}." for it in check.get("items", [])
+                    if str(it.get("title", "")).startswith("같은 성분 중복")]
+            if dups:
+                questions = [q for q in questions if not q.startswith("같은 성분")] + [
+                    f"{drug['name']}를 기존 약과 함께 먹어도 되나요, 하나만 먹어야 하나요?"]
             if consult:
-                calls.append(self._call("notify", message="상담 전까지 함께 먹지 않기를 권함. " + " ".join(lines),
+                calls.append(self._call("notify", message=" ".join(dups) if dups and len(dups) == len(consult) else
+                                        "상담 전까지 함께 먹지 않기를 권함. " + " ".join(dups + lines),
                                         level="warning", questions=questions))
             elif level == "include_info" and calls:
                 calls.append(self._call("notify", message=" ".join(lines), level="info", questions=questions))

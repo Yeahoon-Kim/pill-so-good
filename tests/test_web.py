@@ -288,7 +288,7 @@ def test_live_add_supplement_card_evidence_and_revert(app):
 def test_live_mine_starts_blank_with_own_age_and_takes_own_inputs(app, tmp_path):
     """'내 정보로 시작': no supplements, no scripted events, the person's age/sex; their own inputs drive the agent."""
     menu = [t["id"] for t in app.meta()["menu"]]
-    assert menu[0] == "mine" and len(menu) == 5 and set(menu) <= {t["id"] for t in app.meta()["tracks"]}
+    assert menu[0] == "mine" and len(menu) == 6 and set(menu) <= {t["id"] for t in app.meta()["tracks"]}
     with pytest.raises(ApiError):
         app.post("/api/live/start", {"track": "mine", "me": {"age": "abc", "sex": "F"}})
     v = app.post("/api/live/start", {"track": "mine", "me": {"age": 62, "sex": "M"}})
@@ -366,3 +366,37 @@ def test_public_demo_keeps_each_visitor_apart_and_never_uses_a_paid_model(tmp_pa
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+@pytest.mark.parametrize("fixture,track,n", [("live_bp.json", "bp", 9), ("live_clinics.json", "clinics", 8)])
+def test_live_family_based_tracks_replay_clean(app, tmp_path, fixture, track, n):
+    """모의 사용자 3·4: built on real multi-medicine households (names changed). Zero failures under the stub."""
+    from pathlib import Path
+    from agent.run import run_once
+    from agent.stub_model import RuleBasedChatModel
+    assert track in [m["id"] for m in app.meta()["menu"]]
+    fx = json.loads((Path(__file__).resolve().parents[1] / "fixtures" / fixture).read_text(encoding="utf-8"))
+    rows = run_once(fx, RuleBasedChatModel(), tmp_path / track)
+    assert len(rows) == n
+    bad = [r for r in rows if not r.get("pass")]
+    assert not bad, [(r["event"], r.get("why")) for r in bad]
+
+
+def test_same_ingredient_from_two_clinics_is_warned_but_a_refill_is_not(app):
+    """Two different products with the same active ingredient (은행엽건조엑스) → warning; the same product again → quiet."""
+    app.post("/api/live/start", {"track": "mine", "me": {"age": 82, "sex": "F"}})
+    v = app.post("/api/live/prescription", {"text": "[약국] 기넥신에프정80밀리그램 1정 / 1일 2회 아침·저녁 식후 / 30일분"})
+    assert not v["pending"]
+    v = app.post("/api/live/prescription", {"text": "[약국] 이티민정80밀리그램 1정 / 1일 2회 아침·저녁 식후 / 30일분"})
+    acts = v["pending"]["actions"]
+    assert [a["tool"] for a in acts] == ["notify"] and "은행엽건조엑스" in " ".join(acts[0]["lines"])
+    app.post("/api/live/decide", {"decisions": {"*": "approve"}})
+    v = app.post("/api/live/prescription", {"text": "[약국] 기넥신에프정80밀리그램 1정 / 1일 2회 아침·저녁 식후 / 30일분"})
+    assert not v["pending"]
+
+
+def test_stub_reads_bedtime_and_times_a_day():
+    from agent.stub_model import parse_prescription as p
+    assert p("A정 1정 / 1일 1회 취침 전 / 30일분")["slots"] == ["취침 전"]
+    assert p("B정 1정 / 1일 3회 식후 / 30일분")["slots"] == ["아침 식후", "점심 식후", "저녁 식후"]
+    assert p("C정 1정 / 1일 1회 아침 식전(공복) / 30일분")["slots"] == ["아침 식전"]

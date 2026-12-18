@@ -136,6 +136,7 @@ def conflicts(ctx: Context, item_seq: str) -> dict:
                       "spacing_hours": (float(hours) if hours not in (None, "") else
                                         UNSPECIFIED_GAP_HOURS if w["kind"] == "timing" else None),
                       "official_hours": hours not in (None, "") if w["kind"] == "timing" else None})
+    items += _same_ingredient_rx(kb, store, item_seq, name)
     # One line per supplement ingredient: can a time gap solve it, or does it need a pharmacist?
     by_ing: dict[str, dict] = {}
     for it in items:
@@ -164,6 +165,27 @@ def conflicts(ctx: Context, item_seq: str) -> dict:
                        "resolution=spacing: 시간 간격으로 해결 가능. consult: 상담 전까지 함께 먹지 않기를 권함.")}
     ctx.checked[atc] = {"has_specific": bool(items), "summary": summary, "item_seq": item_seq, "name": name}
     return result
+
+
+def _same_ingredient_rx(kb, store: StateStore, item_seq: str, name: str) -> list[dict]:
+    """Another running prescription (a different product, often from another clinic) with the same active ingredient:
+    taking both doubles the dose. Matched on the MFDS ingredient code, never on the name. A refill of the same product
+    (same item_seq) is not a duplicate."""
+    mine = dict(kb.execute("select code, name from drug_ingredients where item_seq = ?", (item_seq,)).fetchall())
+    out = []
+    for rx in store.prescriptions(active_only=True):
+        if rx["item_seq"] == item_seq or not mine:
+            continue
+        shared = [mine[c] for (c,) in kb.execute("select code from drug_ingredients where item_seq = ?", (rx["item_seq"],))
+                  if c in mine]
+        for ing in dict.fromkeys(shared):
+            out.append({"level": "warn", "kind": "duplicate_ingredient", "certainty": "exact",
+                        "ingredient": f"같은 성분 {ing}", "title": f"같은 성분 중복 · {ing}",
+                        "text": f"{name}와 이미 먹고 있는 {rx['name']}에 같은 성분({ing})이 들어 있어 함께 먹으면 그 성분을 두 배로 먹게 됨",
+                        "advice": "새로 받은 약을 먹기 전에 처방한 의사나 약사에게 두 약을 함께 먹어도 되는지 확인",
+                        "evidence": None, "products": [], "source": _source(kb, "MFDS_DRUG"),
+                        "spacing_hours": None, "official_hours": None, "with_rx": rx["name"]})
+    return out
 
 
 def build_draft(ctx: Context) -> dict:

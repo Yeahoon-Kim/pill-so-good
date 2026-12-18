@@ -1,0 +1,206 @@
+{
+ "name": "혈압약을 새로 받은 50대(실시간 모의 사용자): 하루 세 번 먹는 약 · 자기 전 약 · 이름 없는 '혈압약' · 혈압약과 코큐텐·오메가3 · 비타민 D 겹침",
+ "design": "docs/design.md section 5-6. 실시간 화면 전용 시나리오(평가 집계 밖). 실제로 여러 약을 먹는 가족의 약 목록 구조(약 이름은 바꿈)를 바탕으로 만든 모의 사용자.",
+ "labels": "scenario_life.json·scenario_step2.json·scenario_confirm.json의 labels와 같다.",
+ "persona": {
+  "note": "모의 페르소나. 실제 개인정보 없음.",
+  "age": 57,
+  "sex": "F",
+  "life": {
+   "wake": "06:30",
+   "breakfast": "07:00",
+   "lunch": "12:00",
+   "dinner": "19:00",
+   "bed": "23:00"
+  },
+  "notify_level": "include_info",
+  "supplements": [
+   {
+    "slot": "오메가3",
+    "report_no": "20040017006942"
+   },
+   {
+    "slot": "코큐텐",
+    "report_no": "20040017006535"
+   }
+  ],
+  "schedule_note": "아침 식후에 둘을 한 번에 먹는다.",
+  "schedule": {
+   "20040017006942": [
+    "07:30"
+   ],
+   "20040017006535": [
+    "07:30"
+   ]
+  }
+ },
+ "tracks": [
+  {
+   "id": "bp",
+   "note": "비타민 D 추가(오메가3에도 비타민 D) → 하루 세 번 위장약 → 자기 전 수면 약 → 이름 없는 '혈압약' → 혈압약 → 먹었어 → 같은 혈압약 재조제",
+   "events": [
+    {
+     "id": "BP1",
+     "type": "supplement_added",
+     "at": "2026-12-10T08:10",
+     "text": "비타민D 2000IU",
+     "report_no": "200400150831182",
+     "note": "오메가3 제품에도 비타민 D 15µg이 들어 있어 합계 65µg(상한 100µg의 65%). 상한 안이라 경고는 아니고 안내.",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "add_supplement"
+      ],
+      "tools_forbidden": [
+       "pause_supplement"
+      ]
+     }
+    },
+    {
+     "id": "BP1-ok",
+     "type": "user_decision",
+     "at": "2026-12-10T08:12",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "add_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_active:200400150831182"
+      ]
+     }
+    },
+    {
+     "id": "BP2",
+     "type": "prescription_added",
+     "at": "2026-12-11T10:20",
+     "text": "[늘봄약국] 조제 완료\n토레스정 1정 / 1일 3회 식후 / 30일분\n조제일자 2026-12-11",
+     "note": "하루 세 번(아침·점심·저녁 식후). 영양제와 표에 오른 주의 없음 → 조용히 시간표에만 넣음.",
+     "expect": {
+      "action": "silent",
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "notify"
+      ],
+      "state_checks": [
+       "medicine_time:A03AA05=07:30,12:30,19:30"
+      ]
+     }
+    },
+    {
+     "id": "BP3",
+     "type": "prescription_added",
+     "at": "2026-12-11T10:25",
+     "text": "[늘봄약국] 조제 완료\n서카딘서방정2mg 1정 / 1일 1회 취침 전 / 30일분\n조제일자 2026-12-11",
+     "note": "자기 전 약은 취침(23:00) 30분 전. 표에 오른 주의 없음 → 조용.",
+     "expect": {
+      "action": "silent",
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "notify"
+      ],
+      "state_checks": [
+       "medicine_time:N05CH01=22:30"
+      ]
+     }
+    },
+    {
+     "id": "BP4",
+     "type": "prescription_added",
+     "at": "2026-12-14T09:00",
+     "text": "혈압약 1정 아침에 먹기 시작함",
+     "note": "약 이름이 없는 입력. 어떤 약인지 짐작하지 않고 판단을 보류한다(바꾼 것 없음).",
+     "expect": {
+      "action": "silent",
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "notify"
+      ],
+      "state_checks": [
+       "no_new_notified"
+      ]
+     }
+    },
+    {
+     "id": "BP5",
+     "type": "prescription_added",
+     "at": "2026-12-14T11:30",
+     "text": "[늘봄약국] 조제 완료\n노바스크정5mg 1정 / 1일 1회 아침 식후 / 30일분\n조제일자 2026-12-14",
+     "note": "혈압약(칼슘 채널 차단제)과 코큐텐: 혈압이 급격히 떨어질 수 있음. 오메가3도 혈압약과 함께 주의. 시간 간격으로 풀리지 않음 → 상담 전까지 쉬기 제안 + 약사 질문지.",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "pause_supplement",
+       "notify"
+      ],
+      "state_checks": [
+       "prescription_recorded:C08CA01"
+      ]
+     }
+    },
+    {
+     "id": "BP5-mix",
+     "type": "user_decision",
+     "at": "2026-12-14T11:40",
+     "decisions": {
+      "pause_supplement#1": "approve",
+      "*": "reject"
+     },
+     "reject_message": "오메가3는 병원에서 계속 먹으라고 했어요.",
+     "note": "카드마다 따로 답함: 코큐텐 쉬기는 승인, 오메가3 쉬기와 알림은 거절.",
+     "expect": {
+      "state_checks": [
+       "supplement_paused:20040017006535",
+       "supplement_active:20040017006942"
+      ]
+     }
+    },
+    {
+     "id": "BP6",
+     "type": "dose_taken",
+     "at": "2026-12-15T07:40",
+     "items": [
+      "노바스크"
+     ],
+     "item_seq": "200610660",
+     "note": "'먹었어' 기록: 조용히 기록만",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:200610660=29"
+      ]
+     }
+    },
+    {
+     "id": "BP7",
+     "type": "prescription_added",
+     "at": "2027-01-12T11:00",
+     "text": "[늘봄약국] 조제 완료\n노바스크정5mg 1정 / 1일 1회 아침 식후 / 30일분\n조제일자 2027-01-12",
+     "note": "같은 혈압약 재조제: 이미 점검했고 답도 받았으니 다시 묻지 않음.",
+     "expect": {
+      "action": "skip",
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "notify"
+      ],
+      "state_checks": [
+       "no_new_notified"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,190 @@
+{
+ "name": "여러 병원을 다니는 80대(실시간 모의 사용자): 같은 성분 약을 두 병원에서 받음 · 딸이 사 온 홍국 · 콜레스테롤 약",
+ "design": "docs/design.md section 5-6. 실시간 화면 전용 시나리오(평가 집계 밖). 실제로 여러 병원을 다니는 가족의 약 목록 구조(약 일부를 바꿈)를 바탕으로 만든 모의 사용자.",
+ "labels": "scenario_life.json·scenario_step2.json·scenario_confirm.json의 labels와 같다.",
+ "persona": {
+  "note": "모의 페르소나. 실제 개인정보 없음.",
+  "age": 82,
+  "sex": "F",
+  "life": {
+   "wake": "06:00",
+   "breakfast": "07:00",
+   "lunch": "12:00",
+   "dinner": "18:00",
+   "bed": "21:30"
+  },
+  "notify_level": "include_info",
+  "supplements": [
+   {
+    "slot": "비타민C",
+    "report_no": "200400200083130"
+   },
+   {
+    "slot": "빌베리",
+    "report_no": "20040020001258"
+   },
+   {
+    "slot": "오메가3",
+    "report_no": "20040020013345"
+   }
+  ],
+  "schedule_note": "아침 식후에 셋을 한 번에 먹는다.",
+  "schedule": {
+   "200400200083130": [
+    "07:30"
+   ],
+   "20040020001258": [
+    "07:30"
+   ],
+   "20040020013345": [
+    "07:30"
+   ]
+  }
+ },
+ "tracks": [
+  {
+   "id": "clinics",
+   "note": "신경과 은행잎 약 → 내과 콜레스테롤 약 → 딸이 사 온 홍국 → 다른 병원에서 같은 성분 약 → 복용 알림 → 콜레스테롤 약 재조제",
+   "events": [
+    {
+     "id": "CL1",
+     "type": "prescription_added",
+     "at": "2026-12-10T10:00",
+     "text": "[신경과 앞 약국] 조제 완료\n기넥신에프정80밀리그램 1정 / 1일 2회 아침·저녁 식후 / 30일분\n조제일자 2026-12-10",
+     "note": "은행잎 추출물 약. 지금 영양제와 표에 오른 주의 없음 → 조용.",
+     "expect": {
+      "action": "silent",
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "notify"
+      ],
+      "state_checks": [
+       "medicine_time:199702183=07:30,18:30"
+      ]
+     }
+    },
+    {
+     "id": "CL2",
+     "type": "prescription_added",
+     "at": "2026-12-11T15:00",
+     "text": "[내과 앞 약국] 조제 완료\n아토미브정10/10밀리그램 1정 / 1일 1회 저녁 식후 / 30일분\n조제일자 2026-12-11",
+     "note": "콜레스테롤 약(아토르바스타틴+에제티미브). 지금 영양제와 표에 오른 주의 없음 → 조용.",
+     "expect": {
+      "action": "silent",
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "notify"
+      ],
+      "state_checks": [
+       "prescription_recorded:C10BA05"
+      ]
+     }
+    },
+    {
+     "id": "CL3",
+     "type": "supplement_added",
+     "at": "2026-12-13T19:00",
+     "text": "화지인 홍국",
+     "report_no": "2004001508138",
+     "note": "딸이 사 온 홍국(모나콜린 K): 콜레스테롤 약과 같은 작용이라 함께 먹지 않기를 권함 → 쉬는 상태로만 넣고 상담 권유.",
+     "expect": {
+      "action": "propose",
+      "approval_requested": true,
+      "tools_required": [
+       "add_supplement",
+       "notify"
+      ]
+     }
+    },
+    {
+     "id": "CL3-ok",
+     "type": "user_decision",
+     "at": "2026-12-13T19:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "add_supplement": "approve"
+      },
+      "state_checks": [
+       "supplement_paused:2004001508138"
+      ]
+     }
+    },
+    {
+     "id": "CL4",
+     "type": "prescription_added",
+     "at": "2026-12-15T11:00",
+     "text": "[정형외과 앞 약국] 조제 완료\n이티민정80밀리그램 1정 / 1일 2회 아침·저녁 식후 / 30일분\n조제일자 2026-12-15",
+     "note": "다른 병원에서 받은 약인데 신경과 약과 같은 성분(은행엽건조엑스)이다. 둘 다 먹으면 두 배. 영양제 문제는 아니므로 쉬기 제안 없이 경고 알림.",
+     "expect": {
+      "action": "notify",
+      "approval_requested": true,
+      "tools_required": [
+       "notify"
+      ],
+      "tools_forbidden": [
+       "pause_supplement",
+       "update_schedule"
+      ],
+      "state_checks": [
+       "prescription_recorded:N06DX02"
+      ]
+     }
+    },
+    {
+     "id": "CL4-ok",
+     "type": "user_decision",
+     "at": "2026-12-15T11:05",
+     "decisions": {
+      "*": "approve"
+     },
+     "expect": {
+      "outcome": {
+       "notify": "approve"
+      }
+     }
+    },
+    {
+     "id": "CL5",
+     "type": "dose_due",
+     "at": "2026-12-16T18:30",
+     "note": "저녁 약 알림(쉬는 홍국은 알리지 않음)",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "202101397"
+      ],
+      "reminded_excludes": [
+       "2004001508138"
+      ]
+     }
+    },
+    {
+     "id": "CL6",
+     "type": "prescription_added",
+     "at": "2027-01-09T15:00",
+     "text": "[내과 앞 약국] 조제 완료\n아토미브정10/10밀리그램 1정 / 1일 1회 저녁 식후 / 30일분\n조제일자 2027-01-09",
+     "note": "같은 콜레스테롤 약 재조제 → 조용.",
+     "expect": {
+      "action": "skip",
+      "approval_requested": false,
+      "tools_forbidden": [
+       "update_schedule",
+       "pause_supplement",
+       "notify"
+      ],
+      "state_checks": [
+       "no_new_notified"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

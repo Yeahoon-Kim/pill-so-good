@@ -32,6 +32,8 @@ was_notified, draft_schedule, stock_status, draft_restore)는 묶음 도구가 �
    - resolution=consult 이고 level이 warn 또는 critical → 시간 조정으로 해결되지 않는다.
      "상담 전까지 함께 먹지 않기를 권함"으로 pause_supplement(supplement_id: summary의 supplement_ids, 이유)를 제안하고,
      notify(level="warning")로 약사 질문지를 보낸다.
+   - ingredient가 "같은 성분 …"인 줄(처방약끼리 같은 성분 중복)은 영양제 문제가 아니다. supplement_ids가 비어 있으니 쉬기를
+     제안하지 않고, notify(level="warning")로 두 약 이름과 겹치는 성분, "먹기 전에 처방한 의사나 약사에게 확인"을 알린다.
    - level이 note/info인 consult 항목은 경고가 아니다. 안내로만 다룬다.
 7. 알림 수준(notify_level)에 따라 notify를 다르게 쓴다:
    - "warning_only": resolution=consult 이면서 level이 warn/critical인 항목이 있을 때만 notify를 부른다.
