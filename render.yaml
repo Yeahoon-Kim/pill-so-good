@@ -1,0 +1,13 @@
+# Render Blueprint: the public demo (keyless rule model only; no API key on the server)
+services:
+  - type: web
+    name: pill-so-good
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./deploy/hf/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/meta
+    envVars:
+      - key: PILL_PUBLIC
+        value: "1"
