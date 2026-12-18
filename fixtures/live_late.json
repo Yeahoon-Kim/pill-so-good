@@ -116,6 +116,18 @@
      }
     },
     {
+     "id": "LT1-due",
+     "type": "dose_due",
+     "at": "2026-12-11T09:00",
+     "note": "기상 시각(09:00)에 갑상선 약 알림. 그 뒤 '먹었어'(LT2)",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "197400278"
+      ]
+     }
+    },
+    {
      "id": "LT2",
      "type": "dose_taken",
      "at": "2026-12-11T09:40",
@@ -302,6 +314,23 @@
        "supplement_paused:200400200061000",
        "supplement_paused:200700170351428",
        "supplement_active:200600200081475"
+      ]
+     }
+    },
+    {
+     "id": "LT7-eve",
+     "type": "dose_due",
+     "at": "2026-12-16T21:00",
+     "note": "항생제 저녁 회차 알림. 쉬기로 한 철분·칼슘·종합비타민은 알리지 않음",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "201905731"
+      ],
+      "reminded_excludes": [
+       "20172880193513",
+       "200400200061000",
+       "200700170351428"
       ]
      }
     },
