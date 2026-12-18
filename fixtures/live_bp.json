@@ -1,6 +1,6 @@
 {
  "name": "혈압약을 새로 받은 50대(실시간 모의 사용자): 하루 세 번 먹는 약 · 자기 전 약 · 이름 없는 '혈압약' · 혈압약과 코큐텐·오메가3 · 비타민 D 겹침",
- "design": "docs/design.md section 5-6. 실시간 화면 전용 시나리오(평가 집계 밖). 실제로 여러 약을 먹는 가족의 약 목록 구조(약 이름은 바꿈)를 바탕으로 만든 모의 사용자.",
+ "design": "docs/design.md section 5-6. 실시간 화면 전용 시나리오(평가 집계 밖). 실제로 여러 약을 먹는 가족의 약 목록을 바탕으로 민감한 약은 빼고 일부 약을 바꿔 만든 모의 사용자.",
  "labels": "scenario_life.json·scenario_step2.json·scenario_confirm.json의 labels와 같다.",
  "persona": {
   "note": "모의 페르소나. 실제 개인정보 없음.",

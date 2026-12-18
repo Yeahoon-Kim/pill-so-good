@@ -1,6 +1,6 @@
 {
  "name": "여러 병원을 다니는 80대(실시간 모의 사용자): 같은 성분 약을 두 병원에서 받음 · 딸이 사 온 홍국 · 콜레스테롤 약",
- "design": "docs/design.md section 5-6. 실시간 화면 전용 시나리오(평가 집계 밖). 실제로 여러 병원을 다니는 가족의 약 목록 구조(약 일부를 바꿈)를 바탕으로 만든 모의 사용자.",
+ "design": "docs/design.md section 5-6. 실시간 화면 전용 시나리오(평가 집계 밖). 실제로 여러 병원을 다니는 가족의 약 목록을 바탕으로 민감한 약은 빼고 일부 약을 바꿔 만든 모의 사용자.",
  "labels": "scenario_life.json·scenario_step2.json·scenario_confirm.json의 labels와 같다.",
  "persona": {
   "note": "모의 페르소나. 실제 개인정보 없음.",
