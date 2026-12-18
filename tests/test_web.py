@@ -368,7 +368,7 @@ def test_public_demo_keeps_each_visitor_apart_and_never_uses_a_paid_model(tmp_pa
         httpd.server_close()
 
 
-@pytest.mark.parametrize("fixture,track,n", [("live_bp.json", "bp", 9), ("live_clinics.json", "clinics", 8)])
+@pytest.mark.parametrize("fixture,track,n", [("live_bp.json", "bp", 14), ("live_clinics.json", "clinics", 10)])
 def test_live_family_based_tracks_replay_clean(app, tmp_path, fixture, track, n):
     """모의 사용자 3·4: built on real multi-medicine households (sensitive drugs left out, some changed). Zero failures under the stub."""
     from pathlib import Path

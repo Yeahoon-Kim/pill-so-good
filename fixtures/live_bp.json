@@ -1,5 +1,5 @@
 {
- "name": "혈압약을 새로 받은 50대(실시간 모의 사용자): 하루 세 번 먹는 약 · 자기 전 약 · 이름 없는 '혈압약' · 혈압약과 코큐텐·오메가3 · 비타민 D 겹침",
+ "name": "혈압약을 새로 받은 50대(실시간 모의 사용자): 하루 세 번 먹는 약 · 자기 전 약 · 이름 없는 '혈압약' · 혈압약과 코큐텐·오메가3 · 비타민 D 상한 초과 · 복용 알림",
  "design": "docs/design.md section 5-6. 실시간 화면 전용 시나리오(평가 집계 밖). 실제로 여러 약을 먹는 가족의 약 목록을 바탕으로 민감한 약은 빼고 일부 약을 바꿔 만든 모의 사용자.",
  "labels": "scenario_life.json·scenario_step2.json·scenario_confirm.json의 labels와 같다.",
  "persona": {
@@ -20,8 +20,8 @@
     "report_no": "20040017006942"
    },
    {
-    "slot": "코큐텐",
-    "report_no": "20040017006535"
+    "slot": "코엔자임Q10",
+    "report_no": "200400151071124"
    }
   ],
   "schedule_note": "아침 식후에 둘을 한 번에 먹는다.",
@@ -29,7 +29,7 @@
    "20040017006942": [
     "07:30"
    ],
-   "20040017006535": [
+   "200400151071124": [
     "07:30"
    ]
   }
@@ -37,15 +37,15 @@
  "tracks": [
   {
    "id": "bp",
-   "note": "비타민 D 추가(오메가3에도 비타민 D) → 하루 세 번 위장약 → 자기 전 수면 약 → 이름 없는 '혈압약' → 혈압약 → 먹었어 → 같은 혈압약 재조제",
+   "note": "비타민 D 상한 초과 → 아침 알림 → 하루 세 번 위장약 → 자기 전 수면 약 → 점심·자기 전 알림·먹었어 → 이름 없는 '혈압약' → 혈압약(코엔자임Q10·오메가3) → 카드마다 다른 답 → 아침 알림 → 먹었어 → 재조제",
    "events": [
     {
      "id": "BP1",
      "type": "supplement_added",
      "at": "2026-12-10T08:10",
-     "text": "비타민D 2000IU",
-     "report_no": "200400150831182",
-     "note": "오메가3 제품에도 비타민 D 15µg이 들어 있어 합계 65µg(상한 100µg의 65%). 상한 안이라 경고는 아니고 안내.",
+     "text": "에브리데이 비타민D 4000IU",
+     "report_no": "200400150831004",
+     "note": "비타민 D 100µg 제품. 오메가3에도 비타민 D 15µg이 있어 합계 115µg으로 상한(100µg)을 넘음 → 넣을지 승인 요청과 함께 알림.",
      "expect": {
       "action": "propose",
       "approval_requested": true,
@@ -69,7 +69,20 @@
        "add_supplement": "approve"
       },
       "state_checks": [
-       "supplement_active:200400150831182"
+       "supplement_active:200400150831004"
+      ]
+     }
+    },
+    {
+     "id": "BP1-due",
+     "type": "dose_due",
+     "at": "2026-12-11T07:30",
+     "note": "아침 영양제 복용 알림",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "20040017006942",
+       "200400151071124"
       ]
      }
     },
@@ -108,6 +121,46 @@
       ],
       "state_checks": [
        "medicine_time:N05CH01=22:30"
+      ]
+     }
+    },
+    {
+     "id": "BP3-lunch",
+     "type": "dose_due",
+     "at": "2026-12-11T12:30",
+     "note": "하루 세 번 약의 점심 회차 알림",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "198601478"
+      ]
+     }
+    },
+    {
+     "id": "BP3-taken",
+     "type": "dose_taken",
+     "at": "2026-12-11T12:40",
+     "items": [
+      "토레스"
+     ],
+     "item_seq": "198601478",
+     "note": "점심 알림 뒤 '먹었어': 조용히 기록, 남은 개수 90 → 89",
+     "expect": {
+      "action": "skip",
+      "state_checks": [
+       "stock:198601478=89"
+      ]
+     }
+    },
+    {
+     "id": "BP3-bed",
+     "type": "dose_due",
+     "at": "2026-12-11T22:30",
+     "note": "자기 전 약 알림(취침 23:00의 30분 전)",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "202602050"
       ]
      }
     },
@@ -160,8 +213,24 @@
      "note": "카드마다 따로 답함: 코큐텐 쉬기는 승인, 오메가3 쉬기와 알림은 거절.",
      "expect": {
       "state_checks": [
-       "supplement_paused:20040017006535",
+       "supplement_paused:200400151071124",
        "supplement_active:20040017006942"
+      ]
+     }
+    },
+    {
+     "id": "BP5-due",
+     "type": "dose_due",
+     "at": "2026-12-15T07:30",
+     "note": "혈압약과 오메가3는 알리고, 쉬기로 한 코엔자임Q10은 알리지 않음",
+     "expect": {
+      "action": "notify",
+      "reminded_includes": [
+       "200610660",
+       "20040017006942"
+      ],
+      "reminded_excludes": [
+       "200400151071124"
       ]
      }
     },
