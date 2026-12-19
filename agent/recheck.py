@@ -1,6 +1,6 @@
 """Start check and re-check of the supplement set (docs/design.md section 5-5).
 
-`findings` runs the existing engine on what she takes now (active supplements at their times):
+`findings` runs the check engine on what she takes now (active supplements at their times):
 - spacing  : supplement–supplement spacing rules (timing_rules separate_from_ingredient, e.g. iron–calcium 2 h) from
              engine routine. The start check also includes supplement–medicine spacing for prescriptions already
              running; later re-checks leave that to the prescription procedure (L1, C1 own it).

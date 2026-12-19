@@ -21,6 +21,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from langchain_core.callbacks import BaseCallbackHandler
+from langsmith import tracing_context
 
 from .. import gate, photo
 from ..graph import MissingKeyError, load_model, model_label
@@ -48,7 +49,8 @@ LIVE_MENU = [(MINE, "★ 내 정보로 시작 · 내 약·영양제를 직접 �
              ("bp", "모의 사용자 3 · 혈압약을 새로 받은 57세 (하루 세 번 약·자기 전 약·코엔자임Q10·비타민 D 상한 초과)"),
              ("clinics", "모의 사용자 4 · 여러 병원을 다니는 82세 (같은 성분 약 두 개·딸이 사 온 홍국)"),
              ("digest", "모의 사용자 5 · 안내를 모아 받는 사람 (21:00 오늘의 요약)")]
-MINE_PERSONA = {"note": "직접 넣은 정보는 이 PC의 runs/ 폴더에만 남습니다(저장소에 올리지 않음).", "age": 50, "sex": "F",
+MINE_PERSONA = {"note": "직접 넣은 정보의 기록은 이 PC의 runs/ 폴더에만 남고 LangSmith에는 보내지 않습니다. "
+                        "Haiku 모델을 고르면 판단을 위해 Anthropic API로는 전달됩니다(stub은 어디에도 보내지 않음).", "age": 50, "sex": "F",
                 "life": {"wake": "06:30", "breakfast": "07:00", "lunch": "12:00", "dinner": "19:00", "bed": "23:00"},
                 "notify_level": "include_info", "supplements": [], "schedule": {}}
 INDEX = Path(__file__).with_name("index.html")
@@ -303,6 +305,7 @@ def render(records: list[dict], stores: dict[str, StateStore | None], snapshots:
                 final_only = True
             except (sqlite3.Error, KeyError):     # state DB from an older schema
                 pass
+    views.add_nutrition(steps, states, stores)
     total = {"input": sum(s["tokens"]["input"] for s in steps), "output": sum(s["tokens"]["output"] for s in steps)}
     return {"steps": steps, "states": states, "final_only": final_only, "outputs": views.outputs(steps),
             "tokens": total, "cost": views.cost(total)}
@@ -641,6 +644,16 @@ class App:
                 "persona": persona_summary(next(iter(trs.values()))["persona"])}
 
     def post(self, path: str, body: dict, sid: str = LOCAL) -> dict:
+        """"내 정보로 시작" holds a real person's medicines: nothing it does is traced to LangSmith, whatever .env says
+        (load_model re-reads .env, so an environment variable alone would not hold)."""
+        live = self.session(sid)["live"]
+        mine = (body.get("track") == MINE) if path == "/api/live/start" else (live is not None and live.track_id == MINE)
+        if mine:
+            with tracing_context(enabled=False):
+                return self._post(path, body, sid)
+        return self._post(path, body, sid)
+
+    def _post(self, path: str, body: dict, sid: str) -> dict:
         ses = self.session(sid)
         if path == "/api/live/photo":
             if self.public:

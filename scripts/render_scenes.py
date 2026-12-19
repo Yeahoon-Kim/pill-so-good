@@ -43,30 +43,56 @@ def render_mp4(pw, scene: str, dur: float, cues: list[float], out: Path) -> None
         print("page errors:", errs[:3])
 
 
-# scene -> (output clip in submission/video/shots, voice shot, how much of that shot it fills)
+# scene -> (output clip in submission/video/shots, voice shot, words where its moments start). A moment's time is the
+# word's place in the narration text, moved to the nearest phrase start heard in the recording.
 SHOT_SCENES = {
-    "intro": ("01_intro.mp4", 1, None),
-    "title": ("02_title.mp4", 2, None),
-    "arch": ("03_arch.mp4", 3, None),
-    "numbers": ("12a_numbers.mp4", 12, 11.8),     # then the LangSmith clips 12b/12c take the rest of shot 12
-    "end": ("13_end.mp4", 13, None),
-    "personal": ("14_personal.mp4", 14, None),   # life rhythm + digest; plays between shots 11 and 12 (make_video ORDER)
+    "intro": ("01_intro.mp4", 1, ["여기", "매일 아침", "이번 달부터", "갑상선 약은", "시간을 띄워야", "루틴을", "A씨는 생각"]),
+    "title": ("02_title.mp4", 2, ["나이가", "Pill so good은", "무엇을 먹었고", "어떤 제안을", "꼭 필요할"]),
+    "arch": ("03_arch.mp4", 3, ["복용 알림", "새 처방처럼", "공식 자료로", "사용자가 승인"]),
+    "numbers": ("12a_numbers.mp4", 12, ["오경보는", "점검 결과를", "Pill so good은"]),   # LangSmith clips take the rest
+    "end": ("13_end.mp4", 13, ["약이 바뀔", "여러분의"]),
 }
+NUMBERS_END = "판단부터"          # the numbers scene ends where the LangSmith sentence starts
+SNAP = 1.2
+
+
+def moments(text: str, t: dict, words: list[str]) -> list[float]:
+    plain = lambda x: len("".join(x.split()))
+    first, last = t["phrases"][0], t["len"] - 0.45
+    out = []
+    for w in words:
+        if w not in text:
+            raise SystemExit(f"대본에 '{w}'가 없어 장면 시각을 정할 수 없습니다")
+        at = first + (last - first) * plain(text[:text.index(w)]) / plain(text)
+        near = min(t["phrases"], key=lambda p: abs(p - at))
+        out.append(near if abs(near - at) <= SNAP else at)
+    return out
 
 
 def render_shots(names: list[str]) -> None:
-    from playwright.sync_api import sync_playwright
+    from concurrent.futures import ThreadPoolExecutor
     sys.path.insert(0, str(ROOT / "scripts"))
+    import make_video
     import voice
+    _, narr = make_video.read_script()
     out_dir = ROOT / "submission" / "video" / "shots"
-    with sync_playwright() as pw:
-        for name in names or list(SHOT_SCENES):
-            clip, shot, upto = SHOT_SCENES[name]
-            t = voice.timing(shot)
-            dur = upto or t["len"]
-            cues = [c for c in t["phrases"] if c < dur]
-            render_mp4(pw, name, dur, cues, out_dir / clip)
-            print(f"{clip}: {dur:.2f}s, cues {cues}")
+    jobs = []
+    for name in names or list(SHOT_SCENES):
+        clip, shot, words = SHOT_SCENES[name]
+        t = voice.timing(shot)
+        dur = moments(narr[shot], t, [NUMBERS_END])[0] if name == "numbers" else t["len"]
+        cues = moments(narr[shot], t, words) if words else t["phrases"]
+        jobs.append((name, dur, cues, out_dir / clip))
+
+    def one(job):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            render_mp4(pw, *job)
+        return f"{job[3].name}: {job[1]:.2f}s, cues {[round(c, 2) for c in job[2]]}"
+
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        for line in ex.map(one, jobs):
+            print(line, flush=True)
 
 
 def main() -> int:

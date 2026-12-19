@@ -2,7 +2,7 @@
 
     uv run python scripts/make_video.py                       # draft: script timings, narration burned in as subtitles
     uv run python scripts/make_video.py --audio narration.m4a # final: shot lengths from the narration's pauses, muxed
-    uv run python scripts/make_video.py --voice               # final from submission/video/voice/1..13.m4a (one per shot)
+    uv run python scripts/make_video.py --voice               # final from submission/video/voice/1..14.m4a (one per shot)
         [--bgm submission/video/bgm.wav]   music under the narration, ducked while someone speaks (make_bgm.py)
         [--cuts 26.1,37.0,...]   12 boundaries (seconds) by hand instead of pause detection
         [--subs]                 burn subtitles into the final too
@@ -34,6 +34,8 @@ W, H, FPS = 1920, 1080, 30
 MAX_SPEED = 2.0
 KEEP_HEAD, KEEP_TAIL = 1.6, 0.8          # seconds of an agent wait that stay on screen
 LIMIT = 180.0
+MAX_TEMPO = 1.12                          # narration may be sped up this much, not more
+ORDER = [*range(1, 12), 14, 12, 13]       # playing order
 
 # what each shot shows: recorded clips (webm) or cards (png), with relative weights for cards
 PARTS = {
@@ -52,7 +54,7 @@ PARTS = {
     # 12b/12c: the user's LangSmith recordings (trace, evaluation experiment), else their placeholder cards
     12: ["12a_numbers!", "12b_langsmith", "12c_langsmith_eval"],     # "!" = keep its own length, others fill the rest
     13: ["13_end"],
-    14: ["14_personal"],      # life rhythm + digest scene; only with voice/14.m4a, played between shots 11 and 12
+    14: ["14a_same_ingredient.webm", "14b_contraindicated.webm"],      # played between shots 11 and 12
 }
 OPTIONAL = {"12b_langsmith": ("12b_langsmith_placeholder.png", 7), "12c_langsmith_eval": ("12c_langsmith_eval.png", 4)}
 CODE_FONT, TEXT_FONT = "Consolas", "Malgun Gothic"
@@ -111,8 +113,8 @@ def read_script() -> tuple[dict[int, tuple[float, float]], dict[int, str]]:
     sec = text.split("## 내레이션 전문", 1)[1].split("\n## ", 1)[0]
     for m in re.finditer(r"^(\d+)\.\s+(.+)$", sec, re.M):
         narr[int(m.group(1))] = m.group(2).strip()
-    if sorted(slots) != list(range(1, 14)) or sorted(narr) != list(range(1, 14)):
-        sys.exit(f"could not read 13 shots from {SCRIPT.name}: slots {sorted(slots)}, narration {sorted(narr)}")
+    if sorted(slots) != list(range(1, 15)) or sorted(narr) != list(range(1, 15)):
+        sys.exit(f"could not read 14 shots from {SCRIPT.name}: slots {sorted(slots)}, narration {sorted(narr)}")
     return slots, narr
 
 
@@ -349,6 +351,7 @@ def main(argv=None) -> int:
     ap.add_argument("--bgm", type=Path, help="background music, mixed low and ducked under the narration")
     ap.add_argument("--bgm-db", type=float, default=-21.0, help="music level before ducking (dB)")
     ap.add_argument("--cuts", help="12 comma-separated boundaries in seconds (instead of pause detection)")
+    ap.add_argument("--fit", type=float, default=177.0, help="longest allowed narration in seconds (--voice)")
     ap.add_argument("--subs", action="store_true", help="burn subtitles into the final too")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--no-frames", action="store_true", help="skip the one-frame-per-shot review images")
@@ -364,10 +367,16 @@ def main(argv=None) -> int:
         sys.path.insert(0, str(ROOT / "scripts"))
         import voice
         have = sorted(voice.files())
-        if not set(range(1, 14)) <= set(have) or not set(have) <= set(range(1, 15)):
-            sys.exit(f"voice/ needs 1..13.m4a (14 optional), has {have}")
-        order = list(range(1, 12)) + ([14] if 14 in have else []) + [12, 13]
-        lengths = {n: voice.timing(n)["len"] for n in order}
+        if have != list(range(1, 15)):
+            sys.exit(f"녹음 파일 1~14번이 모두 있어야 합니다. 없는 번호: {sorted(set(range(1, 15)) - set(have))}")
+        order = ORDER
+        spoken = sum(voice.timing(n)["len"] for n in order)
+        tempo = max(1.0, spoken / args.fit)      # a little faster when the narration runs past the limit
+        if tempo > MAX_TEMPO:
+            sys.exit(f"녹음이 {spoken:.0f}초입니다. {args.fit:.0f}초에 맞추려면 {tempo:.2f}배속이라 어색합니다: 조금 빨리 다시 읽어 주세요")
+        if tempo > 1.0:
+            print(f"녹음 {spoken:.1f}초 → {tempo:.3f}배속으로 {args.fit:.0f}초에 맞춤")
+        lengths = {n: voice.timing(n)["len"] / tempo for n in order}
         args.audio = VID / "_voice.wav"          # built after the shots, to their measured lengths
         out = args.out or VID / "final.mp4"
     elif args.audio:
@@ -375,7 +384,7 @@ def main(argv=None) -> int:
         lengths = dict(zip(order, audio_segments(args.audio, slots, args.cuts)))
         out = args.out or VID / "final.mp4"
     else:
-        order = list(range(1, 14))
+        order = ORDER
         lengths = {n: slots[n][1] - slots[n][0] for n in order}
         out = args.out or VID / "draft.mp4"
 
@@ -405,10 +414,10 @@ def main(argv=None) -> int:
         for i, n in enumerate(order):
             t = voice.timing(n)
             ins += ["-i", str(t["path"])]
-            pad = max(0.0, -t["start"])
+            pad = max(0.0, -t["start"]) / tempo
             total = round(real[n] * SR)
             fc += (f"[{i}:a]aresample={SR},aformat=sample_fmts=fltp:channel_layouts=mono,"
-                   f"atrim=start={max(0.0, t['start']):.4f}:end={t['end']:.4f},asetpts=N/SR/TB,"
+                   f"atrim=start={max(0.0, t['start']):.4f}:end={t['end']:.4f},asetpts=N/SR/TB,atempo={tempo:.5f},"
                    f"adelay={pad * 1000:.0f}:all=1,apad=whole_len={total},atrim=end_sample={total}[a{n}];")
         fc += "".join(f"[a{n}]" for n in order) + f"concat=n={len(order)}:v=0:a=1[out]"
         run(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex", fc, "-map", "[out]", str(args.audio)])

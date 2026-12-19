@@ -127,9 +127,9 @@ class RuleBasedChatModel(BaseChatModel):
             questions += [f"{g['ingredient']}의 간격 {g['spacing_hours']}시간이 맞나요? ({', '.join(g['sources'])})"
                           for g in spacing if g["needs_consult"]]
             dups = [f"{it['text']}. {it['advice']}." for it in check.get("items", [])
-                    if str(it.get("title", "")).startswith("같은 성분 중복")]
+                    if str(it.get("title", "")).startswith(("같은 성분 중복", "병용금기"))]
             if dups:
-                questions = [q for q in questions if not q.startswith("같은 성분")] + [
+                questions = [q for q in questions if not q.startswith(("같은 성분", "병용금기"))] + [
                     f"{drug['name']}를 기존 약과 함께 먹어도 되나요, 하나만 먹어야 하나요?"]
             if consult:
                 calls.append(self._call("notify", message=" ".join(dups) if dups and len(dups) == len(consult) else

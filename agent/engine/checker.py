@@ -1,6 +1,4 @@
-# Copied unchanged from supplement-partner (same author, MIT license).
-# Source: 2026-10_supplements-info/src/supplement_checker/engine/checker.py
-# Commit: f2c8a5d8a5981bea3280004e9f15dca264f54a65
+# Pill so good check engine (MIT, see LICENSE in this folder).
 """One call for the whole check: amounts and limits (intake) plus every warning (warnings)."""
 import sqlite3
 

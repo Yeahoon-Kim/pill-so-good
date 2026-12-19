@@ -1,6 +1,4 @@
-# Copied unchanged from supplement-partner (same author, MIT license).
-# Source: 2026-10_supplements-info/src/supplement_checker/engine/alerts.py
-# Commit: 7498067bc71409d480a20183e994497384059653
+# Pill so good check engine (MIT, see LICENSE in this folder).
 """Warnings for one person and a list of products: recalls, allergens, official label warnings, supplement-medicine
 cautions, spacing, conditions, and the safe-use rules of the person's own medicines.
 

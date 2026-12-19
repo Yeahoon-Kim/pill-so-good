@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from functools import lru_cache
 from pathlib import Path
 
 from .. import gate
@@ -511,6 +512,7 @@ def describe_action(action: dict, store: StateStore | None) -> dict:
         if plan:
             card["notes"] = plan.get("card_notes") or []      # info lines (over the limit, functional amount), not warnings
             card["product"], card["slot"] = plan.get("name"), plan.get("slot")
+            card["report_no"] = plan.get("report_no")
             card["changes"] = [{"name": plan.get("slot") or plan.get("name"), "from": [],
                                 "to": [t["time"] for t in plan.get("times", [])]}]
     elif name == "confirm_item":
@@ -587,7 +589,7 @@ def state_view(store: StateStore, now: str | None) -> dict:
     return {"at": now, "notify_level": prof.get("notify_level"), "life": prof.get("life"), "schedule": sched,
             "digest": _safe(store.digest, {"on": False, "at": "21:00"}),
             "digest_pending": len(_safe(store.digest_pending, [])),
-            "supplements": [{k: s[k] for k in ("id", "report_no", "slot", "name", "active", "paused_reason")}
+            "supplements": [{k: s[k] for k in ("id", "report_no", "slot", "name", "active", "paused_reason", "servings")}
                             for s in store.supplements()],
             "stock": stock,
             "refills": _safe(lambda: [{k: r[k] for k in ("item_seq", "kind", "date", "note", "event_id")}
@@ -631,3 +633,71 @@ def step_states(steps: list[dict], snapshots: list[dict]) -> dict:
         if snap:
             out[st["key"]] = snap["state"]
     return out
+
+
+# --- nutrient bars ("영양제로 채우는 하루 영양") -------------------------------------------------------------------
+
+BARS = 4
+
+
+@lru_cache(maxsize=512)
+def _intake(products: tuple[tuple[str, float], ...], age: int, sex: str) -> dict:
+    from ..engine.intake import check_intake
+    from ..engine.profile import Profile
+    from ..tools import open_kb
+    kb = open_kb()
+    try:
+        return check_intake(kb, Profile(age=age, sex=sex), list(products))
+    finally:
+        kb.close()
+
+
+def nutrition(before: list[tuple[str, float]], now: list[tuple[str, float]], age: int, sex: str) -> dict | None:
+    """Daily amounts from supplements only, as bars: the bar's end = the upper limit, the tick = the recommended intake
+    (as a % of the bar), `before` = the part already taken before this step. The nutrients this step raises come first,
+    then those nearest their limit. None when nothing can be drawn."""
+    cur = _intake(tuple(sorted(now)), age, sex)
+    was = {e["ingredient"]: e["limit"]["percent"] for e in _intake(tuple(sorted(before)), age, sex)["ingredients"] if e["limit"]}
+    refs = [e for e in cur["ingredients"] if (e["reference"] or {}).get("percent")]
+    rows = []
+    for e in refs:
+        lim = e["limit"]
+        if not lim:
+            continue
+        pct, old = lim["percent"], min(was.get(e["ingredient"], 0.0), lim["percent"])
+        rows.append({"name": e["name"], "total": e["total"], "limit": lim["value"], "unit": e["unit"], "percent": pct,
+                     "before": old, "tick": round(pct / e["reference"]["percent"] * 100, 1),
+                     "kind": e["reference"]["kind_ko"], "over": lim["status"] == "over"})
+    if not rows:
+        return None
+    rows.sort(key=lambda r: (r["percent"] - r["before"] < 0.05, -r["percent"]))
+    return {"rows": rows[:BARS], "more": max(0, len(rows) - BARS), "of": len(refs),
+            "met": sum(e["reference"]["percent"] >= 100 for e in refs),
+            "added": any(r["percent"] - r["before"] >= 0.05 for r in rows[:BARS]),
+            "partial": bool(cur["unknown_products"] or cur["unread"] or cur["skipped"])}
+
+
+def add_nutrition(steps: list[dict], states: dict, stores: dict[str, StateStore | None]) -> None:
+    """st["nutrition"] for every step with a known state: what she takes then (paused ones left out), plus the product
+    an add card proposes to start now (not one added paused, not a rejected one)."""
+    last: dict[str, list] = {}
+    for st in steps:
+        state, store = states.get(st["key"]), stores.get(st["track"])
+        if not state or state.get("final_only") or store is None:
+            continue
+        now = [(s["report_no"], float(s.get("servings") or 1)) for s in state["supplements"] if s["active"]]
+        before, when = last.get(st["track"], now), ""
+        last[st["track"]] = now
+        have = {s["report_no"] for s in state["supplements"]}
+        new = [a["report_no"] for c in st["cards"] for a in c["actions"]
+               if a["tool"] == "add_supplement" and a.get("report_no") and not a["args"].get("paused_reason")]
+        new = [n for n in dict.fromkeys(new) if n not in have]
+        if new and st["mark_class"] in ("pending", "approve"):
+            before, now = now, now + [(n, 1.0) for n in new]
+            when = "승인하면 이렇게" if st["mark_class"] == "pending" else "승인한 뒤"
+        if not now:
+            continue
+        p = _safe(store.profile, {}) or {}
+        out = _safe(lambda: nutrition(before, now, int(p.get("age", 55)), p.get("sex", "F")))
+        if out:
+            st["nutrition"] = {**out, "when": when}

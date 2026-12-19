@@ -137,6 +137,7 @@ def conflicts(ctx: Context, item_seq: str) -> dict:
                                         UNSPECIFIED_GAP_HOURS if w["kind"] == "timing" else None),
                       "official_hours": hours not in (None, "") if w["kind"] == "timing" else None})
     items += _same_ingredient_rx(kb, store, item_seq, name)
+    items += _contraindicated_rx(kb, store, item_seq, name)
     # One line per supplement ingredient: can a time gap solve it, or does it need a pharmacist?
     by_ing: dict[str, dict] = {}
     for it in items:
@@ -185,6 +186,34 @@ def _same_ingredient_rx(kb, store: StateStore, item_seq: str, name: str) -> list
                         "advice": "새로 받은 약을 먹기 전에 처방한 의사나 약사에게 두 약을 함께 먹어도 되는지 확인",
                         "evidence": None, "products": [], "source": _source(kb, "MFDS_DRUG"),
                         "spacing_hours": None, "official_hours": None, "with_rx": rx["name"]})
+    return out
+
+
+def _contraindicated_rx(kb, store: StateStore, item_seq: str, name: str) -> list[dict]:
+    """Another running prescription that MFDS DUR says must not be used together with this one (병용금기). A rule names
+    two ingredients; a medicine can be on either side, so both directions are looked up. One line per other medicine."""
+    out, seen = [], {item_seq}
+    for rx in store.prescriptions(active_only=True):
+        if rx["item_seq"] in seen:
+            continue
+        seen.add(rx["item_seq"])
+        rows = kb.execute(
+            "select distinct r.name, r.partner_name, r.content from drug_dur x join drug_dur y on y.rule_id = x.rule_id "
+            "join dur_rules r on r.rule_id = x.rule_id where r.kind = '병용금기' and x.side = 'own' and y.side = 'partner' "
+            "and ((x.item_seq = ? and y.item_seq = ?) or (x.item_seq = ? and y.item_seq = ?)) order by r.rule_id",
+            (item_seq, rx["item_seq"], rx["item_seq"], item_seq)).fetchall()
+        if not rows:
+            continue
+        pairs = list(dict.fromkeys(" + ".join(sorted((a, b))) for a, b, _ in rows))
+        # the same pair is often listed twice with a short and a long reason: keep the most informative one
+        why = max((re.sub(r"\s+", " ", c or "").strip() for *_, c in rows), key=len)
+        out.append({"level": "critical", "kind": "contraindicated_pair", "certainty": "exact",
+                    "ingredient": f"병용금기 {', '.join(pairs)}", "title": f"병용금기 · {', '.join(pairs)}",
+                    "text": f"{name}와 이미 먹고 있는 {rx['name']}는 식약처가 함께 쓰지 않도록 정한 조합(병용금기: "
+                            f"{', '.join(pairs)})" + (f". 이유: {why}" if why else ""),
+                    "advice": "새로 받은 약을 먹기 전에 처방한 의사나 약사에게 바로 확인",
+                    "evidence": None, "products": [], "source": _source(kb, "MFDS_DUR"),
+                    "spacing_hours": None, "official_hours": None, "with_rx": rx["name"]})
     return out
 
 
@@ -598,7 +627,7 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
     # --- bundled (one call instead of 3~4 sequential ones; the single tools below stay as fallback) ------------
     def review_prescription(drug_text: str, slots: list[str], days: int, start: str = "", per_dose: float = 1.0,
                             item_seq: str = "") -> str:
-        """새 처방을 한 번에 점검한다: 약 찾기 → 처방 기록 → 이미 처리했는지 → 기존 엔진 충돌 점검 →
+        """새 처방을 한 번에 점검한다: 약 찾기 → 처방 기록 → 이미 처리했는지 → 점검 엔진 충돌 점검 →
         (resolution=spacing 항목이 있으면) 시간표 수정안까지. 현재 상태(state: notify_level, 생활 시간, 영양제 id,
         시간표, 지난 거절)도 함께 준다. drug_text: 처방 문자의 약 이름 그대로(예: '씬지로이드정0.1mg').
         slots: 복용 시점 목록(예: ['아침 식전'], ['아침 식후','저녁 식후']). days: 처방 일수. start: 시작일 YYYY-MM-DD.
@@ -609,7 +638,7 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
 
     def review_supplement(product_text: str = "", report_no: str = "") -> str:
         """새 영양제(supplement_added)를 한 번에 점검한다(아무것도 기록하지 않음): 제품 찾기 → 성분·하루 함량 →
-        지금 먹는 영양제와 합친 총량(겹치는 성분, 상한 대비 %: 기존 엔진) → 진행 중 처방과 부딪히는지(기존 엔진, 출처 id) →
+        지금 먹는 영양제와 합친 총량(겹치는 성분, 상한 대비 %: 점검 엔진) → 진행 중 처방과 부딪히는지(점검 엔진, 출처 id) →
         시간표에 넣을 시각 안(draft: 라벨·식사 규칙·간격 규칙, 다른 시각은 그대로). product_text: 상자에 적힌 제품 이름 그대로.
         status=ambiguous면 candidates의 report_no로 다시 부른다. not_found·already_taking이면 conclude(silent).
         반환: product, ingredients, totals(total, limit.percent·status, overlap, 상한 초과면 over_effect{text, source}),
@@ -647,7 +676,7 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
                                    for d in store.decisions() if d["decision"] == "reject"]})
 
     def check_conflicts(item_seq: str) -> str:
-        """기존 엔진으로 이 약(item_seq)과 지금 먹는 영양제의 충돌을 점검한다. 항목마다 등급(level), 확실도(certainty),
+        """점검 엔진으로 이 약(item_seq)과 지금 먹는 영양제의 충돌을 점검한다. 항목마다 등급(level), 확실도(certainty),
         근거, 출처(id·제목), 간격 시간(spacing_hours)이 있고, summary에 성분별 해결 방법(resolution: spacing|consult)이 있다.
         has_specific=false면 이 약과 직접 관련된 주의가 없다."""
         return _dump(conflicts(ctx, item_seq))
@@ -666,7 +695,7 @@ def make_tools(ctx: Context) -> list[StructuredTool]:
                       "rejected": [d for d in store.decisions() if d["decision"] == "reject"]})
 
     def draft_schedule() -> str:
-        """진행 중 처방의 복용 시각(고정)에 맞춰 영양제 시간표 수정안을 기존 엔진으로 만든다. 처방 기록 뒤에 부른다.
+        """진행 중 처방의 복용 시각(고정)에 맞춰 영양제 시간표 수정안을 점검 엔진으로 만든다. 처방 기록 뒤에 부른다.
         changes가 비어 있으면 시간표를 바꿀 필요가 없다. update_schedule에 draft_id를 넘긴다.
         cannot_fix: 어느 식사 시간대로도 간격을 맞출 수 없는 영양제(supplement_id, 처방 끝 날짜, suggestion)."""
         return _dump(build_draft(ctx))

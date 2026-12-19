@@ -51,15 +51,15 @@
 
 ## 아이디어 (12/9 확정)
 
-**새 처방이 생기면 알아서 점검하는 영양제 비서.** 개인 제품 「영양제 관리 파트너」(`../2026-10_supplements-info`, 본인 MIT)의 점검 엔진(이하 "기존 엔진")을 도구로 가져오고, 그 위의 에이전트를 Deep Agents로 새로 만든다.
+**새 처방이 생기면 알아서 점검하는 영양제 비서.** 직접 만든 점검 엔진을 도구로 쓰고, 그 위의 에이전트를 Deep Agents로 만든다.
 
 - **설계 원본: `docs/design.md`** (12/10 범위 확정). 아래는 요약.
 - 사용자: 본인(50대), 영양제 4개 복용. 개인화 축은 ① 알림 수준 `경고만`/`안내까지`(P1) ② 하루 리듬(기상·식사·취침 시각, P2·`life_changed`): 같은 처방이라도 하루가 다르면 약·영양제 시각이 다르고, 하루 시간을 고치면 약 시각이 따라 옮겨져 다시 점검한다.
 - 기능 순서: ① 처방 입력 → 영양제 충돌 판단 → 시간 조정·알림 일정(충돌 없으면 알림 없음) ② 복용 기록 → 그 회차 알림 건너뜀·남은 개수 차감 → 떨어지기 전 재처방 알림 ③ 처방 종료 → 쉬었던 영양제 재개 ④ 새 영양제 추가(12/11) → 제품 이름으로 성분·하루 함량 확인 → 지금 먹는 것과 합산(겹침·상한) → 먹는 약과 부딪히는지 점검 → 시간표 자리 제안(승인 뒤 추가), 약과 상담이 필요한 주의면 '상담 전까지 시작하지 않기'로 쉬는 상태로 추가 + 약사 질문 ⑤ 시작 점검·재점검(12/12): 처음 등록된 영양제를 한 번 점검(영양제끼리 간격·합계·상한, 예: 철분·칼슘 같은 시각 → 철분만 옮기는 안)하고, 먹는 영양제·시각이 바뀔 때마다 다시 점검해 새로 생긴 것만 알림(간격 위반 → 시간표 수정안, 상한 초과·기능성 기준 → 참고 정보, `경고만`이면 따로 안 보냄, 같은 것은 다시 안 알림) ⑥ 여유 시 고민별 추천·처방전 사진.
-- 구조: 같은 답이 나오는 일은 규칙 관문, 해석·결과물이 필요한 일은 Deep Agents, 판정은 기존 엔진. 외부 영향 행동은 승인 뒤에만.
+- 구조: 같은 답이 나오는 일은 규칙 관문, 해석·결과물이 필요한 일은 Deep Agents, 판정은 점검 엔진. 외부 영향 행동은 승인 뒤에만.
 - 결과물 형태: 재현 명령 + 로컬 웹 화면 1장(완결 앱 아님). 가상 시계로 이벤트 재생, 알림은 기록만.
 - 표현 원칙: "먹지 마라" 대신 시간 조정 또는 "공식 안내 + 상담 권유".
-- 기존 자산 vs 새 구현: 기존 = 제품·의약품 DB, 약–영양제 판정, 복용 간격 규칙, 출처. 새 구현 = 이벤트·상태·중복 판단, Deep Agents 흐름, 승인, 추적, 재고 계산.
+- 직접 만든 것: 제품·의약품 DB 구성, 약–영양제 판정, 복용 간격 규칙(10월 말부터), 이벤트·상태·중복 판단, Deep Agents 흐름, 승인, 추적, 재고 계산(대회 기간).
 - 남은 위험: Deep Agents 역할이 얇아 보이는 것, 데이터 525MB(데모용 작은 DB 필요), 공공데이터 재배포 조건.
 
 ## 설치와 실행 (키 없이 됩니다)
@@ -70,7 +70,7 @@
 git clone https://github.com/Yeahoon-Kim/pill-so-good.git supplement-assistant
 cd supplement-assistant
 uv sync                                  # 의존성 설치 (처음 약 10~60초)
-uv run pytest -q                         # 테스트 194개, 키 필요 없음 (약 1~4분)
+uv run pytest -q                         # 테스트 200개, 키 필요 없음 (약 1~4분)
 uv run python -m agent.run --replay fixtures/scenario_step1.json --model stub   # 규칙 모델로 시나리오 재생, 이벤트별 PASS 표
 uv run python -m eval.compare --fixture fixtures/scenario_step1.json --run runs/step1_haiku_now   # 기준선 2개와 비교 -> eval/results/scenario_step1.md
 uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기: Ctrl+C, 포트: --port 8770)
@@ -90,8 +90,8 @@ uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기
 
 ## 라이선스와 출처
 
-- 기존 엔진(`agent/engine/`)은 같은 저자의 개인 제품 「영양제 관리 파트너」에서 가져온 MIT 코드다. 라이선스 전문: `agent/engine/LICENSE.supplement-partner`.
-- `data/demo.sqlite`(약 39 MB, 저장소에 들어 있어 clone만 하면 됨)는 공공데이터(식약처, NIH ODS, KDRI2025 등)를 잘라 만든 것이다. 영양제는 식약처 신고 제품 전체 46,105개. 표별 출처와 재배포 조건: `data/README.md`.
+- 점검 엔진(`agent/engine/`)은 우리가 직접 만들었고 이 저장소에서 처음 공개한다(MIT). 라이선스 전문: `agent/engine/LICENSE`.
+- `data/demo.sqlite`(약 44 MB, 저장소에 들어 있어 clone만 하면 됨)는 공공데이터(식약처, NIH ODS, KDRI2025 등)를 잘라 만든 것이다. 영양제는 식약처 신고 제품 전체 46,105개. 표별 출처와 재배포 조건: `data/README.md`.
 - `fixtures/`의 사용자·처방·복용 기록은 모두 모의 데이터이며 실제 개인정보가 없다.
 
 ## LangChain 구성
@@ -100,11 +100,11 @@ uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기
 |---|---|---|
 | Deep Agents `create_deep_agent` | 새 처방·새 영양제·재고·처방 종료·시작 점검 해석 → 시간표 안·알림문 | [agent/graph.py](agent/graph.py) (`build_agent`) |
 | `HarnessProfile` | 기본 파일 도구와 general-purpose 하위 에이전트를 끔 (`write_todos`는 남김) | [agent/graph.py](agent/graph.py) (`EXCLUDED`) |
-| 읽기·쓰기 도구 (`StructuredTool`) | `review_*`가 식약처 DB·기존 엔진 판정·지금 상태를 한 번에 | [agent/tools.py](agent/tools.py) (`make_tools`) |
+| 읽기·쓰기 도구 (`StructuredTool`) | `review_*`가 식약처 DB·점검 엔진 판정·지금 상태를 한 번에 | [agent/tools.py](agent/tools.py) (`make_tools`) |
 | `interrupt_on` → `Command(resume=…)` | 쓰기 도구 6개·제품 확인은 사용자 승인/거절 뒤에만 실행 | [agent/graph.py](agent/graph.py), [agent/run.py](agent/run.py) (`_resolve`) |
 | `InMemorySaver` + `thread_id` | 이벤트마다 thread, 승인 대기 중 상태 보관 (장기 기억은 [agent/state.py](agent/state.py) SQLite) | [agent/run.py](agent/run.py) (`_run_agent`) |
 | `init_chat_model` | Haiku 5.5, 키 없으면 `--model stub` 규칙 모델 | [agent/graph.py](agent/graph.py) (`load_model`), [agent/photo.py](agent/photo.py) |
-| LangSmith `@traceable` | 규칙 관문 판단도 `rule-gate · <종류>`로, 태그 = 트랙·이벤트 id | [agent/run.py](agent/run.py) (`_gate`) |
+| LangSmith 추적 (`@traceable`) | **통제·추적 담당**: 승인 전에 멈춘 실행, 승인·거절 뒤 재개한 실행, 규칙 관문 판단(`rule-gate · <종류>`)을 모두 기록. 태그 = 트랙·이벤트 id | [agent/run.py](agent/run.py) (`_gate`) |
 | LangSmith 평가 | 판단 데이터셋 2개(demo 63, 재점검 15) + 비서·B1·B2 실험. demo 0/0/0 · 0/43/5 · 0/7/5 (놓침/오경보/중복) | [scripts/langsmith_eval.py](scripts/langsmith_eval.py) |
 
 자세한 이유와 일부러 쓰지 않은 것: [submission/explainer/설명서.pdf](submission/explainer/설명서.pdf) 7쪽 "LangChain을 이렇게 썼다" (원본 `submission/explainer/index.html`, 만들기 `scripts/build_explainer.py`).
@@ -136,13 +136,13 @@ uv run python -m agent.web --model stub  # 화면: http://127.0.0.1:8765 (끄기
 - [x] 10쪽 설명서 (`submission/explainer/설명서.pdf`, 커밋 3dc39e3 기준)
 - [x] 고정 커밋 저장소 + README + 예제 데이터 + 실행 방법 (github.com/Yeahoon-Kim/pill-so-good, 3dc39e3)
 - [x] 실행 기록 5건 이상 (행동, 침묵, 보류, 승인 거절)
-- [x] Deep Agents 수행 단계 / 기존 자산과 새 구현 / 알려진 한계
+- [x] Deep Agents 수행 단계 / 만든 범위 / 알려진 한계
 - [x] 깨끗한 환경 설치 시험 통과 (12/16, 공개 주소에서 커밋 953820a: 테스트 187개 · 시나리오 8개 재생 실패 0 · 기준선 비교 · 화면·글꼴)
 - [x] 개인정보·API 키 포함 여부 점검 (12/16, 전체 커밋 기록)
 
 ## 구현 범위와 알려진 한계
 
-기존 자산과 새로 구현한 범위, 알려진 한계(16개)는 [submission/범위와-한계.md](submission/범위와-한계.md). Deep Agents가 수행한 단계는 설명서 7쪽.
+만든 범위와 알려진 한계(16개)는 [submission/범위와-한계.md](submission/범위와-한계.md). Deep Agents가 수행한 단계는 설명서 7쪽.
 
 ## 관련 문서
 

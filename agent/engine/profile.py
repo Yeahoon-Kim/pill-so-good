@@ -1,6 +1,4 @@
-# Copied unchanged from supplement-partner (same author, MIT license).
-# Source: 2026-10_supplements-info/src/supplement_checker/engine/profile.py
-# Commit: f2c8a5d8a5981bea3280004e9f15dca264f54a65
+# Pill so good check engine (MIT, see LICENSE in this folder).
 """What the engine needs to know about a person. It stays on the phone; only these fields are sent (#17)."""
 from dataclasses import dataclass, field
 

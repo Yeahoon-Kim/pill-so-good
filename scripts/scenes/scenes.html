@@ -292,7 +292,7 @@ SCENES.intro=function(root,D,C){
     tf(thy,1625,lerp(250,650,thyIn),1.0,0);thy.style.opacity=t>=c[3]-0.05?clamp(thyIn*3):0;
     thyGlow.setAttribute('opacity',(t>=c[3]&&t<c[4])?0.18+0.12*Math.sin(t*8):0);
     // morning tag
-    tf(morn,1240,574,E.spring(seg(t,c[1]-0.05,c[1]+0.5)));morn.style.opacity=(t>=c[1]-0.05&&t<c[2]-0.3)?1:0;
+    tf(morn,1240,372,E.spring(seg(t,c[1]-0.05,c[1]+0.5)));morn.style.opacity=(t>=c[1]-0.05&&t<c[2]-0.3)?1:0;
     // schedule board
     const bIn=E.out(seg(t,c[3]+0.7,c[3]+1.4));
     board.style.opacity=bIn*(t<c[4]?1:1-E.out(seg(t,c[4],c[4]+0.35)));

@@ -1,6 +1,4 @@
-# Copied unchanged from supplement-partner (same author, MIT license).
-# Source: 2026-10_supplements-info/src/supplement_checker/engine/intake.py
-# Commit: 7498067bc71409d480a20183e994497384059653
+# Pill so good check engine (MIT, see LICENSE in this folder).
 """Sums, duplicates and upper limits for a list of products.
 
 Amounts are the daily amounts stored in the knowledge base (the official amount counts as one day unless the

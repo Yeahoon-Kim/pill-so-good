@@ -1,7 +1,7 @@
-"""Demo DB + vendored engine: the design scenarios (docs/design.md section 8) get the expected judgements.
+"""Demo DB + check engine: the design scenarios (docs/design.md section 8) get the expected judgements.
 
 Uses only data/demo.sqlite and agent/engine. Build the DB first if it is missing:
-    uv run python scripts/build_demo_db.py <supplement-partner>/data/kb.sqlite
+    uv run python scripts/build_demo_db.py <development repo>/data/kb.sqlite
 """
 import pytest
 
@@ -145,4 +145,5 @@ def test_persona_products_are_complete(db):
 
 def test_db_is_small(db):
     # 2026-12-11: the whole supplement catalog (46,105 products) is in; budget raised from 25 MB to 40 MB (GitHub-safe)
-    assert DEFAULT_DB.stat().st_size <= 40 * 1024 * 1024
+    # 2026-12-20: DUR 병용금기 pairs are in; 40 -> 50 MB (GitHub warns at 50 MB)
+    assert DEFAULT_DB.stat().st_size <= 50 * 1024 * 1024

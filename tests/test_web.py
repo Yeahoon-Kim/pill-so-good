@@ -395,8 +395,74 @@ def test_same_ingredient_from_two_clinics_is_warned_but_a_refill_is_not(app):
     assert not v["pending"]
 
 
+@pytest.mark.parametrize("first,second", [("동성심바스타틴정", "영일클래리스로마이신정250mg"),
+                                          ("영일클래리스로마이신정250mg", "동성심바스타틴정")])
+def test_contraindicated_medicines_are_warned_in_either_order(app, first, second):
+    """MFDS DUR 병용금기 (심바스타틴 + 클래리트로마이신): a warning, never a proposal to pause or change a medicine."""
+    app.post("/api/live/start", {"track": "mine", "me": {"age": 70, "sex": "F"}})
+    v = app.post("/api/live/prescription", {"text": f"[약국] {first} 1정 / 1일 1회 저녁 식후 / 30일분"})
+    assert not v["pending"]
+    v = app.post("/api/live/prescription", {"text": f"[약국] {second} 1정 / 1일 2회 아침·저녁 식후 / 7일분"})
+    acts = v["pending"]["actions"]
+    said = " ".join(acts[0]["lines"])
+    assert [a["tool"] for a in acts] == ["notify"]
+    assert "병용금기" in said and "심바스타틴" in said and "클래리트로마이신" in said and "근" in said
+
+
+def test_unrelated_medicines_stay_quiet(app):
+    app.post("/api/live/start", {"track": "mine", "me": {"age": 70, "sex": "F"}})
+    app.post("/api/live/prescription", {"text": "[약국] 동성심바스타틴정 1정 / 1일 1회 저녁 식후 / 30일분"})
+    v = app.post("/api/live/prescription", {"text": "[약국] 타이레놀정500mg 1정 / 1일 3회 식후 / 3일분"})
+    assert not v["pending"]
+
+
 def test_stub_reads_bedtime_and_times_a_day():
     from agent.stub_model import parse_prescription as p
     assert p("A정 1정 / 1일 1회 취침 전 / 30일분")["slots"] == ["취침 전"]
     assert p("B정 1정 / 1일 3회 식후 / 30일분")["slots"] == ["아침 식후", "점심 식후", "저녁 식후"]
     assert p("C정 1정 / 1일 1회 아침 식전(공복) / 30일분")["slots"] == ["아침 식전"]
+
+
+def _until(app, event_id):
+    v = app.post("/api/live/start", {"track": "demo"})
+    for _ in range(150):
+        if v["pending"] and v["pending"]["event"] == event_id:
+            return v
+        v = app.post("/api/live/decide", {"decisions": {"*": "approve"}}) if v["pending"] else app.post("/api/live/next", {})
+    raise AssertionError(event_id)
+
+
+def test_nutrient_bars_show_what_a_proposed_supplement_adds(app):
+    v = _until(app, "FE1")
+    n = v["steps"][-1]["nutrition"]
+    iron = n["rows"][0]
+    assert n["when"] == "승인하면 이렇게" and n["added"] and len(n["rows"]) == 4
+    assert (iron["name"], iron["total"], iron["limit"], iron["over"]) == ("철", 47.0, 45.0, True)
+    assert iron["before"] == 77.8 and round(iron["tick"], 1) == 15.5          # 35 mg before; 권장 7 mg of 45
+    v = app.post("/api/live/decide", {"decisions": {"*": "reject"}})
+    fe1 = next(s for s in v["steps"] if s["id"] == "FE1")
+    assert next(r for r in fe1["nutrition"]["rows"] if r["name"] == "철")["total"] == 35.0      # rejected: not counted
+
+
+def test_a_supplement_added_paused_is_not_counted_in_the_bars(app):
+    v = _until(app, "HS1")
+    assert v["steps"][-1]["nutrition"]["added"] is False
+
+
+def test_mine_is_never_traced_even_when_env_turns_tracing_on(app, monkeypatch):
+    from langsmith.run_helpers import get_current_run_tree
+    from langsmith.utils import tracing_is_enabled
+    from agent.run import Session
+    monkeypatch.setattr("langsmith.utils.get_env_var", lambda *a, **k: "true")
+    seen, handle = [], Session.handle
+
+    def spy(self, event):
+        seen.append(bool(tracing_is_enabled()))
+        return handle(self, event)
+    monkeypatch.setattr(Session, "handle", spy)
+    from langsmith import Client
+    monkeypatch.setattr(Client, "create_run", lambda self, *a, **k: None)
+    app.post("/api/live/start", {"track": "mine", "me": {"age": 60, "sex": "F"}})
+    app.post("/api/live/add_supplement", {"text": "뼈 건강엔 칼슘마그네슘", "report_no": "200400150831812"})
+    assert seen == [False] and get_current_run_tree() is None
+    assert tracing_is_enabled()                                  # the switch is local to that request

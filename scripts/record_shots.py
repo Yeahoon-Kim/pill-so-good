@@ -42,7 +42,10 @@ MODEL = "anthropic:claude-haiku-5-5"
 ZOOM = 1.0
 VIEW = {"width": 1920, "height": 1080}
 
-CURSOR_JS = """const ZOOM = __ZOOM__;
+# the page gives every browser tab its own session; here all shots and the off-camera steps share one
+SID = "recordshots0000000000000000000000"
+CURSOR_JS = """try { sessionStorage.setItem("pill-sid", "__SID__"); } catch (e) {}
+const ZOOM = __ZOOM__;
 (() => {
   const add = () => {
     document.body.style.zoom = String(ZOOM);          // 1280x720 layout, drawn at 1920x1080
@@ -66,7 +69,7 @@ CURSOR_JS = """const ZOOM = __ZOOM__;
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
 })();
-""".replace("__ZOOM__", str(ZOOM))
+""".replace("__ZOOM__", str(ZOOM)).replace("__SID__", SID)
 
 
 # --- HTTP (off-camera steps) ---------------------------------------------------------------------------------------
@@ -76,12 +79,13 @@ class Api:
         self.base = base
 
     def get(self, path: str) -> dict:
-        with urllib.request.urlopen(self.base + path, timeout=300) as r:
+        req = urllib.request.Request(self.base + path, headers={"X-Session": SID})
+        with urllib.request.urlopen(req, timeout=300) as r:
             return json.load(r)
 
     def post(self, path: str, body: dict) -> dict:
         req = urllib.request.Request(self.base + path, data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json"})
+                                     headers={"Content-Type": "application/json", "X-Session": SID})
         try:
             with urllib.request.urlopen(req, timeout=300) as r:
                 return json.load(r)
@@ -150,6 +154,8 @@ class Shot:
         self.marks: dict[str, float] = {}
         self.page.goto(base + "/?mode=live")
         self.page.wait_for_selector("#livebar #step")
+        if name != "04_start_check":          # a session is running: wait until the page shows it
+            self.page.wait_for_selector("#step:not([disabled])", timeout=30000)
         self.page.wait_for_timeout(600)
         self.page.mouse.move(960, 600)
         self.marks["ready"] = self.now()
@@ -186,12 +192,30 @@ class Shot:
         print(f"   {self.name}: {api_path} {e - s:.1f}s", flush=True)
 
     def next_event(self) -> None:
+        self.page.wait_for_selector("#step:not([disabled])", timeout=30000)      # off until the view has loaded
         self.act(lambda: self.click("#step"), "/api/live/next")
 
     def show(self, sel: str, block: str = "center", wait: float = 0.9) -> None:
         self.page.evaluate("([s, b]) => { const el = [...document.querySelectorAll(s)].pop(); "
                            "if (el) el.scrollIntoView({behavior: 'smooth', block: b}); }", [sel, block])
         self.pause(wait)
+
+    def spotlight(self, sel: str, secs: float = 1.8) -> None:
+        """Dim everything but the last element matching `sel` for a moment, so a viewer sees where to look."""
+        ok = self.page.evaluate("""(s) => {
+          const el = [...document.querySelectorAll(s)].pop(); if (!el) return false;
+          const r = el.getBoundingClientRect(), top = Math.max(8, r.top - 8), bot = Math.min(innerHeight - 8, r.bottom + 8);
+          if (bot - top < 20) return false;
+          const d = document.createElement('div'); d.id = '__spot';
+          d.style.cssText = `position:fixed;left:${r.left - 8}px;top:${top}px;width:${r.width + 16}px;height:${bot - top}px;` +
+            'border-radius:18px;box-shadow:0 0 0 4px #f0a020,0 0 0 4000px rgba(15,25,22,.5);pointer-events:none;' +
+            'z-index:2147483640;opacity:0;transition:opacity .3s ease';
+          document.documentElement.appendChild(d); requestAnimationFrame(() => { d.style.opacity = '1'; }); return true; }""", sel)
+        if ok:
+            self.pause(secs)
+            self.page.evaluate("() => { const d = document.getElementById('__spot'); if (d) { d.style.opacity = '0'; "
+                               "setTimeout(() => d.remove(), 320); } }")
+            self.pause(0.35)
 
     def approve_all(self) -> None:
         self.act(lambda: self.click("#all-ok"), "/api/live/decide")
@@ -224,7 +248,8 @@ def take_a(browser, api: Api, base: str) -> dict:
     sh.pause(1.0)
     sh.next_event()
     wait_card(sh)
-    sh.show(".ask .act-l", "center", 2.6)
+    sh.show(".ask .act-l", "center", 0.8)
+    sh.spotlight(".ask", 2.2)
     sh.show(".ask-f", "end", 1.0)
     sh.approve_all()
     sh.pause(2.0)
@@ -259,7 +284,8 @@ def take_a(browser, api: Api, base: str) -> dict:
     sh.pause(0.5)
     sh.next_event()
     wait_card(sh)
-    sh.show(".ask", "start", 2.0)
+    sh.show(".ask", "start", 0.8)
+    sh.spotlight(".ask", 1.8)
     msg = ANSWERS["W1"]["message"]
     sh.show(".ask-f", "end", 0.6)
     sh.click("#rej-msg")
@@ -297,7 +323,8 @@ def take_a(browser, api: Api, base: str) -> dict:
     sh.next_event()
     wait_card(sh)
     sh.show(".ask", "start", 1.2)
-    sh.show(".ask .act", "center", 2.8)
+    sh.show(".ask .act", "center", 0.8)
+    sh.spotlight(".ask .act", 2.4)
     sh.show(".ask-f", "end", 0.6)
     sh.approve_all()
     sh.pause(1.2)
@@ -360,7 +387,8 @@ def take_b(browser, api: Api, base: str) -> dict:
             sh.act(lambda p=pick: sh.click(p), "/api/live/decide")
             continue
         break
-    sh.show(".ask", "start", 2.6)
+    sh.show(".ask", "start", 0.8)
+    sh.spotlight(".ask", 2.2)
     sh.show(".ask-f", "end", 1.0)
     sh.approve_all()
     sh.pause(2.0)
@@ -396,7 +424,8 @@ def take_b(browser, api: Api, base: str) -> dict:
             sh.act(lambda p=pick: sh.click(p), "/api/live/decide")
             continue
         break
-    sh.show(".ask", "start", 2.8)
+    sh.show(".ask", "start", 0.8)
+    sh.spotlight(".ask", 2.4)
     sh.show(".ask-f", "end", 1.0)
     sh.approve_all()
     sh.pause(1.0)
@@ -582,13 +611,46 @@ def take_c(browser, api: Api, base: str) -> dict:
             sh.act(lambda p=pick: sh.click(p), "/api/live/decide")
             continue
         break
-    sh.show(".ask", "start", 2.5)
-    sh.show(".ask .act:nth-of-type(3)", "center", 2.2)
-    sh.show(".ask-f", "end", 1.5)
+    sh.show(".ask", "start", 0.8)
+    sh.spotlight(".ask", 2.2)
+    sh.show(".ask .act:nth-of-type(3)", "center", 1.8)
+    sh.show(".ask-f", "end", 1.2)
     sh.approve_all()
     sh.pause(2.2)
     sh.close()
     return {"05": "photo"}
+
+
+def take_d(browser, api: Api, base: str) -> dict:
+    """Shot 14: two medicines that should not simply be taken together, from different clinics. The simulated person 4
+    story up to CL4 (same ingredient), then a typed prescription that MFDS DUR pairs as 병용금기 with her statin."""
+    print("take D", flush=True)
+    api.post("/api/live/start", {"track": "clinics"})
+    advance_to(api, "CL4")
+    sh = Shot(browser, base, "14a_same_ingredient")
+    sh.pause(0.5)
+    sh.next_event()
+    wait_card(sh)
+    sh.show(".ask", "start", 0.8)
+    sh.spotlight(".ask", 2.4)
+    sh.approve_all()
+    sh.pause(0.8)
+    sh.close()
+    sh = Shot(browser, base, "14b_contraindicated")
+    sh.pause(0.3)
+    sh.click("#rx-text")
+    sh.page.locator("#rx-text").fill("[피부과 앞 약국] 한올이트라코나졸정 1정 / 1일 1회 아침 식후 / 7일분")
+    sh.pause(0.7)
+    sh.act(lambda: sh.click("#rx-send"), "/api/live/prescription")
+    wait_card(sh)
+    sh.show(".ask", "start", 0.8)
+    sh.spotlight(".ask", 3.0)
+    sh.pause(0.6)
+    sh.close()
+    view = api.get("/api/live/view")
+    acts = [a["tool"] for a in view["pending"]["actions"]]
+    print(f"   D: {acts}", flush=True)
+    return {"run": view["run_dir"], "cost": view.get("cost"), "tokens": view.get("tokens"), "actions": acts}
 
 
 def main(argv=None) -> int:
@@ -596,14 +658,14 @@ def main(argv=None) -> int:
     ap.add_argument("--port", type=int, default=8777)
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--start-server", action="store_true", help="start (and afterwards stop) our own server on --port")
-    ap.add_argument("--only", choices=["A", "B", "C", "cards"], action="append", help="default: all")
+    ap.add_argument("--only", choices=["A", "B", "C", "D", "cards"], action="append", help="default: all")
     ap.add_argument("--headed", action="store_true")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     from playwright.sync_api import sync_playwright
 
-    parts = args.only or ["cards", "A", "B"]
+    parts = args.only or ["cards", "A", "B", "C", "D"]
     SHOTS.mkdir(parents=True, exist_ok=True)
     CARDS.mkdir(parents=True, exist_ok=True)
     base = f"http://127.0.0.1:{args.port}"
@@ -625,6 +687,9 @@ def main(argv=None) -> int:
             if "C" in parts:
                 takes["C"] = take_c(browser, api, base)
                 print(f"take C: {takes['C']}", flush=True)
+            if "D" in parts:
+                takes["D"] = take_d(browser, api, base)
+                print(f"take D: {takes['D']}", flush=True)
             browser.close()
     finally:
         if proc:

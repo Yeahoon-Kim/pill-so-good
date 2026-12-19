@@ -1,4 +1,4 @@
-"""Build data/demo.sqlite, a small slice of the supplement-partner knowledge base (kb.sqlite).
+"""Build data/demo.sqlite, a small slice of our full knowledge base (kb.sqlite).
 
     uv run python scripts/build_demo_db.py <path to kb.sqlite> [--out data/demo.sqlite]
 
@@ -12,7 +12,8 @@ What goes in:
   * a handful of real products (the persona's 4 supplements and a few alternatives) with their ingredient rows,
     forms, label warnings and allergen / attribute rows
   * empty tables with the source schema where the engine code queries them but the demo has no data
-    (recalls, DUR rules), so the vendored engine runs unchanged
+    (recalls), so the engine runs unchanged
+  * DUR rules of the kind 병용금기 (medicines that must not be used together) and which medicines they cover
   * `easy_drug` (e-yak leaflets) keeps only item_seq, name and the alcohol sentence the engine reads; the long
     leaflet text columns are left NULL
 """
@@ -55,7 +56,10 @@ FULL_TABLES = [
     "overdose_effects", "functional_limits",
 ]
 # Schema only (the engine queries them; the demo carries no rows).
-EMPTY_TABLES = ["recalls", "drug_dur", "dur_rules"]
+EMPTY_TABLES = ["recalls"]
+# MFDS DUR: only the pairs that must not be used together (병용금기, 2026-12-20). Age, pregnancy and elderly rules stay out.
+DUR_TABLES = ["drug_dur", "dur_rules"]
+DUR_KIND = "병용금기"
 # Rows kept only for the chosen products.
 # Only the alcohol sentence of the e-yak leaflet is read by the engine; the rest of the row is dropped.
 EASY_DRUG_SQL = ("insert into main.easy_drug (item_seq, name, alcohol_note) select item_seq, name, alcohol_note "
@@ -79,7 +83,7 @@ def build(source: Path, out: Path) -> None:
     db.execute("attach database ? as src", (f"file:{source.resolve().as_posix()}?mode=ro",))
     schema = db.execute("select type, name, tbl_name, sql from src.sqlite_master where sql is not null "
                         "order by case type when 'table' then 0 else 1 end, rowid").fetchall()
-    wanted = set(FULL_TABLES + EMPTY_TABLES + PRODUCT_TABLES + ["cautions", "easy_drug"])
+    wanted = set(FULL_TABLES + EMPTY_TABLES + DUR_TABLES + PRODUCT_TABLES + ["cautions", "easy_drug"])
     for kind, name, table, sql in schema:
         if table in wanted and name != "pi_ingredient":   # nothing queries product rows by ingredient
             db.execute(sql)
@@ -92,6 +96,9 @@ def build(source: Path, out: Path) -> None:
     for table in FULL_TABLES:
         db.execute(f"insert into main.{table} select * from src.{table} order by rowid")
     db.execute(EASY_DRUG_SQL)
+    db.execute("insert into main.dur_rules select * from src.dur_rules where kind = ? order by rule_id", (DUR_KIND,))
+    db.execute("insert into main.drug_dur select d.* from src.drug_dur d join src.dur_rules r on r.rule_id = d.rule_id "
+               "where r.kind = ? order by d.item_seq, d.rule_id, d.side", (DUR_KIND,))
     for table in PRODUCT_TABLES:
         db.execute(f"insert into main.{table} select * from src.{table} where report_no in ({marks}) order by rowid", nos)
     db.execute(f"insert into main.cautions select * from src.cautions where report_no is null or report_no in ({marks}) "
@@ -157,7 +164,7 @@ def build(source: Path, out: Path) -> None:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("source", type=Path, help="path to the supplement-partner data/kb.sqlite")
+    ap.add_argument("source", type=Path, help="path to the full kb.sqlite")
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / "data" / "demo.sqlite")
     args = ap.parse_args()
     tmp = args.out.with_suffix(".building")

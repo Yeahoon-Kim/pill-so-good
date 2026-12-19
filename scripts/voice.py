@@ -1,24 +1,26 @@
-"""Narration recorded as one file per shot: submission/video/voice/<shot>.m4a (1..13).
+"""Narration recorded as one file per shot: submission/video/voice/<shot>.m4a (1..14; mp3 and wav work too).
 
 Each file is trimmed to its speech plus a short lead-in and tail, so a shot's slot = its trimmed length. The phrase
 starts inside the trimmed file are the cue times for the animated scenes (scripts/scenes/scenes.html).
 """
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VOICE = ROOT / "submission" / "video" / "voice"
+VOICE = Path(os.environ.get("VOICE_DIR") or ROOT / "submission" / "video" / "voice")
+EXTS = (".m4a", ".mp3", ".wav", ".aac", ".mp4")
 LEAD, TAIL = 0.30, 0.45          # seconds of silence kept before the first word and after the last
 LEAD_BY_SHOT: dict[int, float] = {}   # a longer lead-in for a shot, if one ever needs it
 NOISE, MIN_GAP = "-38dB", 0.25   # silencedetect settings for phrase pauses
 
 
 def files() -> dict[int, Path]:
-    got = {int(p.stem): p for p in VOICE.glob("*.m4a") if p.stem.isdigit()}
+    got = {int(p.stem): p for p in VOICE.glob("*") if p.stem.isdigit() and p.suffix.lower() in EXTS}
     return dict(sorted(got.items()))
 
 

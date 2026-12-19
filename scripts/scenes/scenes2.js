@@ -24,9 +24,9 @@ SCENES.title=function(root,D,C){
   const logo=div(root,'left:760px;top:250px;width:400px','');logo.innerHTML=logoSVG('#fff');
   const ttl=div(root,'left:0;top:520px;width:1920px;text-align:center;color:#fff;font-size:120px;font-weight:900;letter-spacing:-3px','Pill so good');
   const sub=div(root,'left:0;top:690px;width:1920px;text-align:center;color:#cfe8e2;font-size:44px;font-weight:700',
-    '처방약과 영양제가 부딪히는지 대신 확인하는 비서');
+    '약이 늘어도 곁에서 함께하는 복약 동반자');
   // feature chips (phrase 2)
-  const feats=[['약 × 영양제','상호작용 점검'],['복용 시간','다시 짜기'],['알림','필요할 때만']];
+  const feats=[['새 약','먼저 점검'],['바뀐 하루','시간 다시 맞추기'],['거절한 제안','기억하기']];
   const chips=feats.map((f,i)=>div(root,`left:${330+i*440}px;top:780px;width:380px;height:130px;border-radius:24px;background:#fff;box-shadow:0 14px 40px rgba(0,0,0,.18);text-align:center;padding-top:22px`,
     `<div style="font-size:42px;font-weight:900;color:${P.g}">${f[0]}</div><div style="font-size:30px;color:${P.sub};margin-top:6px">${f[1]}</div>`));
   // memory (phrases 3-4): items fly into a "기억" box
@@ -39,7 +39,7 @@ SCENES.title=function(root,D,C){
   const scr=div(root,`left:260px;top:140px;width:1400px;height:820px;border-radius:28px;background:#fff;box-shadow:0 30px 80px rgba(0,0,0,.35);overflow:hidden`,
     `<div style="height:56px;background:#eceae4;display:flex;align-items:center;gap:12px;padding-left:24px"><i style="width:18px;height:18px;border-radius:50%;background:#e2685d;display:inline-block"></i><i style="width:18px;height:18px;border-radius:50%;background:#e6b74a;display:inline-block"></i><i style="width:18px;height:18px;border-radius:50%;background:#5fb672;display:inline-block"></i><span style="margin-left:20px;font-size:24px;color:${P.sub}">localhost:8765 · Pill so good</span></div>
      <img src="../../submission/video/cards/02b_screen.png" style="width:1400px;display:block">`);
-  const tag=div(root,`left:0;top:985px;width:1920px;text-align:center;color:#fff;font-size:46px;font-weight:900`,'필요할 때만 말을 거는 비서');
+  const tag=div(root,`left:0;top:985px;width:1920px;text-align:center;color:#fff;font-size:46px;font-weight:900`,'꼭 필요할 때만 말을 겁니다');
   const c1=cue(C,1,3.6),c2=cue(C,2,8.7),c3=cue(C,3,11.7),c4=cue(C,4,14.2);
   return t=>{
     bg(t);
@@ -77,8 +77,8 @@ SCENES.arch=function(root,D,C){
   const box=(x,y,w,h,col,bgc,html,dash)=>{const d=div(root,`left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:28px;background:${bgc};border:4px ${dash?'dashed':'solid'} ${col};padding:26px 32px;box-shadow:0 12px 34px rgba(20,32,29,.10)`,html);return d};
   const code=s=>`<code style="font-size:26px">${s}</code>`;
   const ev=box(110,400,330,330,P.line,'#fff',`<div style="font-size:44px;font-weight:900">이벤트</div><div style="font-size:32px;color:${P.sub};line-height:1.6;margin-top:14px">처방<br>새 영양제<br>먹었어<br>남은 약</div>`);
-  const gate=box(620,150,700,250,P.g,'#fff',`<div style="font-size:44px;font-weight:900;color:${P.g}">규칙 관문 <span style="font-size:30px;color:${P.sub};font-weight:700">LLM 없음</span></div><div style="margin-top:12px">${code('@traceable("rule-gate")')}</div><div style="font-size:30px;color:${P.sub};margin-top:12px">정해진 일은 바로 처리 · 중복은 조용히</div>`);
-  const agent=box(620,450,700,250,P.blue,'#fff',`<div style="font-size:44px;font-weight:900;color:${P.blue}">비서 · Deep Agents</div><div style="margin-top:12px">${code('create_deep_agent')} ${code('init_chat_model')}</div><div style="font-size:30px;color:${P.sub};margin-top:12px">해석이 필요한 새 처방 · 새 영양제만</div>`);
+  const gate=box(620,150,700,250,P.g,'#fff',`<div style="font-size:44px;font-weight:900;color:${P.g}">룰베이스 <span style="font-size:30px;color:${P.sub};font-weight:700">LLM 없음</span></div><div style="margin-top:12px">${code('@traceable("rule-gate")')}</div><div style="font-size:30px;color:${P.sub};margin-top:12px">정해진 일은 바로 처리 · 중복은 조용히</div>`);
+  const agent=box(620,450,700,250,P.blue,'#fff',`<div style="font-size:44px;font-weight:900;color:${P.blue}">Deep Agents</div><div style="margin-top:12px">${code('create_deep_agent')} ${code('init_chat_model')}</div><div style="font-size:30px;color:${P.sub};margin-top:12px">해석이 필요한 새 처방 · 새 영양제만</div>`);
   const tools=box(620,760,700,230,P.blue,P.bluebg,`<div style="font-size:38px;font-weight:900;color:${P.blue}">읽기 도구 · 공식 자료</div><div style="margin-top:10px">${code('review_prescription')} ${code('review_supplement')}</div><div style="font-size:28px;color:${P.sub};margin-top:12px">식약처 원문 · 이전 상태 → 바꿀 내용</div>`,true);
   const ok=box(1460,400,380,330,P.amb,P.ambbg,`<div style="font-size:44px;font-weight:900;color:${P.amb}">사용자 승인</div><div style="margin-top:12px">${code('interrupt_on')}</div><div style="font-size:32px;color:${P.ink};margin-top:16px;line-height:1.5">승인해야만 반영<br>거절도 기억</div>`);
   const ls=div(root,`left:1460px;top:790px;width:380px;padding:18px 26px;border-radius:20px;background:#fff;border:3px solid ${P.line};font-size:28px;color:${P.sub}`,`<b style="color:${P.ink}">LangSmith</b> 모든 판단 추적<br>${code('thread_id')}로 승인 뒤 재개`);
@@ -118,7 +118,7 @@ SCENES.numbers=function(root,D,C){
     const num=div(root,`left:${X0}px;top:${y+6}px;font-size:84px;font-weight:900;color:${c}`,'0');
     return {lab,track,bar,num,v,c,y}});
   const badge=div(root,`left:${X0+210}px;top:${380+2*190+12}px;padding:14px 30px;border-radius:999px;background:${P.g};color:#fff;font-size:40px;font-weight:900`,'놓친 것도 0번');
-  const note=div(root,`left:150px;top:960px;font-size:28px;color:${P.sub}`,'낮을수록 좋음 · 정답은 실행 전에 정해 둔 모의 시나리오 · 조용했어야 할 43건 중 41건은 규칙 관문, 2건은 비서 판단 · eval/results/scenario_demo.md');
+  const note=div(root,`left:150px;top:960px;font-size:28px;color:${P.sub}`,'낮을수록 좋음 · 정답은 실행 전에 정해 둔 모의 시나리오 · 조용했어야 할 43건 중 41건은 룰베이스, 2건은 에이전트 판단 · eval/results/scenario_demo.md');
   const starts=[cue(C,0,.3)+1.6,cue(C,1,6.0),cue(C,2,9.1)];
   return t=>{
     bg(t);show(head,seg(t,0,.5),20);show(big,seg(t,.2,.8),30);show(note,seg(t,1,1.6),10);
@@ -195,7 +195,7 @@ SCENES.end=function(root,D,C){
   const logo=div(root,'left:850px;top:120px;width:220px');logo.innerHTML=logoSVG('#fff');
   const ttl=div(root,'left:0;top:250px;width:1920px;text-align:center;color:#fff;font-size:96px;font-weight:900;letter-spacing:-3px','Pill so good');
   const L=(top,html,size,col)=>div(root,`left:0;top:${top}px;width:1920px;text-align:center;color:${col};font-size:${size}px;font-weight:800`,html);
-  const l1=L(430,'약이 바뀔 때마다 따져야 했던 계산은,',52,'#cfe8e2');
+  const l1=L(430,'약이 바뀔 때마다 따져야 했던 머리 아픈 계산,',52,'#cfe8e2');
   const l2=L(505,'이제 <span style="color:#fff">Pill so good</span>에게 맡겨주세요.',52,'#cfe8e2');
   const l3=L(610,'여러분의 건강을 책임지겠습니다.',60,'#fff');
   const gh=div(root,`left:510px;top:760px;width:900px;padding:18px 0;border-radius:999px;white-space:nowrap;background:#fff;color:${P.g};text-align:center;font-size:34px;font-weight:900`,GITHUB);

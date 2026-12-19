@@ -383,9 +383,23 @@
   .then { font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; }
   .then.ok { color: var(--ok); } .then.rej { color: var(--warn); } .then.wait { color: var(--ask); }
   .k-notify .then { color: var(--notify); } .k-quiet .then, .k-rec .then { color: var(--sub); } .k-user .then, .k-undo .then { color: var(--g); }
-  .shd .who { margin-left: auto; font-size: 13px; color: var(--sub); text-align: right; }
   .scene { font-size: 14px; color: var(--sub); margin-top: 10px; }
   .input { white-space: pre-wrap; background: #f3f2ee; border-radius: 12px; padding: 10px 14px; font-size: 15px; margin-top: 14px; max-width: 70ch; }
+  /* nutrient bars: bar end = daily upper limit, tick = recommended intake, amber = what this step adds */
+  .hp { margin-top: 20px; padding: 14px 20px 12px; border: 1px solid var(--line); border-radius: 18px; background: #fff; }
+  .hp-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; font-size: 16px; margin-bottom: 10px; }
+  .hp-h b { color: var(--gd); } .hp-h span { color: var(--sub); font-size: 14px; } .hp-h .met { margin-left: auto; color: var(--gd); font-weight: 700; }
+  .hp-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(210px, 40%), 1fr)); gap: 12px 36px; }
+  .hp-t { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+  .hp-t span { color: var(--sub); } .hp-t .ov { color: var(--warn); font-weight: 700; }
+  .hp-b { position: relative; height: 14px; border-radius: 5px; background: #e3e6e0; }
+  .hp-b i { position: absolute; top: 0; bottom: 0; background: var(--g); border-radius: 5px; }
+  .hp-b i.add { background: var(--ask-dot); }
+  .hp-b u { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; background: var(--ink); box-shadow: 0 0 0 1.5px #fff; }
+  .hp-k { margin-top: 10px; font-size: 13px; color: var(--sub); display: flex; flex-wrap: wrap; gap: 2px 16px; }
+  .hp-k u, .hp-k i { display: inline-block; width: 3px; height: 13px; background: var(--ink); vertical-align: -2px; margin-right: 6px; }
+  .hp-k i { width: 12px; height: 12px; border-radius: 3px; background: var(--ask-dot); vertical-align: -1px; }
+  #me-priv { flex: none; padding: 5px 40px; font-size: 13px; color: var(--ok); background: var(--ok-bg); border-bottom: 1px solid var(--line); }
   #right .lbl { font-size: 16px; font-weight: 800; color: var(--gd); margin: 30px 0 12px; display: flex; align-items: baseline; gap: 8px; }
   #right .lbl .cap { font-weight: 400; }
   .why { font-size: 21px; line-height: 1.6; max-width: 60ch; letter-spacing: -.005em; margin: 0; }
@@ -543,6 +557,7 @@
     <div id="settings" role="dialog" aria-label="알림·요약·생활 시간 설정" hidden></div>
   </div>
 </div>
+<div id="me-priv" hidden>입력한 약 정보는 LangSmith에 기록하지 않아요 · Haiku를 고르면 판단을 위해 Anthropic에는 전달돼요 (stub은 어디에도 안 보냄)</div>
 <div id="dev" hidden></div>
 <div id="err" role="alert"></div>
 <main class="stage">
@@ -1139,19 +1154,25 @@ function devStep(st) {
   return h + `</details>`;
 }
 
+function hpCard(n) {          // nutrients from supplements, like HP bars (views.nutrition)
+  if (!n) return "";
+  const f = (x) => +(+x).toFixed(1), w = (x) => Math.min(x, 100);
+  return `<div class="hp"><div class="hp-h"><b>영양제로 채우는 하루 영양</b>${n.when ? `<span>${esc(n.when)}</span>` : ""}<span class="met">성분 ${n.of}개 중 ${n.met}개 권장량 채움</span></div>
+    <div class="hp-g">${n.rows.map((r) => `<div role="img" aria-label="${esc(r.name)} ${f(r.total)} ${esc(r.unit)}, 하루 상한의 ${f(r.percent)}%"><div class="hp-t"><b>${esc(r.name)}</b><span class="${r.over ? "ov" : ""}">${f(r.total)} / ${f(r.limit)} ${esc(r.unit)}${r.over ? " · 상한 넘음" : ""}</span></div>
+      <div class="hp-b">${r.before > 0 ? `<i style="left:0;width:${w(r.before)}%"></i>` : ""}${w(r.percent) - w(r.before) > 0.05 ? `<i class="add" style="left:${w(r.before)}%;width:${w(r.percent) - w(r.before)}%"></i>` : ""}<u style="left:${w(r.tick)}%" title="${esc(r.kind)}"></u></div></div>`).join("")}</div>
+    <div class="hp-k"><span><u></u>권장량</span>${n.added ? `<span><i></i>새로 더해지는 양</span>` : ""}<span>바 끝 = 하루 상한</span><span>음식은 빼고 계산</span>${n.partial ? `<span>함량을 못 읽은 성분은 빠짐</span>` : ""}</div></div>`;
+}
+
 function judgeCard(st) {
   const ev = st.event || {}, k = kindOf(st), v = S.view;
   const live = S.mode === "live" && v.pending && v.pending.event === st.id;
-  const deciderTxt = st.decider.startsWith("규칙") ? "규칙으로 판단 · LLM 안 씀" : st.decider === "Deep Agents" ? "AI 비서(Deep Agents)가 판단" : st.decider.startsWith("사람") ? "사람이 결정" : "";
   const what = st.type === "dose_taken" ? "사용자가 ‘먹었어’를 누름" : st.type === "stock_low" ? "약이 곧 떨어짐" : st.type === "user_decision" ? "사용자가 승인·거절함" : st.type_label;
   const title = (st.decider === "Deep Agents" ? "비서의 생각 · " : "") + what;
-  const who = [esc(deciderTxt), st.cards.length || live ? "외부 행동은 승인한 것만 실행" : ""].filter(Boolean).join("<br>");
   const vIcon = { ask: "shield", notify: "bell", quiet: "dash", rec: "check", user: "user", undo: "undo" }[k.k] || "dash";
   const then = live ? "답을 기다리는 중" : k.then;
   let h = `<div class="shd k-${k.k}"><div class="verdict">${ic(vIcon)}${esc(k.badge)}</div>
-    <div class="meta"><h2>${esc(title)}</h2><div class="b">${esc(fmtDay(day(st.at)))} ${esc(hm(st.at))}${ev.note && ev.text ? " · " + esc(ev.note) : ""}</div>
-      ${then ? `<div class="then ${live ? "wait" : k.tc || ""}">${esc(then)}</div>` : ""}</div>
-    <div class="who">${who}</div></div>`;
+    <div class="meta"><h2>${esc(title)}</h2><div class="b">${esc(fmtDay(day(st.at)))} ${esc(hm(st.at))}</div>
+      ${then ? `<div class="then ${live ? "wait" : k.tc || ""}">${esc(then)}</div>` : ""}</div></div>`;
   // what came in is on the phone next to this sheet; here only what the phone does not show
   if ((st.type === "prescription_added" || st.type === "supplement_added") && ev.source === "photo")
     h += `<div class="scene">사진에서 읽어 사용자가 확인한 내용 · 사진 ${esc((ev.image || {}).filename || "")} (사진 자체는 저장하지 않음)</div>`;
@@ -1160,10 +1181,11 @@ function judgeCard(st) {
   else if (st.type === "dose_untaken") h += `<div class="scene">${esc(undoText(st))}</div>`;
   else if (st.type === "dose_taken") h += `<div class="scene">먹었어${takenNames(st) ? " · " + esc(takenNames(st)) : ""}${(st.event || {}).slot ? ` · ${esc(md(day(st.event.slot)))} ${esc(hm(st.event.slot))} 회차` : ""}</div>`;
   else if (!["dose_due", "prescription_added", "supplement_added", "setup"].includes(st.type) && st.text) h += `<div class="scene">${esc(st.text)}</div>`;
+  h += hpCard(st.nutrition);
   if (st.reason && st.type !== "profile") h += `<div class="lbl">왜</div><p class="why">${esc(whyText(st))}</p>`;
 
   let L = "", R = "";
-  if ((st.plain_steps || []).length) L += `<div class="lbl">비서가 한 일 <span class="cap">순서대로${st.tools.length ? ` · 도구 호출 ${st.tools.length}개` : ""}</span></div>
+  if ((st.plain_steps || []).length) L += `<div class="lbl">비서가 한 일 <span class="cap">순서대로</span></div>
     <ol class="psteps">${st.plain_steps.map((x, i) => `<li><span class="no">${i + 1}</span><span class="s1">${esc(x)}</span></li>`).join("")}</ol>`;
   if (live || st.mark_class === "pending") L += `<div class="pend">${ic("clock")}답을 기다리는 중 · 승인 전엔 아무것도 안 바꿔요 · 휴대폰 화면의 카드에서 하나씩 고를 수 있어요</div>`;
   else if (st.cards.length) L += `<div class="pend past">${ic("check")}휴대폰 화면의 승인 요청 카드 · 사용자가 승인한 것만 실행됨</div>`;
@@ -1261,7 +1283,7 @@ function quietKey(st) {        // real quiet moments from this record: how "not 
   if (!pick.length) return "";
   const line = (s) => {
     const txt = s.type === "dose_taken" ? `먹었어${takenNames(s) ? " · " + takenNames(s) : ""}` : `비서가 조용히 넘김 · ${quietWhy(s)}`;
-    const how = s.decider.startsWith("규칙") ? "규칙으로 판단 · LLM 안 씀" : s.decider === "Deep Agents" ? "AI 비서가 판단 · 알림 안 보냄" : "알림 안 보냄";
+    const how = "알림 안 보냄";
     return `<button class="qline" data-jump="${esc(s.key)}" title="이 장면으로 가기"><span class="qt">${esc(md(day(s.at)))} ${esc(hm(s.at))}</span><span class="qx">${esc(txt)}<em>조용히 기록 · ${esc(how)}</em></span></button>`;
   };
   return `<div class="rsec"><h2 class="h2">조용할 때는 이렇게</h2><div class="cap">이 기록에서 비서가 말을 걸지 않은 때 · 누르면 그 장면으로</div>${pick.map(line).join("")}
@@ -1396,7 +1418,7 @@ function renderHeader() {
   $("sbar-t").textContent = clk ? clk.replace(/^0/, "") : " ";
   renderStrip(steps, st);
   // live controls: track · model · 새로 시작 | 다음 이벤트 | 지금 시각 | settings popover (알림 수준 · 요약 받기 · 생활 시간)
-  $("livebar").hidden = S.mode !== "live";
+  $("livebar").hidden = S.mode !== "live"; if (S.mode !== "live") $("me-priv").hidden = true;
   if (S.mode === "live" && m) {
     const keep = $("track").value;
     // a short menu (the person's own start + four simulated people); a run of another track still shows by name
@@ -1404,7 +1426,7 @@ function renderHeader() {
     if (v && !menu.some((t) => t.id === v.track)) menu.push({ id: v.track, label: v.track });
     $("track").innerHTML = menu.map((t) => `<option value="${esc(t.id)}" ${v && v.track === t.id ? "selected" : ""}>${esc(t.label)}${t.events ? ` · 이벤트 ${t.events}개` : ""}</option>`).join("");
     if (!v) $("track").value = keep || "demo";
-    $("me").hidden = $("track").value !== "mine";
+    $("me").hidden = $("track").value !== "mine"; $("me-priv").hidden = $("me").hidden || m.public;
     $("model").innerHTML = m.public ? `<option value="stub">stub (키 없이 · 공개 체험판)</option>`
       : `<option value="">${esc(m.default_model)}</option><option value="stub" ${S.model === "stub" ? "selected" : ""}>stub (키 없이)</option>`;
     const nx = v && v.next_event, lv = v && v.notify_level, sb = $("step");
@@ -1517,7 +1539,7 @@ $("mode").querySelectorAll("button").forEach((b) => b.onclick = () => { if (b.da
 $("devbtn").onclick = () => { S.dev = !S.dev; renderHeader(); };
 $("prev").onclick = () => move(-1);
 $("start").onclick = startLive;
-$("track").onchange = () => { $("me").hidden = $("track").value !== "mine"; };
+$("track").onchange = () => { $("me").hidden = $("track").value !== "mine"; $("me-priv").hidden = $("me").hidden || S.meta.public; };
 $("model").onchange = (e) => S.model = e.target.value;
 $("step").onclick = async () => setView(await api("/api/live/next", {}), true);
 $("setbtn").onclick = (e) => { e.stopPropagation(); S.setOpen = !S.setOpen; $("settings").hidden = !S.setOpen; $("setbtn").setAttribute("aria-expanded", String(S.setOpen)); };

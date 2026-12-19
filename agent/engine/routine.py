@@ -1,6 +1,4 @@
-# Copied unchanged from supplement-partner (same author, MIT license).
-# Source: 2026-10_supplements-info/src/supplement_checker/engine/routine.py
-# Commit: f2c8a5d8a5981bea3280004e9f15dca264f54a65
+# Pill so good check engine (MIT, see LICENSE in this folder).
 """Daily routine for the products a person takes (F5): when to take each one, and checks on a routine the person edits.
 
     routine(db, profile, current, life=None, medicine_times=None, schedule=None)

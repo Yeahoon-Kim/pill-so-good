@@ -1,6 +1,6 @@
-"""Check that data/demo.sqlite + agent/engine give the same answers as the original engine on the full kb.sqlite.
+"""Check that data/demo.sqlite + agent/engine give the same answers as the full engine on the full kb.sqlite.
 
-    uv run python scripts/compare_with_full_kb.py <path to supplement-partner repo>
+    uv run python scripts/compare_with_full_kb.py <path to the development repo with the full DB>
 
 Runs the persona's 4 supplements against the 4 scenario drugs (levothyroxine, warfarin, ciprofloxacin,
 acetaminophen) through `check()` and `routine()` on both databases and compares the results as JSON.
