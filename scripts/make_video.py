@@ -34,6 +34,7 @@ W, H, FPS = 1920, 1080, 30
 MAX_SPEED = 2.0
 KEEP_HEAD, KEEP_TAIL = 1.6, 0.8          # seconds of an agent wait that stay on screen
 LIMIT = 180.0
+DEROOM = "highpass=f=80,equalizer=f=300:t=q:w=1.2:g=-3,afftdn=nr=8:nf=-45,agate=threshold=0.025:ratio=2:attack=3:range=0.25:release=120"  # softens the room echo (user chose "약하게")
 MAX_TEMPO = 1.12                          # narration may be sped up this much, not more
 ORDER = [*range(1, 12), 14, 12, 13]       # playing order
 
@@ -416,7 +417,7 @@ def main(argv=None) -> int:
             ins += ["-i", str(t["path"])]
             pad = max(0.0, -t["start"]) / tempo
             total = round(real[n] * SR)
-            fc += (f"[{i}:a]aresample={SR},aformat=sample_fmts=fltp:channel_layouts=mono,"
+            fc += (f"[{i}:a]aresample={SR},aformat=sample_fmts=fltp:channel_layouts=mono,{DEROOM},"
                    f"atrim=start={max(0.0, t['start']):.4f}:end={t['end']:.4f},asetpts=N/SR/TB,atempo={tempo:.5f},"
                    f"adelay={pad * 1000:.0f}:all=1,apad=whole_len={total},atrim=end_sample={total}[a{n}];")
         fc += "".join(f"[a{n}]" for n in order) + f"concat=n={len(order)}:v=0:a=1[out]"

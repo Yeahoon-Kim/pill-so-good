@@ -53,6 +53,7 @@ SHOT_SCENES = {
     "end": ("13_end.mp4", 13, ["약이 바뀔", "여러분의"]),
 }
 NUMBERS_END = "판단부터"          # the numbers scene ends where the LangSmith sentence starts
+NUMBERS_HOLD = 2.5               # ...or this long after "Pill so good은 0번", so the LangSmith clips get more time
 SNAP = 1.2
 
 
@@ -80,8 +81,8 @@ def render_shots(names: list[str]) -> None:
     for name in names or list(SHOT_SCENES):
         clip, shot, words = SHOT_SCENES[name]
         t = voice.timing(shot)
-        dur = moments(narr[shot], t, [NUMBERS_END])[0] if name == "numbers" else t["len"]
         cues = moments(narr[shot], t, words) if words else t["phrases"]
+        dur = min(moments(narr[shot], t, [NUMBERS_END])[0], cues[-1] + NUMBERS_HOLD) if name == "numbers" else t["len"]
         jobs.append((name, dur, cues, out_dir / clip))
 
     def one(job):
