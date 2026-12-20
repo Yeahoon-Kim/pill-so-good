@@ -48,7 +48,7 @@ def render_mp4(pw, scene: str, dur: float, cues: list[float], out: Path) -> None
 SHOT_SCENES = {
     "intro": ("01_intro.mp4", 1, ["여기", "매일 아침", "이번 달부터", "갑상선 약은", "시간을 띄워야", "루틴을", "A씨는 생각"]),
     "title": ("02_title.mp4", 2, ["나이가", "Pill so good은", "무엇을 먹었고", "어떤 제안을", "꼭 필요할"]),
-    "arch": ("03_arch.mp4", 3, ["복용 알림", "새 처방처럼", "공식 자료로", "사용자가 승인"]),
+    "arch": ("03_arch.mp4", 3, ["복용 알림", "새 처방과", "공식 자료로", "사용자가 승인"]),
     "numbers": ("12a_numbers.mp4", 12, ["오경보는", "점검 결과를", "Pill so good은"]),   # LangSmith clips take the rest
     "end": ("13_end.mp4", 13, ["약이 바뀔", "여러분의"]),
 }
